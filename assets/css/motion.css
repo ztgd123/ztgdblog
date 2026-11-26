@@ -1,0 +1,142 @@
+/* motion.css · M01–M06 / M09 / M10 / M12 / M18 与统一降级（非首屏延迟加载） */
+
+/* ---------- M01 路由进出场：opacity + translateY，只动合成属性 ---------- */
+.view {
+  opacity: 1;
+  transform: translateY(0);
+}
+.view.is-leaving {
+  /* A3 裁决：离场 180ms，out-quint 反向 */
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity var(--dur-leave) var(--ease-out-quint),
+              transform var(--dur-leave) var(--ease-out-quint);
+}
+.view.is-entering {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: none; /* 写入起始态时不过渡，下一帧移除类才播 360ms */
+}
+.view.is-ready {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity var(--dur-m01) var(--ease-out-quint),
+              transform var(--dur-m01) var(--ease-out-quint);
+}
+
+/* ---------- M02 顶栏三层纯 transform（48 -> 42 = 48 * .875） ---------- */
+.topbar__bg,
+.topbar__wash { transition: transform var(--dur-m02) var(--ease-standard),
+                           opacity var(--dur-m02) var(--ease-standard); }
+.topbar__content { transition: transform var(--dur-m02) var(--ease-standard); }
+.topbar.is-compact .topbar__bg { transform: scaleY(.875); }
+.topbar.is-compact .topbar__wash { opacity: .08; }
+.topbar.is-compact .topbar__content { transform: translateY(-3px); }
+
+/* ---------- M03 菱形按钮 hover：外框再转 15°，角标 1 -> 1.25 -> 1 ---------- */
+.diamond-btn { transition: transform var(--dur-m03) var(--ease-out-back); }
+.diamond-btn:hover { transform: rotate(60deg); }
+/* 内嵌三横线始终反向补偿，保持水平；否则 hover 时横线会跟着歪 15° */
+.menu-lines { transition: transform var(--dur-m03) var(--ease-out-back); }
+.diamond-btn:hover .menu-lines { transform: rotate(-60deg); }
+.menu-badge { transition: transform var(--dur-m03) var(--ease-out-back); }
+.diamond-btn:hover .menu-badge { transform: rotate(-60deg) scale(1.25); }
+
+/* ---------- M04 菜单遮罩淡入 280ms ---------- */
+.menu-overlay { transition: opacity var(--dur-m04) var(--ease-standard),
+                            visibility var(--dur-m04) var(--ease-standard); }
+
+/* ---------- M05 / M06 分栏 stagger：唯一实现点在 MotionKit ---------- */
+.motion-stagger { opacity: 0; }
+.motion-stagger.is-shown {
+  animation: motionStaggerIn var(--dur-m05) var(--ease-out-quint) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+.motion-stagger--out.is-shown {
+  animation: motionStaggerOut var(--dur-m06) var(--ease-in-out-quart) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+@keyframes motionStaggerIn {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes motionStaggerOut {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(-24px); }
+}
+
+/* ---------- M07 / M08 列表卡片入场（MotionKit.observeList 触发） ---------- */
+.motion-fade { opacity: 0; }
+.motion-fade.is-shown {
+  animation: motionFadeIn var(--dur-m07) var(--ease-out-quint) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+@keyframes motionFadeIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.is-fading { opacity: 0; transition: opacity var(--dur-m08-out) var(--ease-standard); }
+
+/* ---------- M09 头像光环呼吸 6s / M10 竖排标语浮动 7s ---------- */
+.avatar-ring {
+  animation: ringBreath var(--dur-loop-ring) var(--ease-standard) infinite;
+}
+@keyframes ringBreath {
+  0%, 100% { transform: scale(1); opacity: .45; }
+  50%      { transform: scale(1.04); opacity: .7; }
+}
+.rail-vertical {
+  animation: sloganFloat var(--dur-loop-slogan) var(--ease-standard) infinite;
+}
+@keyframes sloganFloat {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+
+/* ---------- M12 进度条：60ms linear，scaleX 由 topbar.js 写入 ---------- */
+.topbar__progress { transition: transform var(--dur-m12) linear; }
+
+/* ---------- M18 搜索面板：遮罩 200ms + 输入框 scaleY .96->1 280ms ---------- */
+.search-panel { transition: opacity var(--dur-m18-mask) var(--ease-standard),
+                           visibility var(--dur-m18-mask) var(--ease-standard); }
+.search-inner {
+  transform: scaleY(.96);
+  transform-origin: top center;
+  transition: transform var(--dur-m18-input) var(--ease-out-quint);
+}
+.search-panel.is-open .search-inner { transform: scaleY(1); }
+
+/* ---------- 通用 hover 上移（M14） ---------- */
+.card, .btn-primary { transition: transform var(--dur-hover) var(--ease-standard),
+                                 background var(--dur-hover) var(--ease-standard),
+                                 border-color var(--dur-hover) var(--ease-standard); }
+
+/* ============================================================
+   总降级（DESIGN_SPEC 5.4）：JS 未加载时的第二道保险。
+   MotionKit.isReduced() 是 JS 侧唯一判断点，两者规则一致：
+   循环/位移全关，stagger 同时全显，仅保留 <=100ms 透明度切换。
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: var(--dur-reduced) !important;
+    scroll-behavior: auto !important;
+  }
+  .view.is-leaving,
+  .view.is-entering,
+  .view.is-ready { transform: none !important; }
+  .topbar.is-compact .topbar__content { transform: none !important; }
+  .diamond-btn { transform: rotate(45deg) !important; }
+  .motion-stagger,
+  .motion-stagger.is-shown,
+  .motion-stagger--out.is-shown,
+  .motion-fade,
+  .motion-fade.is-shown {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: opacity var(--dur-reduced) linear !important;
+  }
+  .avatar-ring, .rail-vertical { animation: none !important; transform: none !important; }
+}

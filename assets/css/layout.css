@@ -1,0 +1,146 @@
+/* layout.css · 三段式栅格、顶栏布局盒、四断点；色值一律走 tokens */
+
+/* ---------- 顶栏：外层布局盒永远 48px，内部三层只做 transform/opacity（M02 裁决） ---------- */
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--topbar-h);
+  z-index: 100;
+  overflow: hidden;
+}
+.topbar__bg {
+  position: absolute;
+  inset: 0;
+  background: var(--rose);
+  transform: scaleY(1);
+  transform-origin: top center;
+}
+.topbar__wash {
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  opacity: 0;
+  pointer-events: none;
+}
+.topbar__content {
+  position: relative;
+  z-index: 2;
+  height: var(--topbar-h);
+  max-width: var(--canvas-max);
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  transform: translateY(0);
+}
+.topbar__progress {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 3;
+  height: 2px;
+  background: var(--rose-deep);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+/* ---------- 画布：左常驻 186 / 舞台 1fr / 右标语 158（A1 裁决：左栏） ---------- */
+.canvas {
+  position: relative;
+  z-index: 2;
+  max-width: var(--canvas-max);
+  margin: 0 auto;
+  padding: calc(var(--topbar-h) + 28px) 20px 0;
+  display: grid;
+  grid-template-columns: var(--rail-left) minmax(0, 1fr) var(--rail-right);
+  gap: var(--gap-canvas);
+  align-items: start;
+}
+
+.avatar-rail,
+.rail--right {
+  position: sticky;
+  top: calc(var(--topbar-h) + 16px);
+  align-self: start;
+  max-height: calc(100vh - var(--topbar-h) - 32px);
+}
+
+.view {
+  min-width: 0;
+  min-height: 60vh;
+  outline: none;
+}
+
+/* ---------- 页脚 ---------- */
+.site-footer {
+  position: relative;
+  z-index: 2;
+  max-width: var(--canvas-max);
+  margin: 80px auto 0;
+  padding: 40px 20px 56px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+/* ---------- 布局切换：后台与登录不显示常驻栏 ---------- */
+body[data-layout="admin"] .avatar-rail,
+body[data-layout="admin"] .rail--right,
+body[data-layout="login"] .avatar-rail,
+body[data-layout="login"] .rail--right,
+body[data-layout="login"] .topbar,
+body[data-layout="login"] .site-footer {
+  display: none;
+}
+body[data-layout="admin"] .canvas {
+  grid-template-columns: minmax(0, 1fr);
+}
+body[data-layout="admin"] .topnav { display: none; }
+
+/* ---------- 992–1199：右栏收窄、标签云两列 ---------- */
+@media (max-width: 1199px) {
+  :root { --rail-right: 120px; --gap-canvas: 24px; }
+  .rail-cloud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- 768–991：隐藏右栏、左栏 150、导航缩为 4 项 ---------- */
+@media (max-width: 991px) {
+  :root { --rail-left: 150px; --gap-canvas: 20px; }
+  .rail--right { display: none; }
+  .canvas { grid-template-columns: var(--rail-left) minmax(0, 1fr); }
+  .topnav a[data-nav="categories"],
+  .topnav a[data-nav="archive"] { display: none; }
+}
+
+/* ---------- <768：左右栏收起，头像缩为顶栏 36px 圆章 ---------- */
+@media (max-width: 767px) {
+  .canvas {
+    grid-template-columns: minmax(0, 1fr);
+    padding: calc(var(--topbar-h) + 20px) 16px 0;
+  }
+  .avatar-rail, .rail--right { display: none; }
+  .brand { gap: 8px; }
+  .brand-crest { width: 36px; height: 36px; }
+  .brand-text { display: none; }
+  .topnav { display: none; }
+  .topbar__content { padding: 0 16px; }
+  .rail-vertical {
+    display: block;
+    writing-mode: horizontal-tb;
+    letter-spacing: .12em;
+    font-size: 11px;
+    text-align: center;
+    margin: 0 0 12px;
+  }
+  .view { font-size: 16px; line-height: 1.9; }
+  .menu-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-footer { padding: 32px 16px 48px; margin-top: 56px; }
+}
+
+/* 保证 320px 极窄屏也不横向溢出 */
+@media (max-width: 360px) {
+  .topbar__content { gap: 8px; }
+  .top-tools { gap: 6px; }
+}

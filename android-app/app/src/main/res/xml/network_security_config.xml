@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+      Android 9+ 默认禁止明文，但内网测试常用 http://192.168.x.x:3000。
+      domain 不支持 IP 网段通配，只能在 base-config 放开；这只「允许」http，
+      绝不会把 https 降级——scheme 由用户输入原样保留（见 BaseUrl.normalize），
+      且不安装信任所有证书的 TrustManager。
+    -->
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <!-- 只信任系统 CA，https 始终走系统默认 TLS 校验。 -->
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

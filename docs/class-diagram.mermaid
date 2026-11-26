@@ -1,0 +1,167 @@
+%% ZTGD 的小窝 · 数据模型与服务类图（从 docs/ARCHITECTURE.md 第 3.4 节抽取）
+classDiagram
+    class Article {
+        +BigInt id
+        +String title
+        +String slug
+        +String urlKey
+        +Date publishedAt
+        +BigInt categoryId
+        +String summary
+        +String contentMd
+        +String contentHtml
+        +Json tocJson
+        +Int wordCount
+        +Int readingMinutes
+        +Int viewCount
+        +Int commentCount
+        +String status
+        +String source
+        +String sourceId
+    }
+    class Category {
+        +BigInt id
+        +String name
+        +String slug
+        +Int sortOrder
+    }
+    class Tag {
+        +BigInt id
+        +String name
+        +String slug
+    }
+    class Note {
+        +BigInt id
+        +String content
+        +String contentHtml
+        +Json imagesJson
+        +String label
+        +Int likeCount
+        +Date publishedAt
+    }
+    class Comment {
+        +BigInt id
+        +String targetType
+        +BigInt targetId
+        +BigInt parentId
+        +String authorName
+        +String content
+        +String status
+        +Date createdAt
+        +String ipHash
+    }
+    class Link {
+        +BigInt id
+        +String name
+        +String url
+        +Int sortOrder
+    }
+    class Config {
+        +BigInt id
+        +String cfgKey
+        +String value
+        +String type
+    }
+    class AdminUser {
+        +BigInt id
+        +String username
+        +String passwordHash
+        +Date lastLoginAt
+    }
+    class VisitRecord {
+        +BigInt id
+        +String ipHash
+        +String targetType
+        +BigInt targetId
+        +String kind
+        +String dedupeKey
+    }
+    class DB {
+        +Pool pool
+        +query(sql, params) Promise
+        +withTransaction(fn) Promise
+    }
+    class ResponseUtil {
+        +ok(data) Object
+        +fail(code, message) Object
+    }
+    class AppError {
+        +Number code
+        +Number httpStatus
+        +String message
+    }
+    class Auth {
+        +sign(user) String
+        +verify(token) Object
+        +requireAuth(req,res,next) void
+        +setCookie(res, token) void
+    }
+    class IpHash {
+        +from(req) String
+    }
+    class RateLimiter {
+        -Map memory
+        +allowView(ip, type, id) Boolean
+        +allowComment(ip) Boolean
+        +claimLike(ip, type, id) Boolean
+        +cleanup() void
+    }
+    class MarkdownKit {
+        +render(md) RenderResult
+        +sanitize(html) String
+        +injectHeadingIds(html) Object
+    }
+    class SlugKit {
+        +buildUrlKey(date, slug) String
+        +dedupe(urlKey) String
+        +needs301(rawPath) String
+        +publicUrl(urlKey) String
+    }
+    class ArticleService {
+        +list(query) Page
+        +getByPath(y,m,d,slug) Article
+        +neighbors(id) Object
+        +save(payload) Article
+        +remove(id) void
+    }
+    class Importer {
+        +parseWxr(buffer) Object
+        +upsertAll(parsed) Result
+    }
+    class Router {
+        -String currentPath
+        +navigate(path, opts) Promise
+        +register(pattern, viewFactory) void
+        +beforeLeave(view) Promise
+        +afterEnter(view) void
+    }
+    class MotionKit {
+        +stagger(nodes, opts) void
+        +observeList(nodes) void
+        +isReduced() Boolean
+    }
+    class TocController {
+        +build(tocJson) void
+        +onScroll(progress) void
+        +openDrawer() void
+    }
+
+    Article "1" --> "0..1" Category : category_id
+    Article "1" --> "0..*" Tag : article_tag
+    Note "1" --> "0..*" Comment : target_type=note
+    Article "1" --> "0..*" Comment : target_type=article
+    VisitRecord ..> Article : target_id
+    VisitRecord ..> Note : target_id
+
+    ArticleService --> DB
+    ArticleService --> MarkdownKit
+    ArticleService --> SlugKit
+    ArticleService --> ResponseUtil
+    Importer --> ArticleService
+    Importer --> MarkdownKit
+    RateLimiter --> DB
+    RateLimiter --> IpHash
+    Auth --> DB
+    Auth --> AppError
+    Router --> MotionKit
+    Router ..> TocController : afterEnter

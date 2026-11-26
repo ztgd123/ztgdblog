@@ -1,0 +1,1015 @@
+/* views/admin/manage.js · 后台其余管理页：文章 / 说说 / 评论 / 分类标签 / 友链 / 设置 / 媒体备份
+ *
+ * 一个视图按路径分发到七个分区，而不是七个几乎相同的文件：
+ * 列表页的骨架（筛选 → 表格 → 分页 → 删除确认）完全一致，拆开只会让同一段逻辑抄七遍。
+ */
+import api from '../../api.js';
+import {
+  escapeHtml, qs, qsa, formatMonthDay, beijingInputValue, beijingInputToUtcIso
+} from '../../dom.js';
+
+/* ------------------------------ 公共工具 ------------------------------ */
+
+function toast(message, type) {
+  document.dispatchEvent(new CustomEvent('admin:toast', { detail: { message, type } }));
+}
+
+function go(path) {
+  document.dispatchEvent(new CustomEvent('admin:navigate', { detail: { path } }));
+}
+
+function sectionOf(path) {
+  if (path.indexOf('/admin/posts') === 0) return 'posts';
+  if (path.indexOf('/admin/notes') === 0) return 'notes';
+  if (path.indexOf('/admin/comments') === 0) return 'comments';
+  if (path.indexOf('/admin/taxonomy') === 0) return 'taxonomy';
+  if (path.indexOf('/admin/links') === 0) return 'links';
+  if (path.indexOf('/admin/settings') === 0) return 'settings';
+  if (path.indexOf('/admin/media') === 0 || path.indexOf('/admin/backup') === 0) return 'media';
+  return 'posts';
+}
+
+/** 分页链接：保留当前筛选条件，只换 page 参数 */
+function pageNav(base, query, data) {
+  if (!data || !data.pages || data.pages <= 1) return '';
+  const keep = [];
+  Object.keys(query || {}).forEach((key) => {
+    if (key === 'page') return;
+    const value = query[key];
+    if (value === undefined || value === null || value === '') return;
+    keep.push(`${encodeURIComponent(key)}=${encodeURIComponent(value)}`);
+  });
+  const prefix = keep.length ? `${base}?${keep.join('&')}&page=` : `${base}?page=`;
+
+  const items = [];
+  for (let p = 1; p <= data.pages; p += 1) {
+    // 页数多时只显示首尾与当前附近，中间用省略号，避免后台出现上百个页码
+    const far = data.pages > 9 && Math.abs(p - data.page) > 2 && p !== 1 && p !== data.pages;
+    if (far) {
+      if (p === 2 || p === data.pages - 1) items.push('<span class="pg-gap">…</span>');
+      continue;
+    }
+    items.push(`<a class="pg${p === data.page ? ' is-active' : ''}" href="${prefix}${p}" data-link>${p}</a>`);
+  }
+  return `<nav class="pager" aria-label="分页">${items.join('')}</nav>`;
+}
+
+function emptyRow(colspan, text) {
+  return `<tr><td class="table-empty" colspan="${colspan}">${escapeHtml(text)}</td></tr>`;
+}
+
+function statusTag(status) {
+  const map = {
+    published: ['已发布', 'ok'],
+    draft: ['草稿', 'muted'],
+    pending: ['待审核', 'warn'],
+    approved: ['已通过', 'ok'],
+    spam: ['垃圾', 'bad']
+  };
+  const pair = map[status] || [status, 'muted'];
+  return `<span class="tag tag--${pair[1]}">${escapeHtml(pair[0])}</span>`;
+}
+
+/* ------------------------------ 各分区数据加载 ------------------------------ */
+
+async function loadPosts(query) {
+  return api.get('/api/admin/articles', {
+    status: query.status || '',
+    keyword: query.keyword || '',
+    page: query.page || 1,
+    pageSize: 20
+  });
+}
+
+function postsHtml(data, query) {
+  const rows = (data.list || []).map((item) => (
+    '<tr>'
+    + `<td><a class="table-link" href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>`
+    + `<div class="table-sub">${escapeHtml(item.slug)}</div></td>`
+    + `<td>${statusTag(item.status)}</td>`
+    + `<td class="num">${escapeHtml(item.category || '—')}</td>`
+    + `<td class="num">${escapeHtml(formatMonthDay(item.publishedAt))}</td>`
+    + `<td class="num">${item.wordCount} 字 / ${item.readingMinutes}′</td>`
+    + `<td class="num">${item.viewCount}</td>`
+    + `<td class="num">${item.commentCount}</td>`
+    + '<td class="ops">'
+    + `<a class="op" href="/admin/posts/${item.id}/edit" data-link>编辑</a>`
+    + `<button class="op op--danger" type="button" data-del-post="${item.id}">删除</button>`
+    + '</td>'
+    + '</tr>'
+  )).join('');
+
+  const filter = ['', 'published', 'draft'].map((value) => {
+    const label = value === '' ? '全部' : (value === 'published' ? '已发布' : '草稿');
+    const active = String(query.status || '') === value ? ' is-active' : '';
+    const href = value ? `/admin/posts?status=${value}` : '/admin/posts';
+    return `<a class="chip${active}" href="${href}" data-link>${label}</a>`;
+  }).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">POSTS</div><h1 class="admin-h1">文章管理</h1></div>'
+    + '<div class="admin-head__actions"><a class="btn-primary" href="/admin/posts/new" data-link>写文章</a></div>'
+    + '</div>'
+    + `<div class="filters">${filter}<span class="filters__count">共 ${data.total} 篇</span></div>`
+    + '<div class="table-wrap"><table class="admin-table">'
+    + '<thead><tr><th>标题</th><th>状态</th><th>分类</th><th>日期</th><th>篇幅</th>'
+    + '<th>阅读</th><th>评论</th><th>操作</th></tr></thead>'
+    + `<tbody>${rows || emptyRow(8, '还没有文章')}</tbody>`
+    + '</table></div>'
+    + pageNav('/admin/posts', query, data);
+}
+
+/* ------------------------------ 说说 ------------------------------ */
+
+async function loadNotes(query) {
+  return api.get('/api/admin/notes', {
+    status: query.status || '',
+    page: query.page || 1,
+    pageSize: 20
+  });
+}
+
+function notesHtml(data) {
+  const rows = (data.list || []).map((item) => (
+    '<tr>'
+    + `<td class="note-cell"><div class="note-text">${escapeHtml(item.content)}</div>`
+    + `<div class="table-sub">${escapeHtml(item.label || '无标签')} · `
+    + `${(item.images || []).length} 张图</div></td>`
+    + `<td>${statusTag(item.status || 'published')}</td>`
+    + `<td class="num">${escapeHtml(formatMonthDay(item.publishedAt))}</td>`
+    // 说说不搞评论，后台列表也不再展示评论数；文章列表那列评论数不能动。
+    + '<td class="ops">'
+    + `<button class="op" type="button" data-edit-note="${item.id}">编辑</button>`
+    + `<button class="op op--danger" type="button" data-del-note="${item.id}">删除</button>`
+    + '</td>'
+    + '</tr>'
+  )).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">NOTES</div><h1 class="admin-h1">说说管理</h1></div>'
+    + '</div>'
+    + '<section class="panel">'
+    + '<div class="panel__head"><h2 class="panel__title" id="noteFormTitle">新建说说</h2></div>'
+    + '<form class="inline-form" id="noteForm">'
+    + '<input type="hidden" id="noteId" value="">'
+    + '<label class="side-field"><span>内容（支持 Markdown）</span>'
+    + '<textarea id="noteContent" rows="3" maxlength="5000" required '
+    + 'placeholder="随手记一句…"></textarea></label>'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>标签</span>'
+    + '<input type="text" id="noteLabel" maxlength="64" placeholder="随便啦（十）"></label>'
+    + '<label class="side-field"><span>图片地址（逗号分隔）</span>'
+    + '<input type="text" id="noteImages" placeholder="/uploads/images/xxx.jpg"></label>'
+    + '</div>'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>发布时间（北京时间）</span>'
+    + '<input type="datetime-local" id="noteDate"></label>'
+    + '<label class="side-field"><span>状态</span>'
+    + '<select id="noteStatus"><option value="published">已发布</option>'
+    + '<option value="draft">草稿</option></select></label>'
+    + '</div>'
+    + '<div class="inline-form__actions">'
+    + '<button class="btn-primary" type="submit" id="noteSubmit">保存说说</button>'
+    + '<button class="btn-ghost" type="button" id="noteReset">清空</button>'
+    + '</div>'
+    + '</form>'
+    + '</section>'
+    + '<div class="table-wrap"><table class="admin-table">'
+    + '<thead><tr><th>内容</th><th>状态</th><th>日期</th><th>操作</th></tr></thead>'
+    + `<tbody>${rows || emptyRow(4, '还没有说说')}</tbody>`
+    + '</table></div>'
+    + pageNav('/admin/notes', {}, data);
+}
+
+/* ------------------------------ 评论 ------------------------------ */
+
+async function loadComments(query) {
+  return api.get('/api/admin/comments', {
+    status: query.status || '',
+    page: query.page || 1,
+    pageSize: 20
+  });
+}
+
+function commentsHtml(data, query) {
+  const rows = (data.list || []).map((item) => {
+    // 头像只给博主审核时做身份参考，加载失败就隐藏，昵称和邮箱照常显示
+    const avatar = item.authorAvatar
+      ? `<img class="cmt-author__avatar" src="${escapeHtml(item.authorAvatar)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+      : '';
+    return '<tr>'
+      + `<td><div class="cmt-author">${avatar}${escapeHtml(item.authorName)}`
+      + `<span class="table-sub">${escapeHtml(item.authorEmail || '')}</span></div>`
+      + `<div class="note-text">${escapeHtml(item.content)}</div></td>`
+      + `<td class="num">${escapeHtml(item.targetTitle || item.targetType)}</td>`
+      + `<td>${statusTag(item.status)}</td>`
+      + `<td class="num">${escapeHtml(formatMonthDay(item.createdAt))}</td>`
+      + '<td class="ops">'
+      + (item.status !== 'approved'
+        ? `<button class="op" type="button" data-moderate="${item.id}" data-status="approved">通过</button>`
+        : `<button class="op" type="button" data-moderate="${item.id}" data-status="pending">撤下</button>`)
+      + `<button class="op" type="button" data-moderate="${item.id}" data-status="spam">垃圾</button>`
+      + `<button class="op op--danger" type="button" data-del-comment="${item.id}">删除</button>`
+      + '</td>'
+      + '</tr>';
+  }).join('');
+
+  const tabs = [
+    ['', '全部'], ['pending', '待审核'], ['approved', '已通过'], ['spam', '垃圾']
+  ].map((pair) => {
+    const active = String(query.status || '') === pair[0] ? ' is-active' : '';
+    const href = pair[0] ? `/admin/comments?status=${pair[0]}` : '/admin/comments';
+    return `<a class="chip${active}" href="${href}" data-link>${pair[1]}</a>`;
+  }).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">COMMENTS</div><h1 class="admin-h1">评论管理</h1></div>'
+    + '</div>'
+    + `<div class="filters">${tabs}<span class="filters__count">共 ${data.total} 条</span></div>`
+    + '<p class="panel__desc">前台提交的评论一律 pending，审核通过后才会出现在文章页，'
+    + '同时把该文章的评论数 +1。</p>'
+    + '<div class="table-wrap"><table class="admin-table">'
+    + '<thead><tr><th>评论</th><th>目标</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>'
+    + `<tbody>${rows || emptyRow(5, '没有评论')}</tbody>`
+    + '</table></div>'
+    + pageNav('/admin/comments', query, data);
+}
+
+/* ------------------------------ 分类 / 标签 ------------------------------ */
+
+async function loadTaxonomy() {
+  const [categoryData, tagData] = await Promise.all([
+    api.get('/api/admin/categories'),
+    api.get('/api/admin/tags')
+  ]);
+  return { categories: categoryData.list || [], tags: tagData.list || [] };
+}
+
+function taxonomyColumn(kind, label, list) {
+  const rows = list.map((item) => (
+    '<li class="tax-row">'
+    + `<span class="tax-name">${escapeHtml(item.name)}</span>`
+    + `<span class="tax-slug">${escapeHtml(item.slug)}</span>`
+    + `<span class="tax-count">${item.count}</span>`
+    + '<span class="tax-ops">'
+    + `<button class="op" type="button" data-edit-tax="${kind}" data-id="${item.id}" `
+    + `data-name="${escapeHtml(item.name)}" data-slug="${escapeHtml(item.slug)}" `
+    + `data-description="${escapeHtml(item.description || '')}" data-sort="${item.sortOrder || 0}">改</button>`
+    + `<button class="op op--danger" type="button" data-del-tax="${kind}" data-id="${item.id}">删</button>`
+    + '</span>'
+    + '</li>'
+  )).join('');
+
+  return '<section class="panel tax-panel">'
+    + `<div class="panel__head"><h2 class="panel__title">${label}</h2>`
+    + `<span class="panel__badge">${list.length}</span></div>`
+    + `<ul class="tax-list" id="taxList-${kind}">${rows || '<li class="tax-row muted">暂无</li>'}</ul>`
+    + `<form class="inline-form" id="taxForm-${kind}">`
+    + '<input type="hidden" id="taxId-' + kind + '" value="">'
+    + `<label class="side-field"><span>名称</span><input type="text" id="taxName-${kind}" `
+    + 'maxlength="64" required></label>'
+    + `<label class="side-field"><span>slug（留空自动）</span><input type="text" `
+    + `id="taxSlug-${kind}" maxlength="120"></label>`
+    + (kind === 'categories'
+      ? `<label class="side-field"><span>描述</span><input type="text" id="taxDesc-${kind}" `
+        + 'maxlength="255"></label>'
+        + `<label class="side-field"><span>排序</span><input type="number" id="taxSort-${kind}" `
+        + 'value="0"></label>'
+      : '')
+    + '<div class="inline-form__actions">'
+    + `<button class="btn-primary" type="submit">保存${label.slice(0, 2)}</button>`
+    + `<button class="btn-ghost" type="button" data-reset-tax="${kind}">清空</button>`
+    + '</div>'
+    + '</form>'
+    + '</section>';
+}
+
+function taxonomyHtml(data) {
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">TAXONOMY</div><h1 class="admin-h1">分类与标签</h1></div>'
+    + '</div>'
+    + '<div class="tax-grid">'
+    + taxonomyColumn('categories', '分类', data.categories)
+    + taxonomyColumn('tags', '标签', data.tags)
+    + '</div>';
+}
+
+/* ------------------------------ 友链 ------------------------------ */
+
+async function loadLinks() {
+  return api.get('/api/admin/links');
+}
+
+function linksHtml(data) {
+  const rows = (data.list || []).map((item) => (
+    '<tr>'
+    + `<td>${escapeHtml(item.name)}</td>`
+    + `<td><a class="table-link" href="${escapeHtml(item.url)}" target="_blank" `
+    + `rel="noopener noreferrer">${escapeHtml(item.url)}</a></td>`
+    + `<td class="num">${escapeHtml(item.logoText || '—')}</td>`
+    + `<td>${item.status === 'hidden' ? statusTag('draft') : statusTag('published')}</td>`
+    + '<td class="ops">'
+    + `<button class="op" type="button" data-edit-link="${item.id}" data-name="${escapeHtml(item.name)}" `
+    + `data-url="${escapeHtml(item.url)}" data-description="${escapeHtml(item.description || '')}" `
+    + `data-logo-text="${escapeHtml(item.logoText || '')}" data-logo-url="${escapeHtml(item.logoUrl || '')}" `
+    + `data-sort="${item.sortOrder || 0}" data-status="${item.status}">改</button>`
+    + `<button class="op op--danger" type="button" data-del-link="${item.id}">删</button>`
+    + '</td>'
+    + '</tr>'
+  )).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">LINKS</div><h1 class="admin-h1">友链管理</h1></div>'
+    + '</div>'
+    + '<section class="panel">'
+    + '<div class="panel__head"><h2 class="panel__title" id="linkFormTitle">新增友链</h2></div>'
+    + '<form class="inline-form" id="linkForm">'
+    + '<input type="hidden" id="linkId" value="">'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>名称</span><input type="text" id="linkName" maxlength="64" required></label>'
+    + '<label class="side-field"><span>地址</span><input type="url" id="linkUrl" maxlength="500" '
+    + 'placeholder="https://" required></label>'
+    + '</div>'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>描述</span><input type="text" id="linkDesc" maxlength="255"></label>'
+    + '<label class="side-field"><span>字标（最多 2 字）</span><input type="text" id="linkLogoText" '
+    + 'maxlength="8"></label>'
+    + '</div>'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>Logo 地址</span><input type="text" id="linkLogoUrl" maxlength="500"></label>'
+    + '<label class="side-field"><span>排序</span><input type="number" id="linkSort" value="0"></label>'
+    + '<label class="side-field"><span>状态</span><select id="linkStatus">'
+    + '<option value="active">显示</option><option value="hidden">隐藏</option></select></label>'
+    + '</div>'
+    + '<div class="inline-form__actions">'
+    + '<button class="btn-primary" type="submit">保存友链</button>'
+    + '<button class="btn-ghost" type="button" id="linkReset">清空</button>'
+    + '</div>'
+    + '</form>'
+    + '</section>'
+    + '<div class="table-wrap"><table class="admin-table">'
+    + '<thead><tr><th>名称</th><th>地址</th><th>字标</th><th>状态</th><th>操作</th></tr></thead>'
+    + `<tbody>${rows || emptyRow(5, '还没有友链')}</tbody>`
+    + '</table></div>';
+}
+
+/* ------------------------------ 站点设置 ------------------------------ */
+
+/* 每项补 hint / example：博主填表时最需要知道「改了影响哪里」和「照什么格式填」。
+ * example 一律存成字符串，JSON 项存可直接复制的合法 JSON，渲染时再统一转义。 */
+const SETTINGS_FIELDS = [
+  {
+    key: 'siteName', label: '站点名（中文）', type: 'string',
+    hint: '中文站点名。页脚标题和 ABOUT 页的名字会显示它，改完前台下一次请求就能看到。',
+    example: 'ZTGD 的小窝'
+  },
+  {
+    key: 'siteNameJp', label: '站点名（日文）', type: 'string',
+    hint: '日文站点名。当前版本前台未使用，保存后仅存库，改动不会在页面显示；日文展示请改下方「日文简介」。',
+    example: 'ZTGD の小窝'
+  },
+  {
+    key: 'siteNameSub', label: '副标题', type: 'string',
+    hint: '副标题。当前版本前台未使用，保存后仅存库，改动不会在页面显示。',
+    example: '錬金術士のノート'
+  },
+  {
+    key: 'avatarUrl', label: '头像地址', type: 'string',
+    hint: '头像图片地址。当前版本前台未使用（ABOUT 页头像是固定的「錬」字），保存后仅存库，改动不会在页面显示。',
+    example: '/uploads/avatar.png'
+  },
+  {
+    key: 'avatarRing', label: '头像外环', type: 'boolean',
+    hint: '头像外环开关。当前版本前台未使用（ABOUT 页外环由样式固定绘制），保存后仅存库，勾选与否都不会显示。',
+    example: '1'
+  },
+  {
+    key: 'verticalSlogan', label: '竖排标语', type: 'string',
+    hint: '竖排标语。当前版本前台未使用（ABOUT 页竖排文字是写死的），保存后仅存库，改动不会在页面显示。',
+    example: '不思議と出逢う、夢を見た。'
+  },
+  {
+    key: 'introZh', label: '中文简介', type: 'text',
+    hint: '中文简介。首页介绍和 ABOUT 页都会显示，建议一两句口语化的自我介绍。',
+    example: '这里存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。'
+  },
+  {
+    key: 'introJp', label: '日文简介', type: 'text',
+    hint: '日文简介。只在 ABOUT 页显示，首页不显示；建议一两句，别写太长。',
+    example: '不思議と出逢い、夢を見る。紙と墨の小さな工房へようこそ。'
+  },
+  {
+    key: 'since', label: '起始年份', type: 'number',
+    hint: '起始年份。只显示在 ABOUT 页的 SINCE 徽章上，填四位数字即可。',
+    example: '2021'
+  },
+  {
+    key: 'skills', label: '技能（JSON 数组）', type: 'json',
+    hint: '技能标签。ABOUT 页 SKILLS 区会把数组里每个字符串显示成一个标签；必须是字符串数组。',
+    example: '["前端开发","纸品收藏","读书","摄影","胡思乱想"]'
+  },
+  {
+    key: 'contacts', label: '联系方式（JSON 数组）', type: 'json',
+    hint: '联系方式。ABOUT 页 CONTACT 区显示；必须是含 label / url / text 的对象数组，http(s) 地址新窗口打开，邮箱用 mailto:。',
+    example: '[{"label":"GITHUB","url":"https://github.com/","text":"ZTGD"},{"label":"EMAIL","url":"mailto:hello@example.com","text":"hello@example.com"}]'
+  },
+  {
+    key: 'nowReading', label: 'NOW READING（JSON 对象）', type: 'json',
+    hint: '侧栏 NOW READING 的在读书目。必须是含 title / author / cover 的对象；当前版本只显示书名和作者，cover 可留空字符串。',
+    example: '{"title":"等待新的一本书","author":"——","cover":""}'
+  },
+  {
+    key: 'specialLinks', label: '特别链接（JSON 数组）', type: 'json',
+    hint: '全屏菜单 SPECIAL 栏的额外链接。数组元素用 name（或 label）配 url：站内路径以 / 开头走站内跳转，完整网址新窗口打开。',
+    example: '[{"name":"前端手记","url":"/category/frontend"},{"label":"我的 GitHub","url":"https://github.com/"}]'
+  },
+  {
+    key: 'notice', label: '公告', type: 'text',
+    hint: '站点公告。显示在公告页 /notice（全屏菜单 HOME 栏「站点公告」入口指向它），支持换行；留空时公告页显示占位文案。',
+    example: '本周末不更新，周一见。'
+  },
+  {
+    key: 'rssUrl', label: 'RSS 地址', type: 'string',
+    hint: 'RSS 地址。当前版本前台未使用，保存后仅存库，改动不会在页面显示；菜单里的 RSS 固定指向 /rss.xml，订阅链接的域名由服务器环境变量 SITE_URL 决定。',
+    example: '/rss.xml'
+  },
+  {
+    key: 'githubUrl', label: 'GitHub 地址', type: 'string',
+    hint: 'GitHub 地址。当前版本前台未使用，保存后仅存库，改动不会在页面显示；想展示 GitHub 入口请填到「联系方式」里。',
+    example: 'https://github.com/'
+  },
+  {
+    key: 'footerText', label: '页脚文案', type: 'string',
+    hint: '页脚版权行后缀。页脚实际显示「© 年份 ZTGD · 这里填的内容」，改完前台下一次请求就能看到。',
+    example: '与不可思议相逢，做了一个梦'
+  },
+  {
+    key: 'legacy_redirects', label: '旧链 301 映射（JSON 对象）', type: 'json',
+    hint: '旧链 301 映射。键是旧路径、值是目标路径，<slug> 可匹配任意分类别名；服务端有 5 分钟缓存，改完最多等 5 分钟生效。',
+    example: '{"/feed/":"/rss.xml","/category/<slug>/feed":"/rss.xml","/shuoshuo":"/notes","/posts":"/articles","/categories":"/articles"}'
+  },
+  {
+    key: 'sinceDate', label: '运行天数起算日期', type: 'string',
+    hint: '运行天数起算日期。页脚「本站点已稳定运行 X年 X个月 X天」按它算到当天；请填 YYYY-MM-DD，留空、格式非法或填未来日期时整行不显示。',
+    example: '2024-05-07'
+  },
+  {
+    key: 'copyrightLine', label: '页脚版权行', type: 'string',
+    hint: '页脚版权行。显示在页脚运行天数下方，按填的文字原样展示；这一行与上方「页脚文案」是两回事，改完前台下一次请求就能看到。',
+    example: '© 2009-2019 Aliyun.com 版权所有'
+  },
+  {
+    key: 'policeBeian', label: '公安备案号', type: 'string',
+    hint: '公安备案号文字。页脚第三行显示，前面带一枚盾牌图标；只填号码文字，不要带链接地址。留空则这一项不显示。',
+    example: '苏公网安备32068202000631号'
+  },
+  {
+    key: 'policeBeianUrl', label: '公安备案查询地址', type: 'string',
+    hint: '页脚公安备案号点击后跳转的查询地址。默认指向公安部「全国互联网安全管理服务平台」的公共查询页，这是公安联网备案的官方入口；若你的备案在地方公安页面，请自行改成对应地址。只接受 http(s) 开头的完整网址，非法值会退化为不可点文字。',
+    example: 'https://beian.mps.gov.cn/'
+  },
+  {
+    key: 'mengIcp', label: '萌 ICP 号', type: 'string',
+    hint: '萌 ICP 号文字。页脚最后一行与 ICP 备案号并排显示，留空则这一项不显示。',
+    example: '萌ICP备20251118号'
+  },
+  {
+    key: 'mengIcpUrl', label: '萌 ICP 跳转地址', type: 'string',
+    hint: '页脚萌 ICP 号点击后跳转地址。此号非标准备案格式，跳转地址请自行确认；默认填工信部备案系统。只接受 http(s) 开头的完整网址，非法值会退化为不可点文字。',
+    example: 'https://beian.miit.gov.cn/'
+  },
+  {
+    key: 'icpBeian', label: 'ICP 备案号', type: 'string',
+    hint: 'ICP 备案号文字。页脚最后一行显示，默认与萌 ICP 号并排；留空则这一项不显示。',
+    example: '苏ICP备2024141506号-1'
+  },
+  {
+    key: 'icpBeianUrl', label: 'ICP 备案查询地址', type: 'string',
+    hint: '页脚 ICP 备案号点击后跳转地址。按规定链接工信部 ICP/IP 地址/域名信息备案管理系统；只接受 http(s) 开头的完整网址，非法值会退化为不可点文字。',
+    example: 'https://beian.miit.gov.cn/'
+  }
+];
+
+/** 把 config 行转成编辑框里的显示值；json 类型统一美化缩进，方便直接改 */
+function displayValue(row, field) {
+  const raw = row ? row.value : '';
+  if (field.type === 'json') {
+    try {
+      return JSON.stringify(typeof raw === 'string' ? JSON.parse(raw) : raw, null, 2);
+    } catch (err) {
+      return String(raw || '');
+    }
+  }
+  if (field.type === 'boolean') return row && (row.value === '1' || row.value === 'true') ? '1' : '';
+  return raw === null || raw === undefined ? '' : String(raw);
+}
+
+/**
+ * 示例展示：短示例内联一眼可见，JSON / 长文本收进 details。
+ * 26 个字段若全部展开长示例会把设置页撑得很长，默认收起更利于扫读；
+ * 说明（hint）始终可见，尤其「当前版本前台未使用」不能被折叠藏起来。
+ */
+function exampleHtml(field) {
+  const raw = field.example || '';
+  let text = raw;
+  if (field.type === 'json') {
+    try {
+      text = JSON.stringify(JSON.parse(raw), null, 2);
+    } catch (err) {
+      text = raw;
+    }
+  }
+  // why: 示例含 <slug>、引号等字符，插入 HTML 前必须转义；示例只读，不参与提交
+  const safe = escapeHtml(text);
+  if (field.type === 'json' || field.type === 'text' || raw.length > 40) {
+    return '<details class="side-field__example">'
+      + '<summary>查看填写示例（可复制）</summary>'
+      + `<pre class="side-field__example-code">${safe}</pre>`
+      + '</details>';
+  }
+  return `<span class="side-field__example-inline">示例：<code>${safe}</code></span>`;
+}
+
+async function loadSettings() {
+  return api.get('/api/admin/config');
+}
+
+function settingsHtml(data) {
+  const map = {};
+  (data.list || []).forEach((row) => { map[row.key] = row; });
+
+  const fields = SETTINGS_FIELDS.map((field) => {
+    const value = displayValue(map[field.key], field);
+    const id = `cfg-${field.key}`;
+    let control;
+    if (field.type === 'boolean') {
+      // 外层已有带 for 的 label，这里用 span 避免 label 嵌套导致点击行为未定义
+      control = `<span class="side-check"><input type="checkbox" id="${id}" `
+        + `${value === '1' ? 'checked' : ''}> 开启</span>`;
+    } else if (field.type === 'json' || field.type === 'text') {
+      control = `<textarea id="${id}" rows="${field.type === 'json' ? 6 : 3}">`
+        + `${escapeHtml(value)}</textarea>`;
+    } else if (field.type === 'number') {
+      control = `<input type="number" id="${id}" value="${escapeHtml(value)}">`;
+    } else {
+      control = `<input type="text" id="${id}" value="${escapeHtml(value)}">`;
+    }
+    return '<div class="side-field">'
+      + `<label class="side-field__control" for="${id}">`
+      + `<span>${escapeHtml(field.label)}<i class="side-key">${escapeHtml(field.key)}</i></span>`
+      + control
+      + '</label>'
+      + `<p class="side-field__hint">${escapeHtml(field.hint)}</p>`
+      + exampleHtml(field)
+      + '</div>';
+  }).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">SETTINGS</div><h1 class="admin-h1">站点设置</h1></div>'
+    + '<div class="admin-head__actions">'
+    + '<button class="btn-primary" type="button" id="settingsSave">保存全部</button>'
+    + '</div>'
+    + '</div>'
+    + '<p class="panel__desc">有消费点的配置保存后前台下一次请求即生效（配置读库，不做进程内缓存），'
+    + '标注「当前版本前台未使用」的项只存库、不显示；旧链映射有 5 分钟缓存。'
+    + 'JSON 字段必须是合法 JSON，保存前会先校验；灰色示例仅作参考，不会随表单提交。</p>'
+    + `<form class="settings-grid" id="settingsForm">${fields}</form>`;
+}
+
+/* ------------------------------ 媒体与备份 ------------------------------ */
+
+async function loadMedia() {
+  return api.get('/api/admin/media');
+}
+
+function mediaHtml(data) {
+  const items = (data.list || []).map((item) => (
+    '<figure class="media-item">'
+    + `<img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.name)}" loading="lazy">`
+    + `<figcaption><span class="media-url">${escapeHtml(item.url)}</span>`
+    + `<span class="media-size">${Math.round(item.bytes / 1024)} KB</span></figcaption>`
+    + '</figure>'
+  )).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">MEDIA</div><h1 class="admin-h1">媒体与备份</h1></div>'
+    + '<div class="admin-head__actions">'
+    + '<button class="btn-primary" type="button" id="backupBtn">下载数据备份</button>'
+    + '</div>'
+    + '</div>'
+    + '<section class="panel">'
+    + '<div class="panel__head"><h2 class="panel__title">上传图片</h2>'
+    + '<span class="panel__badge">jpg / png / webp / gif</span></div>'
+    + '<div class="upload-actions">'
+    + '<input type="file" id="mediaFile" class="file-hidden" accept=".jpg,.jpeg,.png,.webp,.gif">'
+    + '<button class="btn-ghost" type="button" id="mediaBtn">选择图片并上传</button>'
+    + '</div>'
+    + '<p class="panel__desc">上传会做扩展名 + 文件头双重白名单校验，'
+    + '文件名由服务端随机生成，不保留原始文件名。</p>'
+    + '</section>'
+    + '<section class="panel">'
+    + '<div class="panel__head"><h2 class="panel__title">媒体库</h2>'
+    + `<span class="panel__badge">${(data.list || []).length} 个文件</span></div>`
+    + `<div class="media-grid">${items || '<p class="muted">上传目录还是空的。</p>'}</div>`
+    + '</section>'
+    + '<section class="panel">'
+    + '<div class="panel__head"><h2 class="panel__title">数据备份</h2></div>'
+    + '<p class="panel__desc">导出文章、分类、标签、说说、评论、友链与站点配置为 JSON。'
+    + '出于安全考虑不包含 admin_user（内含密码哈希）。</p>'
+    + '</section>';
+}
+
+/* ------------------------------ 主视图 ------------------------------ */
+
+export default async function createManage(context) {
+  const path = String((context && context.path) || '/admin/posts');
+  const query = (context && context.query) || {};
+  const section = sectionOf(path);
+
+  let data = null;
+  let error = '';
+
+  try {
+    if (section === 'posts') data = await loadPosts(query);
+    else if (section === 'notes') data = await loadNotes(query);
+    else if (section === 'comments') data = await loadComments(query);
+    else if (section === 'taxonomy') data = await loadTaxonomy();
+    else if (section === 'links') data = await loadLinks();
+    else if (section === 'settings') data = await loadSettings();
+    else data = await loadMedia();
+  } catch (err) {
+    error = err.message || '数据加载失败';
+  }
+
+  const titles = {
+    posts: '文章管理', notes: '说说管理', comments: '评论管理', taxonomy: '分类与标签',
+    links: '友链管理', settings: '站点设置', media: '媒体与备份'
+  };
+
+  /* ---------------------------- 事件绑定 ---------------------------- */
+
+  async function refresh() {
+    go(path + (Object.keys(query).length ? `?${Object.keys(query).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(query[k])}`).join('&')}` : ''));
+  }
+
+  async function withConfirm(message, action) {
+    if (!window.confirm(message)) return;
+    try {
+      await action();
+      toast('操作成功');
+      refresh();
+    } catch (err) {
+      toast(err.message || '操作失败', 'error');
+    }
+  }
+
+  function bindPosts() {
+    qsa('[data-del-post]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-del-post');
+        withConfirm('删除后不可恢复，确定删除这篇文章？', () => api.del(`/api/admin/articles/${id}`));
+      });
+    });
+  }
+
+  function resetNoteForm() {
+    const form = qs('#noteForm');
+    if (form) form.reset();
+    const id = qs('#noteId');
+    if (id) id.value = '';
+    const title = qs('#noteFormTitle');
+    if (title) title.textContent = '新建说说';
+  }
+
+  function bindNotes() {
+    const form = qs('#noteForm');
+    if (form) {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const rawDate = String((qs('#noteDate') || {}).value || '').trim();
+        // 输入框按北京时间填写；服务端对无时区后缀的串按 UTC 解释，
+        // 不转成带 Z 的 ISO 就会整体错 8 小时。留空则交给服务端取当前时间
+        const payload = {
+          content: String((qs('#noteContent') || {}).value || ''),
+          label: String((qs('#noteLabel') || {}).value || ''),
+          images: String((qs('#noteImages') || {}).value || ''),
+          publishedAt: beijingInputToUtcIso(rawDate),
+          status: String((qs('#noteStatus') || {}).value || 'published')
+        };
+        if (rawDate && !payload.publishedAt) {
+          toast('发布时间无法解析，请刷新页面后重试', 'error');
+          return;
+        }
+        const id = String((qs('#noteId') || {}).value || '');
+        try {
+          if (id) await api.put(`/api/admin/notes/${id}`, payload);
+          else await api.post('/api/admin/notes', payload);
+          toast('说说已保存');
+          refresh();
+        } catch (err) {
+          toast(err.message || '保存失败', 'error');
+        }
+      });
+    }
+
+    const reset = qs('#noteReset');
+    if (reset) reset.addEventListener('click', resetNoteForm);
+
+    qsa('[data-edit-note]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const id = button.getAttribute('data-edit-note');
+        try {
+          // 列表里没有完整字段（图片数组等），编辑时按 id 回查一次
+          const list = await api.get('/api/admin/notes', { page: 1, pageSize: 100 });
+          const found = (list.list || []).filter((item) => String(item.id) === String(id))[0];
+          if (!found) return;
+          if (qs('#noteId')) qs('#noteId').value = String(found.id);
+          if (qs('#noteContent')) qs('#noteContent').value = found.content || '';
+          if (qs('#noteLabel')) qs('#noteLabel').value = found.label || '';
+          if (qs('#noteImages')) qs('#noteImages').value = (found.images || []).join(', ');
+          // 回填同样按北京时间，否则编辑一次就会把 UTC 值显示成输入框里的"北京时间"
+          if (qs('#noteDate')) qs('#noteDate').value = beijingInputValue(found.publishedAt);
+          if (qs('#noteStatus')) qs('#noteStatus').value = found.status || 'published';
+          if (qs('#noteFormTitle')) qs('#noteFormTitle').textContent = `编辑说说 #${found.id}`;
+          const form = qs('#noteForm');
+          if (form) form.scrollIntoView({ block: 'center' });
+        } catch (err) {
+          toast(err.message || '读取失败', 'error');
+        }
+      });
+    });
+
+    qsa('[data-del-note]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-del-note');
+        withConfirm('确定删除这条说说？其评论也会一并删除。', () => api.del(`/api/admin/notes/${id}`));
+      });
+    });
+  }
+
+  function bindComments() {
+    qsa('[data-moderate]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const id = button.getAttribute('data-moderate');
+        const status = button.getAttribute('data-status');
+        try {
+          const result = await api.put(`/api/admin/comments/${id}`, { status });
+          toast(`已标记为「${status === 'approved' ? '通过' : status === 'spam' ? '垃圾' : '待审核'}」`
+            + `，该内容评论数 ${result.commentCount}`);
+          refresh();
+        } catch (err) {
+          toast(err.message || '操作失败', 'error');
+        }
+      });
+    });
+
+    qsa('[data-del-comment]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-del-comment');
+        withConfirm('确定删除这条评论？', () => api.del(`/api/admin/comments/${id}`));
+      });
+    });
+  }
+
+  function resetTaxForm(kind) {
+    const form = qs(`#taxForm-${kind}`);
+    if (form) form.reset();
+    const id = qs(`#taxId-${kind}`);
+    if (id) id.value = '';
+  }
+
+  function bindTaxonomy() {
+    ['categories', 'tags'].forEach((kind) => {
+      const form = qs(`#taxForm-${kind}`);
+      if (form) {
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          const id = String((qs(`#taxId-${kind}`) || {}).value || '');
+          const payload = {
+            name: String((qs(`#taxName-${kind}`) || {}).value || ''),
+            slug: String((qs(`#taxSlug-${kind}`) || {}).value || '')
+          };
+          if (kind === 'categories') {
+            payload.description = String((qs('#taxDesc-categories') || {}).value || '');
+            payload.sortOrder = Number((qs('#taxSort-categories') || {}).value || 0);
+          }
+          try {
+            if (id) await api.put(`/api/admin/${kind}/${id}`, payload);
+            else await api.post(`/api/admin/${kind}`, payload);
+            toast('已保存');
+            refresh();
+          } catch (err) {
+            toast(err.message || '保存失败', 'error');
+          }
+        });
+      }
+
+      qsa(`[data-reset-tax="${kind}"]`).forEach((button) => {
+        button.addEventListener('click', () => resetTaxForm(kind));
+      });
+
+      qsa(`[data-edit-tax="${kind}"]`).forEach((button) => {
+        button.addEventListener('click', () => {
+          if (qs(`#taxId-${kind}`)) qs(`#taxId-${kind}`).value = button.getAttribute('data-id');
+          if (qs(`#taxName-${kind}`)) qs(`#taxName-${kind}`).value = button.getAttribute('data-name');
+          if (qs(`#taxSlug-${kind}`)) qs(`#taxSlug-${kind}`).value = button.getAttribute('data-slug');
+          if (kind === 'categories') {
+            if (qs('#taxDesc-categories')) qs('#taxDesc-categories').value = button.getAttribute('data-description');
+            if (qs('#taxSort-categories')) qs('#taxSort-categories').value = button.getAttribute('data-sort');
+          }
+          const form = qs(`#taxForm-${kind}`);
+          if (form) form.scrollIntoView({ block: 'center' });
+        });
+      });
+
+      qsa(`[data-del-tax="${kind}"]`).forEach((button) => {
+        button.addEventListener('click', () => {
+          const id = button.getAttribute('data-id');
+          const tip = kind === 'categories'
+            ? '删除分类会把该分类下文章的分类置空，确定删除？'
+            : '删除标签会同时解除它与文章的关联，确定删除？';
+          withConfirm(tip, () => api.del(`/api/admin/${kind}/${id}`));
+        });
+      });
+    });
+  }
+
+  function resetLinkForm() {
+    const form = qs('#linkForm');
+    if (form) form.reset();
+    if (qs('#linkId')) qs('#linkId').value = '';
+    if (qs('#linkFormTitle')) qs('#linkFormTitle').textContent = '新增友链';
+  }
+
+  function bindLinks() {
+    const form = qs('#linkForm');
+    if (form) {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const payload = {
+          name: String((qs('#linkName') || {}).value || ''),
+          url: String((qs('#linkUrl') || {}).value || ''),
+          description: String((qs('#linkDesc') || {}).value || ''),
+          logoText: String((qs('#linkLogoText') || {}).value || ''),
+          logoUrl: String((qs('#linkLogoUrl') || {}).value || ''),
+          sortOrder: Number((qs('#linkSort') || {}).value || 0),
+          status: String((qs('#linkStatus') || {}).value || 'active')
+        };
+        const id = String((qs('#linkId') || {}).value || '');
+        try {
+          if (id) await api.put(`/api/admin/links/${id}`, payload);
+          else await api.post('/api/admin/links', payload);
+          toast('友链已保存');
+          refresh();
+        } catch (err) {
+          toast(err.message || '保存失败', 'error');
+        }
+      });
+    }
+
+    const reset = qs('#linkReset');
+    if (reset) reset.addEventListener('click', resetLinkForm);
+
+    qsa('[data-edit-link]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (qs('#linkId')) qs('#linkId').value = button.getAttribute('data-edit-link');
+        if (qs('#linkName')) qs('#linkName').value = button.getAttribute('data-name');
+        if (qs('#linkUrl')) qs('#linkUrl').value = button.getAttribute('data-url');
+        if (qs('#linkDesc')) qs('#linkDesc').value = button.getAttribute('data-description');
+        if (qs('#linkLogoText')) qs('#linkLogoText').value = button.getAttribute('data-logo-text');
+        if (qs('#linkLogoUrl')) qs('#linkLogoUrl').value = button.getAttribute('data-logo-url');
+        if (qs('#linkSort')) qs('#linkSort').value = button.getAttribute('data-sort');
+        if (qs('#linkStatus')) qs('#linkStatus').value = button.getAttribute('data-status');
+        if (qs('#linkFormTitle')) qs('#linkFormTitle').textContent = '编辑友链';
+        const form = qs('#linkForm');
+        if (form) form.scrollIntoView({ block: 'center' });
+      });
+    });
+
+    qsa('[data-del-link]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-del-link');
+        withConfirm('确定删除这条友链？', () => api.del(`/api/admin/links/${id}`));
+      });
+    });
+  }
+
+  function bindSettings() {
+    const button = qs('#settingsSave');
+    if (!button) return;
+    button.addEventListener('click', async () => {
+      const items = {};
+      const invalid = [];
+
+      SETTINGS_FIELDS.forEach((field) => {
+        const node = qs(`#cfg-${field.key}`);
+        if (!node) return;
+        if (field.type === 'boolean') {
+          items[field.key] = Boolean(node.checked);
+          return;
+        }
+        const raw = String(node.value === undefined ? '' : node.value);
+        if (field.type === 'json') {
+          // 先本地校验 JSON：让用户在保存前就看到是哪一段写错了，而不是等后端 500
+          try {
+            items[field.key] = raw.trim() ? JSON.parse(raw) : null;
+          } catch (err) {
+            invalid.push(field.label);
+          }
+          return;
+        }
+        if (field.type === 'number') {
+          items[field.key] = Number(raw) || 0;
+          return;
+        }
+        items[field.key] = raw;
+      });
+
+      if (invalid.length) {
+        toast(`以下字段不是合法 JSON：${invalid.join('、')}`, 'error');
+        return;
+      }
+
+      button.disabled = true;
+      try {
+        const result = await api.put('/api/admin/config', { items });
+        toast(`已保存 ${result.saved.length} 项配置`);
+      } catch (err) {
+        toast(err.message || '保存失败', 'error');
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  async function downloadBackup() {
+    try {
+      const data = await api.get('/api/admin/backup');
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `atblog-backup-${stamp}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast('备份文件已开始下载');
+    } catch (err) {
+      toast(err.message || '备份失败', 'error');
+    }
+  }
+
+  function bindMedia() {
+    const button = qs('#backupBtn');
+    if (button) button.addEventListener('click', downloadBackup);
+
+    const uploadBtn = qs('#mediaBtn');
+    const uploadInput = qs('#mediaFile');
+    if (uploadBtn && uploadInput) {
+      uploadBtn.addEventListener('click', () => uploadInput.click());
+      uploadInput.addEventListener('change', async () => {
+        const file = uploadInput.files && uploadInput.files[0];
+        if (!file) return;
+        try {
+          await api.upload('/api/admin/upload/image', file);
+          toast('上传成功');
+          refresh();
+        } catch (err) {
+          toast(err.message || '上传失败', 'error');
+        }
+      });
+    }
+  }
+
+  return {
+    render() {
+      if (error) {
+        return `<div class="admin-head"><div><div class="en-label">ADMIN</div>`
+          + `<h1 class="admin-h1">${escapeHtml(titles[section])}</h1></div></div>`
+          + `<p class="admin-error">${escapeHtml(error)}</p>`;
+      }
+      if (section === 'posts') return postsHtml(data, query);
+      if (section === 'notes') return notesHtml(data);
+      if (section === 'comments') return commentsHtml(data, query);
+      if (section === 'taxonomy') return taxonomyHtml(data);
+      if (section === 'links') return linksHtml(data);
+      if (section === 'settings') return settingsHtml(data);
+      return mediaHtml(data);
+    },
+
+    mount() {
+      if (error) return;
+      if (section === 'posts') bindPosts();
+      else if (section === 'notes') bindNotes();
+      else if (section === 'comments') bindComments();
+      else if (section === 'taxonomy') bindTaxonomy();
+      else if (section === 'links') bindLinks();
+      else if (section === 'settings') bindSettings();
+      else bindMedia();
+    },
+
+    destroy() {}
+  };
+}

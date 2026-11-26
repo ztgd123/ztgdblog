@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZTGD 的小窝 · 炼金术士的笔记</title>
+<meta name="description" content="ZTGD 的小窝 —— 关于生活、读书、前端与偶尔的胡思乱想。">
+
+<!-- 首屏关键 CSS 同步加载；motion/admin 为非首屏资源，延迟注入（见文件末尾内联脚本） -->
+<link rel="stylesheet" href="/assets/css/tokens.css">
+<link rel="stylesheet" href="/assets/css/base.css">
+<link rel="stylesheet" href="/assets/css/layout.css">
+<link rel="stylesheet" href="/assets/css/components.css">
+</head>
+<!-- data-layout 由 Router 按路由表切换：site / admin / login；初值 site 保证首屏无闪动 -->
+<body data-layout="site">
+
+<!-- 纸纹叠层：SVG feTurbulence 内联生成，零外链图片请求，pointer-events:none 不吃点击 -->
+<div class="paper-grain" aria-hidden="true">
+  <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+    <filter id="paper-noise">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#paper-noise)"></rect>
+  </svg>
+</div>
+
+<!-- ============ 顶部导航（M02 三层纯 transform 结构） ============ -->
+<header class="topbar" id="topbar">
+  <!-- 背景层：常态 scaleY(1)=48px，滚动后 scaleY(.875)=42px，源点在顶部 -->
+  <div class="topbar__bg" aria-hidden="true"></div>
+  <!-- 洗色层：只改 opacity，0 -> .08 -->
+  <div class="topbar__wash" aria-hidden="true"></div>
+  <!-- 内容层：translateY(0) -> translateY(-3px)，让内容在 42px 带里重新居中 -->
+  <div class="topbar__content">
+    <a class="brand" href="/" data-link aria-label="返回首页">
+      <span class="brand-crest">
+        <span class="crest-ring"></span>
+        <span class="crest-letters">ZT</span>
+      </span>
+      <span class="brand-text">
+        <span class="brand-jp">ZTGD の小窝</span>
+        <span class="brand-sub">錬金術士のノート</span>
+      </span>
+    </a>
+
+    <nav class="topnav" aria-label="主导航">
+      <!-- 站内链接一律真实路径 + data-link，交给 Router 委托拦截，不用 # 锚点 -->
+      <a href="/"          data-nav="home"       data-link>HOME</a>
+      <a href="/articles"  data-nav="articles"   data-link>ARTICLES</a>
+      <a href="/notes"     data-nav="notes"      data-link>NOTES</a>
+      <a href="/category"  data-nav="categories" data-link>CATEGORY</a>
+      <a href="/archive"   data-nav="archive"    data-link>ARCHIVE</a>
+      <a href="/about"     data-nav="about"      data-link>ABOUT</a>
+    </nav>
+
+    <div class="top-tools">
+      <button class="icon-btn search-trigger" id="searchTrigger" type="button" aria-label="搜索">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5 21 21" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button class="diamond-btn" id="menuTrigger" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="menuOverlay">
+        <span class="diamond-inner">
+          <span class="menu-lines"><i></i><i></i><i></i></span>
+          <span class="menu-badge">!</span>
+        </span>
+      </button>
+    </div>
+  </div>
+  <!-- 阅读进度条 M12：只做 scaleX，transform-origin 为左 -->
+  <div class="topbar__progress" id="readProgress" aria-hidden="true"></div>
+</header>
+
+<!-- ============ 三段式画布：左常驻栏 / 内容舞台 / 右标语栏 ============ -->
+<div class="canvas">
+  <!-- 按 DESIGN_SPEC 左置（A1 裁决）；复用空壳的 .avatar-rail 类名以延续视觉 -->
+  <aside class="avatar-rail rail rail--left" id="railLeft" aria-label="站点主人与快捷入口">
+    <a class="avatar-frame" href="/about" data-link title="关于我">
+      <span class="avatar-art">
+        <span class="avatar-glyph">錬</span>
+      </span>
+      <span class="avatar-ring"></span>
+    </a>
+    <div class="avatar-plate">
+      <span class="avatar-name">ZTGD</span>
+      <span class="avatar-role">WEB 切图仔</span>
+    </div>
+    <!-- 左栏 UPDATE 最近 5 篇，由 components/rails.js 注入 -->
+    <div class="rail-updates" id="railUpdates" data-motion="fade"></div>
+    <nav class="rail-links" aria-label="快捷入口">
+      <a href="/search"        data-link data-rail="search">SEARCH</a>
+      <a href="/archive"       data-link data-rail="archive">ARCHIVE</a>
+      <a href="/rss.xml"                 data-rail="rss">RSS</a>
+      <a href="https://github.com/" target="_blank" rel="noopener noreferrer" data-rail="github">GITHUB</a>
+    </nav>
+  </aside>
+
+  <!-- 视图根：Router 负责 .is-leaving / .is-entering / .is-ready 三态 -->
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <!-- 右栏：竖排标语 + 标签云 + NOW READING；详情页由 toc.js 替换内容 -->
+  <aside class="rail rail--right" id="railRight" aria-label="标语与导读">
+    <div class="rail-vertical">不思議と出逢う、夢を見た。</div>
+    <div class="rail-cloud" id="railCloud"></div>
+    <div class="rail-now" id="railNow"></div>
+  </aside>
+</div>
+
+<!-- ============ 全屏分栏菜单 M03–M06 ============ -->
+<div class="menu-overlay" id="menuOverlay" aria-hidden="true" role="dialog" aria-label="全屏菜单" aria-modal="true">
+  <button class="menu-close" id="menuClose" type="button" aria-label="关闭菜单">
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4">
+      <path d="M5 5 19 19M19 5 5 19" stroke-linecap="round"/>
+    </svg>
+  </button>
+  <div class="menu-columns" id="menuColumns" data-motion="stagger" data-motion-group="menu"></div>
+  <div class="menu-footer">
+    <span>© <span id="menuYear"></span> ZTGD 的小窝</span>
+    <span class="menu-footer-sep">✦</span>
+    <span>与不可思议相逢，做了一个梦</span>
+  </div>
+</div>
+
+<!-- ============ 搜索面板 M18 ============ -->
+<div class="search-panel" id="searchPanel" aria-hidden="true" role="dialog" aria-label="搜索" aria-modal="true">
+  <div class="search-inner">
+    <button class="search-close" id="searchClose" type="button" aria-label="关闭搜索">×</button>
+    <div class="search-label">SEARCH THE ATELIER</div>
+    <input type="search" id="searchInput" placeholder="搜索文章、标签、说说…" autocomplete="off">
+    <div class="search-hint">输入关键词即时检索 · ESC 关闭</div>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+</div>
+
+<!-- ============ 页脚 ============ -->
+<footer class="site-footer">
+  <div class="footer-crest">ZT</div>
+  <p class="footer-title">ZTGD 的小窝</p>
+  <p class="footer-desc">这里存放一些不成体系的记录：<br>工作、读书、路上，以及偶尔的胡思乱想。</p>
+  <div class="footer-links">
+    <a href="/articles" data-link>文章</a><span>·</span>
+    <a href="/notes" data-link>说说</a><span>·</span>
+    <a href="/archive" data-link>归档</a><span>·</span>
+    <a href="/about" data-link>关于</a>
+  </div>
+  <p class="footer-copy">© <span id="footerYear"></span> ZTGD · 纸与墨的炼金工房</p>
+  <!-- 备案区：运行天数 / 版权行 / 三个可点击备案号，内容由 components/footer.js 按 config 注入 -->
+  <div class="footer-beian" id="footerBeian"></div>
+</footer>
+
+<!-- SPA 入口：module 提供严格模式与顶层作用域隔离 -->
+<!-- UMD 小工具先于 module 执行：备案天数、链接白名单，以及全站唯一的北京时间换算（timezone.js） -->
+<script src="/assets/js/beian-days.js"></script>
+<script src="/assets/js/timezone.js"></script>
+<script type="module" src="/assets/js/main.js"></script>
+<script>
+  // 非首屏 CSS 通过 media 切换延迟加载：不阻塞首屏渲染，又不依赖构建工具。
+  // admin.css 由 T05 的 admin.js 在进入后台路由时按需注入，这里不预取以免 404。
+  (function deferStyles() {
+    var link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '/assets/css/motion.css';
+    link.media = 'print';
+    link.onload = function () { this.media = 'all'; };
+    document.head.appendChild(link);
+  }());
+</script>
+</body>
+</html>

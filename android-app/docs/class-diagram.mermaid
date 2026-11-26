@@ -1,0 +1,136 @@
+%% 说说安卓端 · 类图存档
+%% 完整设计见 docs/ARCHITECTURE.md 第 3.2 节
+classDiagram
+    direction LR
+
+    class Note {
+        +Long id
+        +String label
+        +String content
+        +String contentHtml
+        +List~String~ images
+        +String publishedAt
+        +String year
+        +Int viewCount
+        +String status
+    }
+    class NotePage {
+        +List~Note~ list
+        +Int total
+        +Int page
+        +Int pageSize
+        +Int pages
+    }
+    class NoteInput {
+        +String content
+        +List~String~ images
+        +String label
+        +String publishedAt
+        +String status
+    }
+    class CompressedImage {
+        +String sourceKey
+        +File file
+        +Long bytes
+        +String serverUrl
+    }
+    class UploadResult {
+        +String url
+        +String filename
+        +Long bytes
+    }
+
+    class ApiClient {
+        -OkHttpClient client
+        -SettingsRepository settings
+        -MutableSharedFlow unauthorizedFlow
+        +get(path, query) String suspend
+        +postJson(path, body) String suspend
+        +uploadImage(file) UploadResult suspend
+        +currentBaseUrl() String
+    }
+    class PersistentCookieJar {
+        -CookieStorage storage
+        +saveFromResponse(url, cookies) Unit
+        +loadForRequest(url) List~Cookie~
+        +clearAll() Unit
+    }
+    class CookieStorage {
+        +load() List~Cookie~
+        +save(cookies) Unit
+        +clear() Unit
+    }
+    class ApiResponseParser {
+        +parse(json) JsonObject
+        +dataOf(json) JsonElement
+    }
+
+    class SettingsRepository {
+        +baseUrl() String
+        +saveBaseUrl(url) Unit
+        +isLoggedIn() Boolean
+        +currentUser() User?
+        +saveLogin(user) Unit
+        +clearLogin() Unit
+    }
+    class AuthRepository {
+        +login(username, password) LoginResult suspend
+        +logout() Unit
+        +testConnection() Boolean suspend
+        +onUnauthorized() Unit
+    }
+    class NoteRepository {
+        +listNotes(page, pageSize, status) NotePage suspend
+        +createNote(input) NoteCreateResult suspend
+    }
+    class ImageRepository {
+        +compress(uris) List~CompressedImage~ suspend
+        +uploadAll(images, onProgress) List~String~ suspend
+    }
+
+    class ImageCompressor {
+        +compress(uri) CompressedImage suspend
+    }
+    class BaseUrl {
+        +normalize(raw) String
+        +apiUrl(base, endpoint) String
+        +resolveImageUrl(base, url) String
+    }
+    class TimeFormatter {
+        +beijing(value) String
+    }
+
+    class LoginViewModel
+    class HomeViewModel
+    class PublishViewModel
+    class SettingsViewModel
+    class AppNavHost
+
+    NotePage "1" *-- "*" Note
+    ImageRepository ..> ImageCompressor : uses
+    ImageRepository ..> ApiClient : uploadImage
+    ImageRepository ..> CompressedImage : produces
+    ImageRepository ..> UploadResult : consumes
+    NoteRepository ..> NoteInput : consumes
+    NoteRepository ..> NotePage : returns
+    NoteRepository ..> ApiClient : uses
+    AuthRepository ..> ApiClient : uses
+    AuthRepository ..> SettingsRepository : uses
+    ApiClient --> PersistentCookieJar : stores cookies
+    PersistentCookieJar --> CookieStorage : persists
+    ApiClient ..> ApiResponseParser : parses
+    ApiClient ..> BaseUrl : resolves
+    SettingsRepository ..> BaseUrl : normalizes
+    ApiClient ..> SettingsRepository : reads baseUrl
+    HomeViewModel --> NoteRepository : uses
+    HomeViewModel ..> TimeFormatter : formats
+    PublishViewModel --> NoteRepository : uses
+    PublishViewModel --> ImageRepository : uses
+    LoginViewModel --> AuthRepository : uses
+    SettingsViewModel --> SettingsRepository : uses
+    SettingsViewModel --> AuthRepository : uses
+    AppNavHost ..> ApiClient : observes unauthorizedFlow
+    AppNavHost --> LoginViewModel : navigates
+    AppNavHost --> HomeViewModel : navigates
+    AppNavHost --> PublishViewModel : navigates
+    AppNavHost --> SettingsViewModel : navigates

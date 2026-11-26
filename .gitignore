@@ -1,0 +1,25 @@
+# 环境变量（含真实密钥，绝对不能入库）
+.env
+.env.local
+.env.*.local
+
+# 依赖与日志
+node_modules/
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# 运行期上传文件（目录本身保留，由应用启动时 mkdir）
+uploads/*
+!uploads/.gitkeep
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# AI 工作区元数据
+.workbuddy-ai/

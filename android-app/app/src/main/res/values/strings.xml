@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">说说</string>
+
+    <!-- §6.4 错误文案：一律可读中文，不暴露堆栈/原始异常。 -->
+    <string name="error_network">网络连接失败，请检查网络后重试</string>
+    <string name="error_timeout">连接超时，请稍后重试</string>
+    <string name="error_server">服务暂时不可用，请稍后重试</string>
+    <string name="error_unauthorized">登录已过期，请重新登录</string>
+    <string name="error_business_default">操作失败，请稍后重试</string>
+    <string name="error_invalid_base_url">请输入完整的服务器地址（如 https://blog.example.com）</string>
+    <string name="error_compress_failed">图片处理失败，已跳过该图</string>
+    <string name="error_upload_too_large">图片过大，请删除或重新压缩</string>
+    <string name="error_empty_input">正文和图片至少填写一项</string>
+    <string name="error_username_required">请输入账号</string>
+    <string name="error_password_required">请输入密码</string>
+    <string name="permission_camera_denied">需要相机权限，请在系统设置中开启</string>
+    <string name="permission_album_denied">需要相册权限，请在系统设置中开启</string>
+    <string name="hint_cleartext">明文传输仅建议内网测试使用，生产环境请使用 https</string>
+    <string name="hint_max_images">单次最多添加 9 张图片</string>
+    <!-- Photo Picker 取消与权限拒绝都返回空列表，无法精确区分，用中性文案避免误报权限。 -->
+    <string name="hint_no_image_selected">未选择图片</string>
+
+    <!-- 登录 -->
+    <string name="title_login">登录</string>
+    <string name="label_username">账号</string>
+    <string name="label_password">密码</string>
+    <string name="action_login">登录</string>
+    <string name="hint_username">输入博客后台账号</string>
+    <string name="hint_password">输入密码</string>
+
+    <!-- 列表 -->
+    <string name="title_home">说说</string>
+    <string name="action_settings">设置</string>
+    <string name="action_new_note">发说说</string>
+    <string name="label_draft">草稿</string>
+    <string name="label_empty">还没有说说，点右下角记一条吧</string>
+    <string name="label_loading">加载中…</string>
+    <string name="label_load_failed">加载失败</string>
+    <string name="action_retry">重试</string>
+    <string name="label_no_more">没有更多了</string>
+    <string name="filter_all">全部</string>
+    <string name="filter_draft">只看草稿</string>
+    <string name="label_views">浏览</string>
+
+    <!-- 发布 -->
+    <string name="title_publish">发说说</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_save_draft">存草稿</string>
+    <string name="action_publish">发布</string>
+    <string name="hint_content">写点什么…（支持 Markdown 语法）</string>
+    <string name="hint_label">标签（可留空）</string>
+    <string name="action_take_photo">拍照</string>
+    <string name="action_pick_images">相册选图</string>
+    <string name="hint_compress_tip">图片将自动压缩后上传，最多 9 张</string>
+    <string name="label_upload_progress">上传中 %1$d/%2$d</string>
+    <string name="label_compressing">正在处理图片…</string>
+    <string name="label_remove_image">移除图片</string>
+    <string name="label_publishing">正在发布…</string>
+
+    <!-- 设置 -->
+    <string name="title_settings">设置</string>
+    <string name="label_server_url">服务器地址</string>
+    <string name="hint_server_url">https://blog.example.com</string>
+    <string name="action_save_and_test">保存并测试连接</string>
+    <string name="label_connection_ok">连接成功</string>
+    <string name="label_connection_failed">连接失败：%1$s</string>
+    <string name="label_account">当前账号：%1$s</string>
+    <string name="action_logout">退出登录</string>
+    <string name="label_not_logged_in">未登录</string>
+</resources>

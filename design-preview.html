@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZTGD 的小窝 · 界面设计稿 v1</title>
+<style>
+:root{
+  --paper:#F3EFE6; --paper-deep:#EAE3D5; --ink:#4A3B32; --ink-soft:#7A6A5D;
+  --rose:#B98A76; --rose-deep:#9C6F5C; --rose-pale:#D9BEAF; --gold:#C6A262;
+  --accent:#D44C6B; --line:rgba(120,90,70,.22); --white:#FBF8F1;
+  --serif:"Songti SC","Noto Serif SC",Georgia,serif; --sans:"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#20201F;color:#EDE7DC;font-family:var(--sans);font-size:13px;line-height:1.6}
+.toolbar{position:sticky;top:0;z-index:50;background:#2A2724;border-bottom:1px solid #3B3631;padding:12px 20px}
+.toolbar h1{font-size:14px;font-weight:500;margin:0 0 10px;letter-spacing:.04em}
+.toolbar h1 span{color:#A9A097;font-size:12px;margin-left:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{background:#35312D;border:1px solid #47413B;color:#CFC7BB;border-radius:4px;padding:5px 10px;font-size:12px;cursor:pointer}
+.tab:hover{background:#413B35}
+.tab.active{background:var(--rose);border-color:var(--rose);color:#fff}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
+.screen{display:none}
+.screen.active{display:block}
+.screen-head{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}
+.screen-head h2{font-size:16px;font-weight:500;margin:0}
+.screen-head p{margin:0;color:#9C948A;font-size:12px}
+.browser{border:1px solid #45403A;border-radius:8px;overflow:hidden;background:var(--paper)}
+.browser-bar{height:30px;background:#2E2B28;display:flex;align-items:center;padding:0 12px;gap:6px}
+.browser-bar i{width:8px;height:8px;border-radius:50%;background:#6B625A;display:block}
+.browser-bar i:nth-child(1){background:#B98A76}.browser-bar i:nth-child(2){background:#C6A262}.browser-bar i:nth-child(3){background:#7E8B72}
+.browser-bar span{margin-left:14px;color:#8D857C;font-size:11px;letter-spacing:.03em}
+.canvas{position:relative;min-height:640px;background-color:var(--paper);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");color:var(--ink)}
+.topbar{height:48px;background:var(--rose);display:flex;align-items:center;padding:0 18px;gap:20px;color:#FFF6EA}
+.brand{display:flex;align-items:center;gap:9px;min-width:180px}
+.crest{width:30px;height:30px;border:2px solid rgba(255,255,255,.85);border-radius:50%;display:grid;place-items:center;font:600 11px Georgia;letter-spacing:-.05em}
+.brand b{font:500 13px var(--serif);display:block;line-height:1.1}
+.brand small{font:10px Georgia;opacity:.75;letter-spacing:.12em}
+.topnav{display:flex;gap:20px;flex:1}
+.topnav a{color:#FFF6EA;text-decoration:none;font:11px Georgia;letter-spacing:.12em;opacity:.9;padding:6px 0;border-bottom:2px solid transparent}
+.topnav a.on{border-color:#FFF6EA;opacity:1}
+.top-tools{display:flex;align-items:center;gap:14px}
+.tools-icon{width:16px;height:16px;border:1.5px solid #FFF6EA;border-radius:50%;position:relative;opacity:.9}
+.tools-icon::after{content:"";position:absolute;width:6px;height:1.5px;background:#FFF6EA;right:-4px;bottom:-2px;transform:rotate(45deg)}
+.diamond{width:30px;height:30px;border:1.5px solid #F0DCCB;background:rgba(255,255,255,.08);transform:rotate(45deg);display:grid;place-items:center;position:relative}
+.diamond i{display:block;width:13px;height:1.5px;background:#FFF6EA;box-shadow:0 4px 0 #FFF6EA;transform:rotate(-45deg)}
+.diamond em{position:absolute;top:-6px;right:-6px;width:13px;height:13px;background:var(--accent);border-radius:50%;font:9px Georgia;color:#fff;display:grid;place-items:center;transform:rotate(-45deg)}
+.layout{display:grid;grid-template-columns:186px minmax(0,1fr) 158px;gap:0;min-height:592px}
+.rail{border-right:1px solid var(--line);padding:20px 14px;background:rgba(255,255,255,.28)}
+.avatar{width:96px;height:96px;margin:0 auto 12px;border-radius:50%;border:3px solid var(--gold);background:radial-gradient(circle at 50% 35%,#EBD6C2,#C9A88F);display:grid;place-items:center;position:relative;box-shadow:0 0 0 5px rgba(198,162,98,.16)}
+.avatar::after{content:"";position:absolute;inset:-9px;border:1px dashed rgba(156,111,92,.45);border-radius:50%}
+.avatar span{font:500 40px var(--serif);color:var(--rose-deep)}
+.plate{text-align:center;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:16px}
+.plate b{font:500 15px var(--serif);display:block}
+.plate small{font:10px Georgia;color:var(--ink-soft);letter-spacing:.08em}
+.rail-label{font:11px Georgia;letter-spacing:.14em;color:var(--rose-deep);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 0;margin:0 0 8px;display:flex;justify-content:space-between}
+.upd{list-style:none;margin:0;padding:0}
+.upd li{font-size:11px;color:var(--ink-soft);padding:7px 0;border-bottom:1px dotted var(--line);line-height:1.45}
+.upd li b{color:var(--rose-deep);font:10px Georgia;margin-right:6px}
+.rail-btns{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:14px}
+.rail-btns span{background:var(--rose);color:#fff;font:9px Georgia;text-align:center;padding:6px 2px;letter-spacing:.04em}
+.main{padding:30px 34px 46px;min-width:0}
+.hero-tag{font:11px Georgia;letter-spacing:.2em;color:var(--rose-deep);margin-bottom:12px}
+.hero-title{font:500 30px/1.45 var(--serif);margin:0 0 10px;color:#46372E}
+.hero-sub{font:13px/1.9 var(--serif);color:var(--ink-soft);margin:0 0 28px}
+.post{border-top:1px solid var(--line);padding:18px 0 20px;position:relative}
+.post:last-of-type{border-bottom:1px solid var(--line)}
+.post-date{font:10px Georgia;letter-spacing:.1em;color:var(--rose-deep)}
+.post h3{font:500 17px/1.5 var(--serif);margin:6px 0 8px}
+.post h3 a{color:var(--ink);text-decoration:none;border-bottom:1px solid transparent}
+.post h3 a:hover{border-color:var(--rose)}
+.post p{font-size:12px;color:var(--ink-soft);margin:0 0 10px;line-height:1.8}
+.meta{font:10px Georgia;color:#8C7B6D;letter-spacing:.06em;display:flex;gap:12px;align-items:center}
+.chip{display:inline-block;border:1px solid var(--rose-pale);color:var(--rose-deep);font-size:10px;padding:2px 8px;border-radius:2px;background:rgba(255,255,255,.45)}
+.side{border-left:1px solid var(--line);padding:22px 14px;background:rgba(255,255,255,.2)}
+.vertical{writing-mode:vertical-rl;font:13px/2 var(--serif);letter-spacing:.28em;color:var(--ink-soft);height:210px;margin:0 auto 28px;width:fit-content;border-right:1px solid var(--line);padding-right:10px}
+.side h4{font:11px Georgia;letter-spacing:.16em;color:var(--rose-deep);margin:0 0 12px;text-align:center}
+.tagcloud{display:flex;flex-wrap:wrap;gap:5px;justify-content:center}
+.tagcloud span{font-size:10px;color:var(--ink-soft);border:1px solid var(--line);padding:3px 6px;background:rgba(255,255,255,.5)}
+.rail-badge{border:2px solid var(--accent);padding:10px 8px;text-align:center;color:var(--accent);font:11px Georgia;letter-spacing:.12em;margin-top:20px;position:relative}
+.rail-badge::before,.rail-badge::after{content:"✦";position:absolute;font-size:9px;background:var(--paper);padding:0 3px}
+.rail-badge::before{top:-8px;left:8px}.rail-badge::after{bottom:-8px;right:8px}
+.page-title{font:500 25px Georgia;letter-spacing:.06em;color:var(--rose-deep);margin:0 0 4px}
+.page-sub{font:11px var(--serif);color:var(--ink-soft);margin:0 0 22px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:20px}
+.filters span{font-size:11px;padding:5px 11px;border:1px solid var(--line);color:var(--ink-soft);background:rgba(255,255,255,.5)}
+.filters span.on{background:var(--rose);border-color:var(--rose);color:#fff}
+.pager{display:flex;justify-content:center;gap:6px;margin-top:26px}
+.pager span{width:26px;height:26px;border:1px solid var(--line);display:grid;place-items:center;font:11px Georgia;color:var(--ink-soft)}
+.pager span.on{background:var(--rose);color:#fff;border-color:var(--rose)}
+.crumb{font:10px Georgia;color:var(--ink-soft);margin-bottom:14px;letter-spacing:.06em}
+.crumb b{color:var(--rose-deep);font-weight:400}
+.article-title{font:500 26px/1.5 var(--serif);margin:0 0 14px}
+.article-meta{display:flex;gap:14px;flex-wrap:wrap;font:10px Georgia;color:var(--ink-soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:9px 0;margin-bottom:22px}
+.cover{height:150px;background:linear-gradient(135deg,#D9C6AE,#BFA48C 45%,#9C8B77);border:1px solid var(--line);margin-bottom:22px;display:grid;place-items:center;color:rgba(255,255,255,.75);font:11px Georgia;letter-spacing:.16em}
+.prose{font:13px/2 var(--serif);color:#45382F}
+.prose h3{font:500 16px var(--serif);color:var(--rose-deep);margin:26px 0 10px;padding-left:10px;border-left:3px solid var(--rose-pale)}
+.prose p{margin:0 0 14px}
+.prose blockquote{margin:16px 0;padding:12px 16px;background:rgba(185,138,118,.09);border-left:2px solid var(--rose);color:var(--ink-soft)}
+.prose pre{background:#E8E0D2;border:1px solid var(--line);padding:12px 14px;font:11px/1.7 Consolas,monospace;color:#5A4A3E;overflow:hidden;white-space:pre-wrap}
+.toc-title{font:11px Georgia;letter-spacing:.16em;color:var(--rose-deep);margin:0 0 12px;text-align:center}
+.toc{list-style:none;margin:0;padding:0;border-left:1px solid var(--rose-pale)}
+.toc li{font-size:11px;color:var(--ink-soft);padding:6px 0 6px 12px;position:relative;line-height:1.5}
+.toc li.on{color:var(--rose-deep)}
+.toc li.on::before{content:"";position:absolute;left:-1px;top:6px;bottom:6px;width:2px;background:var(--rose)}
+.toc li.sub{padding-left:22px;font-size:10px}
+.article-nav{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:34px;padding-top:16px;font-size:11px;color:var(--rose-deep)}
+.comments{margin-top:30px;border-top:2px solid var(--rose-pale);padding-top:16px}
+.comments h4{font:13px Georgia;color:var(--rose-deep);margin:0 0 14px}
+.comment{display:flex;gap:10px;padding:12px 0;border-bottom:1px dotted var(--line)}
+.cmt-avatar{width:30px;height:30px;border-radius:50%;background:var(--rose-pale);display:grid;place-items:center;font:11px var(--serif);color:#fff;flex:none}
+.comment b{font-size:11px;color:var(--ink);font-weight:500}
+.comment small{font:9px Georgia;color:#9A8B7D;margin-left:8px}
+.comment p{font-size:11px;color:var(--ink-soft);margin:4px 0 0}
+.cmt-input{border:1px solid var(--line);background:rgba(255,255,255,.6);height:56px;margin-top:14px;padding:10px;font-size:11px;color:#A29080;display:flex;justify-content:space-between;align-items:flex-end}
+.cmt-input em{font-style:normal;background:var(--rose);color:#fff;padding:4px 12px;font-size:10px}
+.year{font:500 22px Georgia;color:var(--rose-deep);border-bottom:2px solid var(--rose-pale);padding-bottom:6px;margin:24px 0 12px}
+.timeline{border-left:1px solid var(--rose-pale);margin-left:6px;padding-left:18px}
+.tl-item{position:relative;padding:0 0 16px}
+.tl-item::before{content:"";position:absolute;left:-23px;top:6px;width:9px;height:9px;border-radius:50%;background:var(--paper);border:2px solid var(--rose)}
+.tl-item time{font:10px Georgia;color:var(--rose-deep);margin-right:12px}
+.tl-item a{font:13px var(--serif);color:var(--ink);text-decoration:none}
+.note{border:1px solid var(--line);background:rgba(255,255,255,.5);padding:16px 18px;margin-bottom:14px;position:relative}
+.note::before{content:"✦";position:absolute;right:12px;top:8px;color:var(--rose-pale);font-size:12px}
+.note time{font:10px Georgia;color:var(--rose-deep)}
+.note p{font:13px/1.9 var(--serif);margin:8px 0}
+.note .meta{margin-top:10px}
+.about-grid{display:grid;grid-template-columns:190px 1fr;gap:30px}
+.about-card{border:1px solid var(--line);padding:20px;background:rgba(255,255,255,.45);text-align:center}
+.about-card .avatar{width:120px;height:120px}
+.skill{display:inline-block;border:1px solid var(--rose-pale);padding:4px 10px;font-size:11px;color:var(--rose-deep);margin:0 6px 8px 0}
+.link-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.link-card{border:1px solid var(--line);background:rgba(255,255,255,.5);padding:14px;text-align:center}
+.link-card .lg{width:38px;height:38px;border-radius:50%;background:var(--rose-pale);margin:0 auto 8px;display:grid;place-items:center;color:#fff;font:13px Georgia}
+.link-card b{font:13px var(--serif);display:block}
+.link-card small{font-size:10px;color:var(--ink-soft);line-height:1.6;display:block;margin-top:4px}
+.searchbox{border:1px solid var(--rose-pale);background:rgba(255,255,255,.7);padding:14px 16px;display:flex;align-items:center;gap:10px;margin-bottom:22px}
+.searchbox span{font:11px Georgia;color:var(--rose-deep);letter-spacing:.1em}
+.searchbox div{flex:1;border-bottom:1px solid var(--line);padding:6px 0;font-size:12px;color:#A29080}
+.overlay{position:absolute;inset:0;background:rgba(156,111,92,.9);z-index:20;color:#FFF5E8;padding:0 26px}
+.overlay-close{position:absolute;top:18px;right:22px;width:28px;height:28px;border:1px solid rgba(255,255,255,.7);display:grid;place-items:center;font-size:18px;font-weight:300;background:none;color:#fff;cursor:pointer}
+.menu-cols{display:grid;grid-template-columns:repeat(6,1fr);gap:0;height:100%;padding-top:44px}
+.menu-col{border-left:1px solid rgba(255,255,255,.55);padding:18px 12px}
+.menu-col h5{font:12px Georgia;letter-spacing:.14em;font-weight:400;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.35)}
+.menu-col a{display:block;font-size:11px;color:#FFF5E8;text-decoration:none;padding:5px 0;opacity:.9;line-height:1.5}
+.menu-col a:hover{opacity:1;text-decoration:underline}
+.menu-col .badge{color:#FFD3DF;font-size:9px;margin-left:4px}
+.footer-note{position:absolute;bottom:20px;left:0;right:0;text-align:center;font:10px Georgia;letter-spacing:.1em;opacity:.8}
+.center404{text-align:center;padding:90px 0 60px}
+.center404 b{font:500 110px Georgia;color:var(--rose-pale);line-height:1;display:block}
+.center404 h3{font:500 20px var(--serif);color:var(--rose-deep);margin:8px 0}
+.center404 p{font-size:12px;color:var(--ink-soft)}
+.center404 a{display:inline-block;margin-top:18px;background:var(--rose);color:#fff;text-decoration:none;padding:9px 22px;font:11px Georgia;letter-spacing:.1em}
+.admin{display:grid;grid-template-columns:190px 1fr;min-height:592px}
+.admin-side{background:#F0E9DC;border-right:1px solid var(--line);padding:22px 14px}
+.admin-side .crest{border-color:var(--rose-deep);color:var(--rose-deep);margin-bottom:16px}
+.admin-side a{display:block;padding:9px 12px;font-size:12px;color:var(--ink-soft);text-decoration:none;border-left:2px solid transparent;margin-bottom:3px}
+.admin-side a.on{background:rgba(185,138,118,.15);color:var(--rose-deep);border-color:var(--rose)}
+.admin-main{padding:24px 28px;background:rgba(255,255,255,.35)}
+.admin-main h3{font:500 18px Georgia;color:var(--rose-deep);margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+.stat{border:1px solid var(--line);background:#FBF8F1;padding:14px}
+.stat small{font:10px Georgia;color:var(--ink-soft);display:block}
+.stat b{font:500 24px Georgia;color:var(--rose-deep);display:block;margin-top:6px}
+.stat i{font-style:normal;font-size:10px;color:#8D9C7E;margin-left:6px}
+table{width:100%;border-collapse:collapse;font-size:11px;background:#FBF8F1}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--ink-soft)}
+th{font:10px Georgia;color:var(--rose-deep);letter-spacing:.08em}
+td b{font-weight:400;color:var(--ink)}
+.status{font-size:10px;padding:2px 7px;border:1px solid var(--rose-pale);color:var(--rose-deep)}
+.editor{display:grid;grid-template-columns:1fr 200px;gap:16px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;color:var(--rose-deep);margin-bottom:6px}
+.field input,.field textarea,.field select{width:100%;border:1px solid var(--line);background:#FBF8F1;padding:9px 10px;font-size:12px;color:var(--ink)}
+.field textarea{height:240px;resize:none;font:12px/1.8 var(--serif)}
+.editor-tools{display:flex;gap:8px;border:1px solid var(--line);border-bottom:none;background:#F0E9DC;padding:7px 10px;font:10px Georgia;color:var(--ink-soft)}
+.panel{border:1px solid var(--line);background:#FBF8F1;padding:14px;margin-bottom:12px}
+.panel h5{font:11px Georgia;color:var(--rose-deep);margin:0 0 10px}
+.panel label{font-size:11px;color:var(--ink-soft);display:block;margin:8px 0 4px}
+.panel select,.panel input{width:100%;border:1px solid var(--line);padding:6px;background:#fff;font-size:11px}
+.btn{display:inline-block;background:var(--rose);color:#fff;border:none;padding:8px 18px;font:11px Georgia;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid var(--rose);color:var(--rose-deep)}
+.note-box{border-left:3px solid var(--gold);background:rgba(198,162,98,.1);padding:12px 16px;font-size:12px;color:#6B5847;margin:16px 0 0}
+.note-box b{color:var(--rose-deep)}
+
+/* ============ 动效层 M01–M18 ============ */
+:root{
+  --ease-standard:cubic-bezier(.2,0,0,1);
+  --ease-out-quint:cubic-bezier(.22,1,.36,1);
+  --ease-in-out-quart:cubic-bezier(.76,0,.24,1);
+  --ease-out-back:cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes m01-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.screen.active{animation:m01-in 360ms var(--ease-out-quint) both}
+@keyframes m07-in{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+.anim-card{animation:m07-in 480ms var(--ease-out-quint) both}
+.diamond{transition:transform 220ms var(--ease-out-back)}
+.diamond em{transition:transform 220ms var(--ease-out-back)}
+.top-tools:hover .diamond{transform:rotate(60deg)}
+.top-tools:hover .diamond em{transform:rotate(-60deg) scale(1.25)}
+@keyframes m09-breathe{0%,100%{transform:scale(1);opacity:.45}50%{transform:scale(1.04);opacity:.7}}
+.avatar::after{animation:m09-breathe 6s var(--ease-standard) infinite}
+@keyframes m10-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.vertical{animation:m10-float 7s var(--ease-standard) infinite}
+.overlay{transition:opacity 280ms var(--ease-standard)}
+.overlay.is-hidden{opacity:0;pointer-events:none}
+@keyframes m05-in{from{opacity:0;transform:translateX(-24px)}to{opacity:1;transform:translateX(0)}}
+@keyframes m06-out{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(-18px)}}
+.overlay .menu-col{animation:m05-in 420ms var(--ease-out-quint) both}
+.overlay .menu-col:nth-child(1){animation-delay:0ms}
+.overlay .menu-col:nth-child(2){animation-delay:60ms}
+.overlay .menu-col:nth-child(3){animation-delay:120ms}
+.overlay .menu-col:nth-child(4){animation-delay:180ms}
+.overlay .menu-col:nth-child(5){animation-delay:240ms}
+.overlay .menu-col:nth-child(6){animation-delay:300ms}
+.overlay.is-hidden .menu-col{animation:m06-out 260ms var(--ease-in-out-quart) both}
+.overlay-close{transition:transform 220ms var(--ease-out-back)}
+.overlay-close:hover{transform:rotate(90deg)}
+.toc li{cursor:pointer;transition:color 180ms var(--ease-standard),padding-left 180ms var(--ease-standard)}
+.toc li:hover{padding-left:16px}
+@keyframes m17-wobble{0%{transform:rotate(-3deg)}60%{transform:rotate(2deg)}100%{transform:rotate(0)}}
+.center404 b{animation:m17-wobble 600ms var(--ease-out-back) 200ms both}
+.progress-line{position:absolute;top:0;left:0;height:2px;width:100%;background:var(--gold);transform:scaleX(0);transform-origin:left center;z-index:40;pointer-events:none}
+.tab{transition:background 180ms var(--ease-standard),transform 180ms var(--ease-out-back)}
+.tab:hover{transform:translateY(-1px)}
+.spec-table{width:100%;border-collapse:collapse;font-size:11px;background:#FBF8F1;color:#4A3B32}
+.spec-table th,.spec-table td{border:1px solid rgba(120,90,70,.22);padding:6px 8px;text-align:left;vertical-align:top}
+.spec-table th{background:#EAE3D5;color:#9C6F5C;font:11px Georgia}
+.spec-table code{font:10px Consolas,monospace;color:#9C6F5C}
+.hint-pill{display:inline-block;background:rgba(198,162,98,.16);border:1px solid rgba(198,162,98,.4);color:#C6A262;padding:3px 9px;border-radius:10px;font-size:10px;margin-left:8px}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.1s!important;scroll-behavior:auto!important}
+  .anim-card{animation:none!important;opacity:1!important;transform:none!important}
+  .overlay .menu-col,.overlay.is-hidden .menu-col{animation:none!important}
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <h1>ZTGD 的小窝 · 界面设计稿 v1 <span>纸与墨的炼金工房 / 点击标签切换页面</span><span class="hint-pill">已内置动效 · 切页可重播</span></h1>
+  <div class="tabs">
+    <button class="tab active" data-p="home">01 首页</button>
+    <button class="tab" data-p="list">02 文章列表</button>
+    <button class="tab" data-p="post">03 文章详情 + 目录</button>
+    <button class="tab" data-p="archive">04 归档</button>
+    <button class="tab" data-p="notes">05 说说</button>
+    <button class="tab" data-p="about">06 关于</button>
+    <button class="tab" data-p="links">07 友链</button>
+    <button class="tab" data-p="search">08 搜索</button>
+    <button class="tab" data-p="menu">09 全屏菜单</button>
+    <button class="tab" data-p="404">10 404</button>
+    <button class="tab" data-p="dash">11 后台 · 仪表盘</button>
+    <button class="tab" data-p="edit">12 后台 · 写文章</button>
+    <button class="tab" data-p="motion">13 动效规格</button>
+  </div>
+</div>
+<div class="wrap">
+
+<!-- ========== 首页 ========== -->
+<section class="screen active" id="home">
+  <div class="screen-head"><h2>首页 HOME</h2><p>左侧常驻头像/信息栏 · 中间内容流 · 右侧竖排标语 + NOW READING</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a class="on" href="#">HOME</a><a href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail">
+        <div class="avatar"><span>錬</span></div>
+        <div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div>
+        <div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div>
+        <ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li><li><b>10.25</b>贰伍，玖、拾</li><li><b>08.30</b>贰伍、捌</li><li><b>07.13</b>松本清张 强蚁</li></ul>
+        <div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div>
+      </aside>
+      <main class="main">
+        <div class="hero-tag">WELCOME TO THE ATELIER</div>
+        <h2 class="hero-title">不思議と出逢う、<br>夢を見た。</h2>
+        <p class="hero-sub">这里存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。</p>
+        <div class="filters"><span class="on">ALL</span><span>随便写写</span><span>每月纪事本末</span><span>年终总结</span><span>读书</span><span>前端</span></div>
+        <article class="post"><div class="post-date">2026.10.12</div><h3><a href="#">好久不见</a></h3><p>朋友们，好久不见，磨磨蹭蹭了，这大半年的时间也终于是又更新了一篇……</p><div class="meta"><span class="chip">随便写写</span><span>1354 字</span><span>5 分钟</span><span>655 阅读</span><span>4 评论</span></div></article>
+        <article class="post"><div class="post-date">2026.01.02</div><h3><a href="#">2025 年终总结</a></h3><p>首先祝大家新年快乐！虽然祝福的话年年都那一套，可怎么说都不落俗套……</p><div class="meta"><span class="chip">年终总结</span><span>2061 字</span><span>8 分钟</span><span>2882 阅读</span><span>6 评论</span></div></article>
+        <article class="post"><div class="post-date">2025.10.25</div><h3><a href="#">贰伍，玖、拾</a></h3><p>好久没来博客了，今天顺道把两个月的都写了。记一下我都干了些啥……</p><div class="meta"><span class="chip">每月纪事本末</span><span>535 字</span><span>2 分钟</span><span>2146 阅读</span><span>0 评论</span></div></article>
+        <div class="pager"><span class="on">1</span><span>2</span><span>3</span><span>›</span></div>
+      </main>
+      <aside class="side">
+        <div class="vertical">不思議と出逢う、夢を見た。</div>
+        <h4>POPULAR TAGS</h4>
+        <div class="tagcloud"><span>前端</span><span>读书</span><span>随笔</span><span>年终总结</span><span>每月纪事</span><span>旅行</span><span>碎碎念</span></div>
+        <div class="rail-badge">NOW READING<br>松本清张 · 强蚁</div>
+      </aside>
+    </div>
+  </div></div>
+  <p class="note-box"><b>设计要点：</b>头像常驻左栏（替代参考站的 25th 徽章位置），右栏竖排标语保留。纸纹为 SVG 噪声内联，不依赖外部图片。顶栏玫瑰棕半透明，滚动后略微加深。</p>
+</section>
+
+<!-- ========== 文章列表 ========== -->
+<section class="screen" id="list">
+  <div class="screen-head"><h2>文章列表 ARTICLES / CATEGORY / TAG</h2><p>分类与标签复用同一套列表骨架，仅标题与筛选区变化</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/articles</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a class="on" href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail">
+        <div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div>
+        <div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div>
+        <ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li><li><b>10.25</b>贰伍，玖、拾</li></ul>
+        <div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div>
+      </aside>
+      <main class="main">
+        <h2 class="page-title">ARTICLES</h2><p class="page-sub">炼金工房里攒下的笔记 · 共 42 篇</p>
+        <div class="filters"><span class="on">全部 42</span><span>随便写写 12</span><span>每月纪事本末 9</span><span>年终总结 3</span><span>读书 7</span><span>前端 5</span></div>
+        <article class="post"><div class="post-date">2026.10.12</div><h3><a href="#">好久不见</a></h3><p>朋友们，好久不见，磨磨蹭蹭了，这大半年的时间也终于是又更新了一篇……</p><div class="meta"><span class="chip">随便写写</span><span>1354 字</span><span>5 分钟</span><span>655 阅读</span><span>4 评论</span></div></article>
+        <article class="post"><div class="post-date">2026.01.02</div><h3><a href="#">2025 年终总结</a></h3><p>首先祝大家新年快乐！愿你有福星高照，永远青春美貌……</p><div class="meta"><span class="chip">年终总结</span><span>2061 字</span><span>8 分钟</span><span>2882 阅读</span><span>6 评论</span></div></article>
+        <article class="post"><div class="post-date">2025.10.25</div><h3><a href="#">贰伍，玖、拾</a></h3><p>好久没来博客了，今天顺道把两个月的都写了……</p><div class="meta"><span class="chip">每月纪事本末</span><span>535 字</span><span>2 分钟</span><span>2146 阅读</span><span>0 评论</span></div></article>
+        <article class="post"><div class="post-date">2025.08.30</div><h3><a href="#">贰伍、捌</a></h3><p>八月份也是拿到终于快结束了，工作到现在差不多两个月了……</p><div class="meta"><span class="chip">每月纪事本末</span><span>980 字</span><span>4 分钟</span><span>2254 阅读</span><span>0 评论</span></div></article>
+        <div class="pager"><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>›</span></div>
+      </main>
+      <aside class="side"><div class="vertical">記録は、静かに積み重なる。</div><h4>CATEGORIES</h4><div class="tagcloud"><span>随便写写</span><span>每月纪事本末</span><span>年终总结</span><span>读书</span><span>前端</span><span>旅行</span></div><div class="rail-badge">ARCHIVE<br>2021 — 2026</div></aside>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 文章详情 ========== -->
+<section class="screen" id="post">
+  <div class="screen-head"><h2>文章详情 POST</h2><p>右侧 sticky 目录随滚动高亮；评论区与前后篇保留在正文末尾</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/2026/10/12/好久不见</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a class="on" href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail">
+        <div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div>
+        <div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div>
+        <ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li><li><b>10.25</b>贰伍，玖、拾</li></ul>
+        <div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div>
+      </aside>
+      <main class="main">
+        <div class="crumb"><b>ARTICLES</b> / 随便写写 / 2026.10.12</div>
+        <h2 class="article-title">好久不见</h2>
+        <div class="article-meta"><span>2026.10.12 13:21</span><span>分类：随便写写</span><span>1354 字</span><span>5 分钟</span><span>655 阅读</span><span>4 评论</span></div>
+        <div class="cover">COVER IMAGE · 16:7</div>
+        <div class="prose">
+          <p>朋友们，好久不见，磨磨蹭蹭了，这大半年的时间也终于是又更新了一篇。不知道能写些什么，就汇报汇报自己的一些情况吧。</p>
+          <h3>一、关于这半年</h3>
+          <p>这一篇最早开始于 8 月 12 日，那一天很开心，再花给我发来了一篇邮件，问询了我的近况。我很开心有人能想到我，在这里再次感谢他。</p>
+          <blockquote>工作变得更加忙了起来，另一方面家里老人以及自己……</blockquote>
+          <h3>二、生活碎片</h3>
+          <p>上半年经历了各种各样的事吧，一方面，工作变得更加忙了起来。下面我就要开始我的流水账叙述了。</p>
+          <pre>const atelier = { theme: "paper", mood: "quiet" };</pre>
+          <h3>三、写在最后</h3>
+          <p>慢一点也没关系，重要的是还愿意坐下来写点什么。</p>
+        </div>
+        <div class="article-nav"><span>← 上一篇：2025 年终总结</span><span>下一篇：贰伍，玖、拾 →</span></div>
+        <div class="comments"><h4>COMMENTS (4)</h4>
+          <div class="comment"><div class="cmt-avatar">再</div><div><b>再花</b><small>2026.10.13</small><p>终于更新了，等你这篇等了好久。</p></div></div>
+          <div class="comment"><div class="cmt-avatar">A</div><div><b>Anonymous</b><small>2026.10.15</small><p>博客还在就很好。</p></div></div>
+          <div class="cmt-input"><span>留下你的想法…</span><em>提交评论</em></div>
+        </div>
+      </main>
+      <aside class="side">
+        <div class="toc-title">CONTENTS</div>
+        <ul class="toc"><li class="on">一、关于这半年</li><li>二、生活碎片</li><li class="sub">工作</li><li class="sub">日常</li><li>三、写在最后</li></ul>
+        <div class="vertical" style="margin-top:26px;height:150px">夢を見た、 tunneling through days.</div>
+        <div class="rail-badge" style="font-size:9px">READING<br>PROGRESS 62%</div>
+      </aside>
+    </div>
+  </div></div>
+  <p class="note-box"><b>交互补充：</b>目录从 h2/h3 自动生成，点击平滑滚动；滚动时高亮当前章节，顶部有细进度条。移动端目录收进抽屉，不挤压正文。</p>
+</section>
+
+<!-- ========== 归档 ========== -->
+<section class="screen" id="archive">
+  <div class="screen-head"><h2>归档 ARCHIVE</h2><p>按年 → 月时间轴，替代 WordPress 的月份列表</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/archive</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a class="on" href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail"><div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div><div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div><ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li></ul><div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div></aside>
+      <main class="main">
+        <h2 class="page-title">ARCHIVE</h2><p class="page-sub">所有文章按时间排列 · 42 篇 / 6 个年头</p>
+        <div class="year">2026 <span style="font:10px Georgia;color:#9A8B7D">· 2</span></div>
+        <div class="timeline">
+          <div class="tl-item"><time>10.12</time><a href="#">好久不见</a></div>
+          <div class="tl-item"><time>01.02</time><a href="#">2025 年终总结</a></div>
+        </div>
+        <div class="year">2025 <span style="font:10px Georgia;color:#9A8B7D">· 9</span></div>
+        <div class="timeline">
+          <div class="tl-item"><time>10.25</time><a href="#">贰伍，玖、拾</a></div>
+          <div class="tl-item"><time>08.30</time><a href="#">贰伍、捌</a></div>
+          <div class="tl-item"><time>08.05</time><a href="#">贰伍，柒</a></div>
+          <div class="tl-item"><time>07.13</time><a href="#">松本清张 强蚁</a></div>
+        </div>
+        <div class="year">2024 <span style="font:10px Georgia;color:#9A8B7D">· 7</span></div>
+        <div class="timeline"><div class="tl-item"><time>12.31</time><a href="#">2024 年终总结</a></div><div class="tl-item"><time>09.08</time><a href="#">九月的雨</a></div></div>
+      </main>
+      <aside class="side"><div class="vertical">時は、静かに流れる。</div><h4>BY YEAR</h4><div class="tagcloud"><span>2026</span><span>2025</span><span>2024</span><span>2023</span><span>2022</span><span>2021</span></div></aside>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 说说 ========== -->
+<section class="screen" id="notes">
+  <div class="screen-head"><h2>说说 NOTES</h2><p>对应原站 shuoshuo 自定义文章类型：短内容、图片、时间轴</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/notes</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a href="#">ARTICLES</a><a class="on" href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail"><div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div><div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div><ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li></ul><div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div></aside>
+      <main class="main">
+        <h2 class="page-title">NOTES</h2><p class="page-sub">不成篇的碎碎念 · 随手记下</p>
+        <div class="note"><time>2025.09.14 19:42</time><p>还说要花几天写写北九州的，结果一拖再拖，就两星期了。还是慢慢来吧，也想想该怎么写清楚些。</p><div class="meta"><span>随便啦（十）</span><span>16 阅读</span><span>5 赞</span><span>2 评论</span></div></div>
+        <div class="note"><time>2025.07.23 14:00</time><p>两周的集训结束了，下午还有个结训仪式，明天开始应该就是进部门了。</p><div class="meta"><span>随便啦（九）</span><span>14 阅读</span><span>5 赞</span><span>2 评论</span></div></div>
+        <div class="note"><time>2025.07.09 20:37</time><p>在宁务工人员第一天集训圆满结束。公司包三餐（还好）。tips：南京下雨天的夜路真的太危险了，请各位在宁务工的朋友们注意。</p><div class="meta"><span>随便啦（八）</span><span>19 阅读</span><span>3 赞</span><span>2 评论</span></div></div>
+        <div class="note"><time>2025.07.07 23:00</time><p>歌词分享（附图）</p><div class="cover" style="height:90px;margin:10px 0">IMAGE ATTACHMENT</div><div class="meta"><span>（一）</span><span>23 阅读</span></div></div>
+        <div class="pager"><span class="on">1</span><span>2</span><span>›</span></div>
+      </main>
+      <aside class="side"><div class="vertical">小さな記録を、忘れない。</div><h4>NOTES COUNT</h4><div class="tagcloud"><span>2025 · 12</span><span>2024 · 8</span></div></aside>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 关于 ========== -->
+<section class="screen" id="about">
+  <div class="screen-head"><h2>关于 ABOUT</h2><p>大头像徽章 + 自我介绍 + 技能标签，头像与常驻栏呼应</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/about</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a class="on" href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail"><div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div><div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div><ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li></ul><div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div></aside>
+      <main class="main">
+        <h2 class="page-title">ABOUT</h2><p class="page-sub">关于我，以及这个博客</p>
+        <div class="about-grid">
+          <div class="about-card"><div class="avatar"><span>錬</span></div><b style="font:500 15px var(--serif)">ZTGD</b><small style="font:10px Georgia;color:#8C7B6D">Atelier Keeper</small></div>
+          <div>
+            <p style="font:13px/2 var(--serif)">你好，我是 ZTGD，一名前端切图仔。这个博客存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。</p>
+            <p style="font:13px/2 var(--serif)">本站由 WordPress 迁出，改用 Node.js + Vue + MySQL 自行搭建，纸与墨的炼金工房重新开张。</p>
+            <h3 style="font:500 14px var(--serif);color:var(--rose-deep);margin:20px 0 10px">SKILLS</h3>
+            <div><span class="skill">Vue 3</span><span class="skill">React</span><span class="skill">TypeScript</span><span class="skill">Node.js</span><span class="skill">CSS / 动效</span><span class="skill">Electron</span></div>
+            <h3 style="font:500 14px var(--serif);color:var(--rose-deep);margin:20px 0 10px">CONTACT</h3>
+            <p style="font:12px/2 var(--serif);color:var(--ink-soft)">Email · GitHub · RSS · 友链</p>
+          </div>
+        </div>
+      </main>
+      <aside class="side"><div class="vertical">よろしくお願いします。</div><div class="rail-badge">SINCE<br>2021</div></aside>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 友链 ========== -->
+<section class="screen" id="links">
+  <div class="screen-head"><h2>友情链接 LINKS</h2><p>卡片式友链，替代原站 Argon 的 list 样式</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/links</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail"><div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div><div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div><ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li></ul><div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div></aside>
+      <main class="main">
+        <h2 class="page-title">LINKS</h2><p class="page-sub">一些值得常去的地方</p>
+        <div class="link-grid">
+          <div class="link-card"><div class="lg">R</div><b>再花的博客</b><small>写得慢，但每篇都认真</small></div>
+          <div class="link-card"><div class="lg">K</div><b>小 K 的工房</b><small>关于设计与代码</small></div>
+          <div class="link-card"><div class="lg">S</div><b>某个书架</b><small>读书笔记与随想</small></div>
+          <div class="link-card"><div class="lg">A</div><b>Atelier 资料馆</b><small>游戏与炼金术</small></div>
+          <div class="link-card"><div class="lg">F</div><b>前端小记</b><small>Vue / React 实践</small></div>
+          <div class="link-card"><div class="lg">+</div><b>申请友链</b><small>留言或发邮件</small></div>
+        </div>
+      </main>
+      <aside class="side"><div class="vertical">同道中人，遥遥相望。</div></aside>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 搜索 ========== -->
+<section class="screen" id="search">
+  <div class="screen-head"><h2>搜索 SEARCH</h2><p>全屏覆盖面板，输入即时检索文章 / 说说 / 标签，ESC 关闭</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/?s=炼金术士</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail"><div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div><div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div><ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li></ul><div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div></aside>
+      <main class="main">
+        <h2 class="page-title">SEARCH</h2><p class="page-sub">在工房里找点什么</p>
+        <div class="searchbox"><span>SEARCH THE ATELIER</span><div>炼金术士</div><span style="font-size:11px">×</span></div>
+        <p style="font:10px Georgia;color:var(--rose-deep);letter-spacing:.1em;margin:0 0 10px">3 RESULTS FOR “炼金术士”</p>
+        <article class="post"><div class="post-date">2025.07.13</div><h3><a href="#">松本清张 强蚁</a></h3><p>介于这篇的标题，我自然拿的是松本清张的《强蚁》啦……</p><div class="meta"><span class="chip">读书</span><span>804 字</span></div></article>
+        <article class="post"><div class="post-date">2025.08.05</div><h3><a href="#">贰伍，柒</a></h3><p>给的几个切图来练手，用的就是 vue/H5……</p><div class="meta"><span class="chip">每月纪事本末</span><span>839 字</span></div></article>
+        <article class="post"><div class="post-date">2026.10.12</div><h3><a href="#">好久不见</a></h3><p>不知道能写些什么，就汇报汇报自己的一些情况吧……</p><div class="meta"><span class="chip">随便写写</span><span>1354 字</span></div></article>
+      </main>
+      <aside class="side"><div class="vertical">探し物は、どこかにある。</div></aside>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 全屏菜单 ========== -->
+<section class="screen" id="menu">
+  <div class="screen-head"><h2>全屏菜单 MENU</h2><p>点右上角菱形按钮展开；玫瑰棕半透明遮罩 + 六列分栏，背景页面仍可辨认</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/ — 点击菜单按钮</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail"><div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div><div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div><ul class="upd"><li><b>11.18</b>好久不见</li><li><b>01.02</b>2025 年终总结</li></ul><div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div></aside>
+      <main class="main"><div class="hero-tag">WELCOME TO THE ATELIER</div><h2 class="hero-title">不思議と出逢う、<br>夢を見た。</h2></main>
+      <aside class="side"><div class="vertical">不思議と出逢う、夢を見た。</div></aside>
+    </div>
+    <div class="overlay">
+      <button class="overlay-close">×</button>
+      <div class="menu-cols">
+        <div class="menu-col"><h5>HOME</h5><a href="#">首页</a><a href="#">最近更新</a><a href="#">公告</a></div>
+        <div class="menu-col"><h5>ARTICLES</h5><a href="#">全部文章</a><a href="#">随便写写</a><a href="#">每月纪事本末</a><a href="#">年终总结</a><a href="#">读书</a><a href="#">前端</a></div>
+        <div class="menu-col"><h5>NOTES</h5><a href="#">说说</a><a href="#">碎碎念</a><a href="#">歌词分享</a></div>
+        <div class="menu-col"><h5>ARCHIVE</h5><a href="#">2026</a><a href="#">2025</a><a href="#">2024</a><a href="#">2023</a><a href="#">更早</a></div>
+        <div class="menu-col"><h5>SPECIAL</h5><a href="#">专题 · 北九州</a><a href="#">年度读书</a><a href="#">博客迁移记</a></div>
+        <div class="menu-col"><h5>ABOUT</h5><a href="#">关于我</a><a href="#">友情链接</a><a href="#">联系方式</a><a href="#">RSS <span class="badge">NEW</span></a></div>
+      </div>
+      <div class="footer-note">© 2026 ZTGD 的小窝　✦　与不可思议相逢，做了一个梦</div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 404 ========== -->
+<section class="screen" id="404">
+  <div class="screen-head"><h2>404 NOT FOUND</h2><p>找不到页面时，用炼金失败的语气给个台阶下</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/404</span></div>
+  <div class="canvas">
+    <header class="topbar">
+      <div class="brand"><div class="crest">ZT</div><div><b>ZTGD の小窝</b><small>錬金術士のノート</small></div></div>
+      <nav class="topnav"><a href="#">HOME</a><a href="#">ARTICLES</a><a href="#">NOTES</a><a href="#">CATEGORY</a><a href="#">ARCHIVE</a><a href="#">ABOUT</a></nav>
+      <div class="top-tools"><span class="tools-icon"></span><div class="diamond"><i></i><em>!</em></div></div>
+    </header>
+    <div class="layout">
+      <aside class="rail"><div class="avatar"><span>錬</span></div><div class="plate"><b>ZTGD</b><small>WEB 切图仔</small></div><div class="rail-label"><span>UPDATE</span><span>2026.11.18</span></div><ul class="upd"><li><b>11.18</b>好久不见</li></ul><div class="rail-btns"><span>SEARCH</span><span>ARCHIVE</span><span>RSS</span><span>GITHUB</span></div></aside>
+      <main class="main"><div class="center404"><b>404</b><h3>调合失败了……</h3><p>这个页面也许还在梦境世界的某个角落。<br>要不要回工房重新出发？</p><a href="#">BACK TO HOME</a></div></main>
+      <aside class="side"><div class="vertical">夢から、さめる。</div></aside>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 后台仪表盘 ========== -->
+<section class="screen" id="dash">
+  <div class="screen-head"><h2>后台 ADMIN · 仪表盘</h2><p>独立路由 /admin，JWT 登录；视觉沿用纸纹但去掉常驻头像栏</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/admin/dashboard</span></div>
+  <div class="canvas">
+    <div class="admin">
+      <aside class="admin-side">
+        <div class="crest">ZT</div>
+        <a class="on" href="#">仪表盘</a><a href="#">文章管理</a><a href="#">说说管理</a><a href="#">评论管理</a><a href="#">分类与标签</a><a href="#">友链管理</a><a href="#">媒体库</a><a href="#">站点设置</a><a href="#">数据备份</a>
+      </aside>
+      <div class="admin-main">
+        <h3>DASHBOARD</h3>
+        <div class="stats"><div class="stat"><small>ARTICLES</small><b>42</b></div><div class="stat"><small>NOTES</small><b>24</b></div><div class="stat"><small>COMMENTS</small><b>136</b></div><div class="stat"><small>VIEWS / 30D</small><b>12.8k</b></div></div>
+        <h3 style="font-size:14px">RECENT ARTICLES</h3>
+        <table><thead><tr><th>标题</th><th>分类</th><th>日期</th><th>阅读</th><th>状态</th></tr></thead><tbody>
+          <tr><td><b>好久不见</b></td><td>随便写写</td><td>2026-10-12</td><td>655</td><td><span class="status">已发布</span></td></tr>
+          <tr><td><b>2025 年终总结</b></td><td>年终总结</td><td>2026-01-02</td><td>2882</td><td><span class="status">已发布</span></td></tr>
+          <tr><td><b>贰伍，玖、拾</b></td><td>每月纪事本末</td><td>2025-10-25</td><td>2146</td><td><span class="status">已发布</span></td></tr>
+          <tr><td><b>北九州游记（草稿）</b></td><td>旅行</td><td>—</td><td>—</td><td><span class="status">草稿</span></td></tr>
+        </tbody></table>
+        <div style="margin-top:18px"><button class="btn">+ 写文章</button> <button class="btn ghost">从 WordPress 导入</button></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 后台编辑 ========== -->
+<section class="screen" id="edit">
+  <div class="screen-head"><h2>后台 ADMIN · 写文章</h2><p>Markdown 编辑 + 右侧发布设置；自动提取 h2/h3 生成目录与字数/阅读时长</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>ztgdblog.icu/admin/posts/new</span></div>
+  <div class="canvas">
+    <div class="admin">
+      <aside class="admin-side"><div class="crest">ZT</div><a href="#">仪表盘</a><a class="on" href="#">文章管理</a><a href="#">说说管理</a><a href="#">评论管理</a><a href="#">分类与标签</a><a href="#">友链管理</a><a href="#">媒体库</a><a href="#">站点设置</a><a href="#">数据备份</a></aside>
+      <div class="admin-main">
+        <h3>NEW ARTICLE</h3>
+        <div class="editor">
+          <div>
+            <div class="field"><label>标题</label><input value="好久不见"></div>
+            <div class="editor-tools"><span>B</span><span>I</span><span>H2</span><span>H3</span><span>引用</span><span>代码</span><span>图片</span><span>链接</span><span style="margin-left:auto">MARKDOWN</span></div>
+            <div class="field" style="margin:0"><textarea>朋友们，好久不见，磨磨蹭蹭了，这大半年的时间也终于是又更新了一篇……
+
+## 一、关于这半年
+这一篇最早开始于 8 月 12 日……
+
+## 二、生活碎片
+上半年经历了各种各样的事吧……</textarea></div>
+          </div>
+          <div>
+            <div class="panel"><h5>PUBLISH</h5><label>状态</label><select><option>已发布</option><option>草稿</option></select><label>发布时间</label><input value="2026-10-12 13:21"><label>URL  slug</label><input value="haojiubujian"></div>
+            <div class="panel"><h5>TAXONOMY</h5><label>分类</label><select><option>随便写写</option></select><label>标签（逗号分隔）</label><input value="随笔, 近况"></div>
+            <div class="panel"><h5>COVER</h5><div class="cover" style="height:70px;font-size:9px">UPLOAD</div></div>
+            <div class="panel"><h5>EXCERPT</h5><textarea style="height:70px;font-size:11px">朋友们，好久不见……</textarea></div>
+            <button class="btn" style="width:100%">保存并发布</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<!-- ========== 动效规格 ========== -->
+<section class="screen" id="motion">
+  <div class="screen-head"><h2>动效规格 M01–M18</h2><p>与 DESIGN_SPEC.md 第 5 章一一对应；本页表格供开发逐项核对</p></div>
+  <div class="browser"><div class="browser-bar"><i></i><i></i><i></i><span>动效交付清单 · 18 项</span></div>
+  <div class="canvas" style="padding:22px 26px">
+    <div style="font:11px Georgia;letter-spacing:.14em;color:var(--rose-deep);margin-bottom:14px">CURVE PRESET</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:24px">
+      <div class="panel" style="margin:0"><h5>standard</h5><code style="font-size:10px;color:var(--ink-soft)">cubic-bezier(.2,0,0,1)</code></div>
+      <div class="panel" style="margin:0"><h5>out-quint</h5><code style="font-size:10px;color:var(--ink-soft)">cubic-bezier(.22,1,.36,1)</code></div>
+      <div class="panel" style="margin:0"><h5>in-out-quart</h5><code style="font-size:10px;color:var(--ink-soft)">cubic-bezier(.76,0,.24,1)</code></div>
+      <div class="panel" style="margin:0"><h5>out-back</h5><code style="font-size:10px;color:var(--ink-soft)">cubic-bezier(.34,1.56,.64,1)</code></div>
+    </div>
+    <table class="spec-table">
+      <thead><tr><th>编号</th><th>名称</th><th>触发</th><th>动画内容</th><th>时长</th><th>曲线</th><th>延迟</th></tr></thead>
+      <tbody>
+        <tr><td>M01</td><td>页面切换</td><td>路由变化</td><td>opacity 0→1 + translateY 12→0</td><td>360ms</td><td>out-quint</td><td>0</td></tr>
+        <tr><td>M02</td><td>顶栏滚动响应</td><td>scroll &gt; 40px</td><td>高度 48→42px + 背景加深</td><td>240ms</td><td>standard</td><td>0</td></tr>
+        <tr><td>M03</td><td>菱形按钮 hover</td><td>pointerenter</td><td>外框再转 15° + 角标 scale 1→1.25→1</td><td>220ms</td><td>out-back</td><td>0</td></tr>
+        <tr><td>M04</td><td>菜单遮罩入场</td><td>点击菱形</td><td>opacity 0→1</td><td>280ms</td><td>standard</td><td>0</td></tr>
+        <tr><td>M05</td><td>菜单分栏入场</td><td>同上</td><td>translateX -24→0 + opacity</td><td>420ms</td><td>out-quint</td><td>逐栏 60ms</td></tr>
+        <tr><td>M06</td><td>菜单收起</td><td>关闭/ESC/空白</td><td>M05 反向，顺序倒转</td><td>260ms</td><td>in-out-quart</td><td>逐栏 30ms</td></tr>
+        <tr><td>M07</td><td>列表卡片入场</td><td>进入视口</td><td>opacity + translateY 18→0</td><td>480ms</td><td>out-quint</td><td>逐项 70ms</td></tr>
+        <tr><td>M08</td><td>分类筛选重排</td><td>点击 chip</td><td>旧项淡出 → 新项按 M07 入场</td><td>160+480ms</td><td>standard / out-quint</td><td>—</td></tr>
+        <tr><td>M09</td><td>头像光环呼吸</td><td>常驻循环</td><td>虚线环 scale 1→1.04→1</td><td>6s</td><td>standard</td><td>循环</td></tr>
+        <tr><td>M10</td><td>竖排标语浮动</td><td>常驻循环</td><td>translateY 0→-6→0</td><td>7s</td><td>standard</td><td>循环</td></tr>
+        <tr><td>M11</td><td>TOC 高亮滑动</td><td>滚动章节变化</td><td>2px 指示条位移 + 色 rose</td><td>260ms</td><td>out-quint</td><td>0</td></tr>
+        <tr><td>M12</td><td>阅读进度</td><td>scroll</td><td>scaleX 0→1（origin 左）</td><td>60ms</td><td>linear</td><td>0</td></tr>
+        <tr><td>M13</td><td>回到顶部</td><td>点击浮动按钮</td><td>平滑滚动到顶</td><td>500ms</td><td>in-out-quart</td><td>0</td></tr>
+        <tr><td>M14</td><td>链接 hover</td><td>pointerenter</td><td>下划线展开 / 上移 1px</td><td>180ms</td><td>standard</td><td>0</td></tr>
+        <tr><td>M15</td><td>图片懒加载</td><td>进入视口</td><td>opacity + scale 1.02→1</td><td>400ms</td><td>out-quint</td><td>0</td></tr>
+        <tr><td>M16</td><td>评论区展开</td><td>点击展开</td><td>opacity + translateY -6→0</td><td>240ms</td><td>standard</td><td>0</td></tr>
+        <tr><td>M17</td><td>404 徽章晃动</td><td>首次进入</td><td>rotate -3°→2°→0</td><td>600ms</td><td>out-back</td><td>200ms</td></tr>
+        <tr><td>M18</td><td>搜索面板</td><td>点击搜索</td><td>遮罩淡入 + 输入框 scaleY .96→1</td><td>200/280ms</td><td>standard/out-quint</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <p class="note-box"><b>可交互验证：</b>切到「09 全屏菜单」点右上角 × 关闭、再点菱形按钮重开，可看到 M05/M06；切到「03 文章详情」点右侧目录项可看到 M11；本页面与各页切换可看到 M01；头像呼吸 M09 与标语浮动 M10 常驻运行。系统开启「减少动态效果」时全部自动降级。</p>
+  </div></div>
+</section>
+
+</div>
+<script>
+function replayCards(){
+  document.querySelectorAll('.screen.active .post,.screen.active .note,.screen.active .tl-item,.screen.active .link-card').forEach(function(el,i){
+    el.classList.remove('anim-card');
+    void el.offsetWidth;
+    el.style.animationDelay=(i*70)+'ms';
+    el.classList.add('anim-card');
+  });
+}
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active')});
+    document.querySelectorAll('.screen').forEach(function(x){x.classList.remove('active')});
+    t.classList.add('active');
+    var s=document.getElementById(t.dataset.p);
+    s.classList.add('active');
+    if(t.dataset.p==='menu'){
+      var ov=s.querySelector('.overlay');
+      if(ov){ov.classList.remove('is-hidden');ov.querySelectorAll('.menu-col').forEach(function(c){c.style.animation='';void c.offsetWidth;});}
+    }
+    setTimeout(replayCards,30);
+    window.scrollTo({top:0,behavior:'smooth'});
+  });
+});
+document.addEventListener('click',function(e){
+  if(e.target.closest('.overlay-close')){
+    e.target.closest('.overlay').classList.add('is-hidden');
+  }
+  if(e.target.closest('.diamond')){
+    var ov=document.querySelector('#menu .overlay');
+    if(ov&&!document.querySelector('#menu').classList.contains('active')){
+      document.querySelector('.tab[data-p="menu"]').click();
+    } else if(ov){
+      ov.classList.remove('is-hidden');
+    }
+  }
+  var toc=e.target.closest('.toc li');
+  if(toc){
+    document.querySelectorAll('.toc li').forEach(function(x){x.classList.remove('on')});
+    toc.classList.add('on');
+  }
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){
+    var ov=document.querySelector('#menu .overlay');
+    if(ov&&!ov.classList.contains('is-hidden'))ov.classList.add('is-hidden');
+  }
+});
+replayCards();
+</script>
+</body>
+</html>

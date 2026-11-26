@@ -1,0 +1,122 @@
+%% 说说安卓端 · 时序图存档
+%% 完整设计见 docs/ARCHITECTURE.md 第 4 节。本文件含两张时序图，按需分别渲染。
+
+%% ==================== 图 1：发布说说（拍照 → 压缩 → 逐张上传 → 提交）====================
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant PS as PublishScreen
+    participant PVM as PublishViewModel
+    participant IP as ImagePicker
+    participant IC as ImageCompressor
+    participant IR as ImageRepository
+    participant AC as ApiClient
+    participant S as 服务端
+
+    U->>PS: 点「拍照」或「相册选图」
+    alt 拍照
+        PS->>IP: takePicture()
+        IP->>S: (无网络) 系统相机写 FileProvider 授权临时文件
+        IP-->>PVM: 返回临时 Uri
+    else 相册多选（≤9）
+        PS->>IP: pickImages(remaining = 9 - 已选数)
+        IP-->>PVM: 返回 Uri 列表
+    end
+    PVM->>IR: compress(uris, onItemFailed)
+    loop 每张图
+        IR->>IC: compress(uri)
+        Note over IC: inJustDecodeBounds 测尺寸→算 inSampleSize→<br/>读 EXIF 旋转矩阵→画白底→Bitmap.compress(JPEG,0.75)<br/>超 500KB 则降质量/降分辨率迭代（§6.3）
+        alt 压缩成功
+            IC-->>IR: CompressedImage(file=.jpg, bytes<5MB)
+        else 解码失败/仍≥5MB
+            IC-->>IR: 抛 CompressFailed
+            IR->>PVM: onItemFailed(index, "图片处理失败，已跳过该图")
+        end
+    end
+    IR-->>PVM: List~CompressedImage~
+    PVM-->>PS: 更新图片网格与提示
+
+    U->>PS: 点「发布」/「存草稿」
+    PS->>PVM: publish(status)
+    PVM->>PVM: 校验 content 与 images 至少其一非空
+    PVM->>IR: uploadAll(images, onProgress)
+    loop 每张压缩图
+        IR->>AC: uploadImage(file)
+        AC->>S: POST /api/admin/upload/image (multipart: file, image/jpeg)
+        S-->>AC: 201 {code:0, data:{url,filename,bytes}}
+        AC-->>IR: UploadResult → 回填 image.serverUrl
+        IR->>PVM: onProgress(done, total) 显示 x/n
+    end
+    alt 全部上传成功
+        IR-->>PVM: urls
+        PVM->>AC: postJson("/notes", {content, images:urls.joinToString(","), label, publishedAt:"", status})
+        AC->>S: POST /api/admin/notes
+        S-->>AC: 201 {code:0, data:{id,status}}
+        AC-->>PVM: NoteCreateResult
+        PVM->>PS: 清空输入 + 返回列表页刷新
+    else 任一上传失败
+        IR-->>PVM: 抛 ApiException（不调用 createNote）
+        PVM->>PS: 提示具体第几张失败，保留正文/标签/已选图；重试只传未成功者
+    end
+    Note over AC,S: 任意一步返回 401 → AC 清 Cookie+登录态，<br/>unauthorizedFlow.emit() → AppNavHost 跳登录页，登录后回本页恢复草稿
+
+
+%% ==================== 图 2：启动 → 鉴权 → 列表（含 401 跳转）====================
+sequenceDiagram
+    autonumber
+    actor U as 用户
+    participant MA as MainActivity
+    participant NH as AppNavHost
+    participant SR as SettingsRepository
+    participant AR as AuthRepository
+    participant AC as ApiClient
+    participant CJ as PersistentCookieJar
+    participant HVM as HomeViewModel
+    participant NR as NoteRepository
+    participant S as 服务端
+
+    U->>MA: 打开 App
+    MA->>MA: AtBlogApp 初始化 ServiceLocator（建 OkHttp + CookieJar）
+    MA->>NH: setContent { AppNavHost() }
+    NH->>SR: baseUrl()
+    alt 未配置 Base URL
+        SR-->>NH: ""
+        NH->>NH: 导航设置页
+        U->>NH: 填写 Base URL 并「保存并测试连接」
+        NH->>SR: saveBaseUrl(raw)
+        Note over SR: normalize(raw)→与旧值不同则<br/>清 Cookie+登录态+列表状态（§5.4）
+        NH->>AR: testConnection()
+        AR->>AC: get("/health")
+        AC->>S: GET {Base}/api/health
+        S-->>AC: 200 {code:0,...}
+        AC-->>NH: 连接成功
+    end
+    NH->>SR: isLoggedIn()
+    alt 未登录
+        SR-->>NH: false
+        NH->>NH: 导航登录页
+        U->>NH: 输入账号密码
+        NH->>AR: login(username, password)
+        AR->>AC: postJson("/login", {username,password})
+        AC->>S: POST {Base}/api/login
+        S-->>AC: 200 + Set-Cookie: atblog_token (7天, path=/, HttpOnly)
+        AC->>CJ: saveFromResponse(...) 持久化 Cookie
+        S-->>AC: {code:0, data:{user:{id,username}}, message:"ok"}
+        AC-->>AR: LoginResult
+        AR->>SR: saveLogin(user)
+        AR-->>NH: 成功 → 导航列表页
+    else 已登录（Cookie 未过期）
+        SR-->>NH: true
+        NH->>NH: 直接进入列表页
+    end
+    NH->>HVM: 进入列表页触发 loadFirstPage()
+    HVM->>NR: listNotes(page=1, status=当前过滤)
+    NR->>AC: get("/admin/notes", {page,pageSize,status})
+    AC->>CJ: loadForRequest(url) 自动带 Cookie
+    AC->>S: GET {Base}/api/admin/notes
+    S-->>AC: 200 {code:0, data:{list,total,page,pageSize,pages}}
+    AC-->>NR: NotePage
+    NR-->>HVM: 渲染（contentHtml→Html.fromHtml；publishedAt→北京时间）
+    HVM-->>NH: StateFlow<ListState>
+    Note over HVM,S: 上拉 → page+1 追加；下拉 → 回到 page=1 覆盖
+    Note over AC,S: 任意 admin 请求返回 401：<br/>AC 清 Cookie → AR.onUnauthorized() 清登录态<br/>→ unauthorizedFlow.emit() → NH 跳登录页<br/>→ 登录后回到被打断的原操作
