@@ -81,7 +81,7 @@ export default function createHome() {
       const site = state.site;
       const intro = site.introZh || '这里存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。';
       return '<section class="home-view">'
-        + '<div class="hero-tag en-label">WELCOME TO THE ATELIER</div>'
+        + '<div class="hero-tag en-label">HALLO WORLD</div>'
         + '<h2 class="hero-title">不思議と出逢う、<br>夢を見た。</h2>'
         + `<p class="hero-sub">${escapeHtml(intro)}</p>`
         + `<div class="filters" id="homeFilters">${chips()}</div>`

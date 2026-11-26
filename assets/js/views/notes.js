@@ -92,7 +92,7 @@ export default function createNotes() {
       state.stats = stats || [];
       return '<section class="notes-view">'
         + '<h2 class="page-title">NOTES</h2>'
-        + '<p class="page-sub">不成篇的碎碎念 · 随手记下</p>'
+        + '<p class="page-sub">就是一些碎碎念</p>'
         + '<div class="note-list" id="noteList"></div>'
         + '<div id="notePager"></div>'
         + '</section>';

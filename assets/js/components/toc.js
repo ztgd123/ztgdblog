@@ -78,7 +78,7 @@ export function build(options) {
       + `<a href="#${escapeHtml(item.id)}" data-toc-link data-toc-id="${escapeHtml(item.id)}">${escapeHtml(item.text)}</a></li>`
     )).join('')
     + '</ul></div>'
-    + '<div class="rail-vertical">夢を見た、 tunneling through days.</div>'
+    // + '<div class="rail-vertical">夢を見た、 tunneling through days.</div>'
     + '</div>';
 
   const list = document.getElementById('tocList');

@@ -477,7 +477,7 @@
 .crumb { font-family: var(--font-en); font-size: 10px; letter-spacing: .12em; color: var(--ink-soft); margin-bottom: 12px; }
 .article-title { font-family: var(--font-zh-title); font-size: 30px; line-height: 1.4; margin: 0 0 12px; }
 .article-meta { display: flex; flex-wrap: wrap; gap: 12px; font-family: var(--font-en); font-size: 10px; letter-spacing: .06em; color: var(--ink-soft); padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
-.cover { aspect-ratio: 16 / 7; overflow: hidden; background: var(--paper-deep); border: 1px solid var(--line); margin-bottom: 22px; }
+.cover {/* aspect-ratio: 16 / 7; */overflow: hidden;background: var(--paper-deep);border: 1px solid var(--line);margin-bottom: 22px;}
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .article-actions { margin: 22px 0; }
 .article-nav {
