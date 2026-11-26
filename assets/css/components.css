@@ -647,7 +647,98 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .link-card .lg img { width: 100%; height: 100%; object-fit: cover; }
 .link-card b { font-family: var(--font-zh-title); font-size: 14px; color: var(--ink); }
 .link-card small { font-size: 11px; color: var(--ink-soft); margin-top: 4px; }
-.link-apply { border-style: dashed; }
+.link-apply {
+  border-style: dashed;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* ---------- 友链申请弹窗 ---------- */
+.link-apply-modal {
+  position: fixed; inset: 0;
+  z-index: 220;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity var(--dur-m04) var(--ease-standard),
+              visibility var(--dur-m04) var(--ease-standard);
+}
+.link-apply-modal.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
+.link-apply-modal__mask { position: absolute; inset: 0; background: var(--menu-mask); }
+.link-apply-modal__card {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 26px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 48px var(--ink-a12);
+}
+.link-apply-modal__close {
+  position: absolute; top: 12px; right: 14px;
+  border: 0; background: transparent;
+  font-size: 24px; line-height: 1;
+  color: var(--ink-soft);
+}
+.link-apply-modal__close:hover { color: var(--rose-deep); }
+.link-apply-modal h3 { font-family: var(--font-zh-title); font-size: 22px; color: var(--ink); margin: 0 0 6px; }
+.link-apply-modal__lead { font-size: 12px; line-height: 1.8; color: var(--ink-soft); margin: 0; }
+.link-apply-modal__grid {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr);
+  gap: 18px; margin: 18px 0;
+}
+.link-apply-requirements,
+.link-apply-ours {
+  padding: 14px 16px;
+  background: var(--paper-deep);
+  border: 1px solid var(--line);
+}
+.link-apply-requirements h4,
+.link-apply-ours h4 {
+  font-size: 13px; color: var(--rose-deep); margin: 0 0 8px;
+}
+.link-apply-requirements ol { margin: 0; padding-left: 18px; }
+.link-apply-requirements li { font-size: 12px; line-height: 1.8; color: var(--ink); margin-bottom: 4px; }
+.link-apply-ours__row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 11px; }
+.link-apply-ours__row dt { flex: 0 0 34px; color: var(--ink-soft); }
+.link-apply-ours__row dd { margin: 0; min-width: 0; }
+.link-apply-ours__row code {
+  font-family: var(--font-code); font-size: 11px; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.link-apply-ours p { font-size: 11px; color: var(--ink-soft); margin: 10px 0 0; }
+.link-apply-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.link-apply-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-soft); }
+.link-apply-form__wide { grid-column: 1 / -1; }
+.link-apply-form input {
+  width: 100%; box-sizing: border-box;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font-zh-body); font-size: 13px;
+  outline: none;
+}
+.link-apply-form input:focus { border-color: var(--rose-deep); }
+.link-apply-form input::placeholder { color: var(--ink-soft); opacity: .7; }
+.link-apply-msg { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 1.6; }
+.link-apply-msg.is-ok { color: var(--rose-deep); }
+.link-apply-msg.is-error { color: var(--accent); }
+.link-apply-actions { grid-column: 1 / -1; display: flex; gap: 10px; }
+/* admin.css 的 btn-ghost 只在后台注入，这里给前台弹窗补一份同调性样式 */
+.link-apply-actions .btn-ghost {
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-zh-body); font-size: 12px;
+  cursor: pointer;
+}
+.link-apply-actions .btn-ghost:hover { color: var(--rose-deep); border-color: var(--rose-a30); }
+.link-apply-actions button:disabled { opacity: .6; cursor: wait; }
 
 /* ---------- 分类列表 ---------- */
 .category-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -861,6 +952,10 @@ body[data-layout="login"] .floating { display: none; }
   .about-grid { grid-template-columns: minmax(0, 1fr); }
   .about-card { max-width: 240px; margin: 0 auto; }
   .link-grid { grid-template-columns: minmax(0, 1fr); }
+  .link-apply-modal { padding: 12px; }
+  .link-apply-modal__card { padding: 20px 16px; }
+  .link-apply-modal__grid,
+  .link-apply-form { grid-template-columns: minmax(0, 1fr); }
   .center404 .nf-badge { font-size: 72px; }
   .floating { right: 14px; bottom: 16px; }
 

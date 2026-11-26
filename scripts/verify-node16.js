@@ -442,6 +442,7 @@ const EXPECTED_ASSETS = [
   'assets/js/scroll.js',
   'assets/js/icons.js',
   'assets/js/components/topbar.js',
+  'assets/js/components/siteIdentity.js',
   'assets/js/components/rails.js',
   'assets/js/components/menu.js',
   'assets/js/components/searchPanel.js',
@@ -464,7 +465,10 @@ const EXPECTED_ASSETS = [
   'assets/js/views/admin/manage.js',
   'server/routes/auth.js',
   'server/routes/admin.js',
+  'server/routes/links.js',
+  'server/services/linkService.js',
   'sql/schema.sql',
+  'sql/migrations/2026-11-26-link-apply.sql',
   'sql/seed.sql'
 ];
 

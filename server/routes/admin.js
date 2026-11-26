@@ -18,6 +18,7 @@ const metaService = require('../services/metaService');
 const articleService = require('../services/articleService');
 const noteService = require('../services/noteService');
 const commentService = require('../services/commentService');
+const linkService = require('../services/linkService');
 
 /**
  * /api/admin/* 全部管理端点。
@@ -35,12 +36,13 @@ router.use(auth.requireAuth);
 
 router.get('/stats', async (req, res, next) => {
   try {
-    const [articleRows, draftRows, noteRows, commentRows, pendingRows, viewRows] = await Promise.all([
+    const [articleRows, draftRows, noteRows, commentRows, pendingRows, linkPendingRows, viewRows] = await Promise.all([
       db.query('SELECT COUNT(*) AS total FROM article'),
       db.query("SELECT COUNT(*) AS total FROM article WHERE status = 'draft'"),
       db.query('SELECT COUNT(*) AS total FROM note'),
       db.query('SELECT COUNT(*) AS total FROM comment'),
       db.query("SELECT COUNT(*) AS total FROM comment WHERE status = 'pending'"),
+      db.query("SELECT COUNT(*) AS total FROM link WHERE status = 'pending'"),
       db.query('SELECT COALESCE(SUM(view_count), 0) AS total FROM article')
     ]);
 
@@ -52,6 +54,7 @@ router.get('/stats', async (req, res, next) => {
       notes: Number(noteRows[0][0].total) || 0,
       comments: Number(commentRows[0][0].total) || 0,
       pendingComments: Number(pendingRows[0][0].total) || 0,
+      pendingLinks: Number(linkPendingRows[0][0].total) || 0,
       views: Number(viewRows[0][0].total) || 0,
       recent: recent.list,
       user: req.user
@@ -314,29 +317,16 @@ router.use('/tags', taxonomyRouter('tags'));
 /* ------------------------------ 友链 ------------------------------ */
 
 function normalizeLinkUrl(value) {
-  const url = String(value || '').trim().slice(0, 500);
-  if (!/^https?:\/\//i.test(url)) throw errors.badRequest('友链地址必须以 http(s):// 开头');
-  return url;
+  return linkService.httpUrl(value, '友链地址');
 }
 
 router.get('/links', async (req, res, next) => {
   try {
     const [rows] = await db.query(
-      'SELECT id, name, url, description, logo_text, logo_url, sort_order, status '
-      + 'FROM link ORDER BY sort_order ASC, id ASC'
+      'SELECT id, name, url, description, logo_text, logo_url, rss_url, sort_order, status '
+      + "FROM link ORDER BY (status = 'pending') DESC, sort_order ASC, id ASC"
     );
-    response.sendOk(res, {
-      list: rows.map((row) => ({
-        id: Number(row.id),
-        name: row.name,
-        url: row.url,
-        description: row.description || '',
-        logoText: row.logo_text || '',
-        logoUrl: row.logo_url || '',
-        sortOrder: Number(row.sort_order) || 0,
-        status: row.status
-      }))
-    });
+    response.sendOk(res, { list: rows.map(linkService.toAdminDto) });
   } catch (err) {
     next(err);
   }
@@ -345,19 +335,19 @@ router.get('/links', async (req, res, next) => {
 router.post('/links', async (req, res, next) => {
   try {
     const body = req.body || {};
-    const name = String(body.name || '').trim().slice(0, 64);
-    if (!name) throw errors.badRequest('请填写友链名称');
+    const name = linkService.text(body.name, 64, '友链名称', 1);
     const [result] = await db.query(
-      'INSERT INTO link (name, url, description, logo_text, logo_url, sort_order, status) '
-      + 'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO link (name, url, description, logo_text, logo_url, rss_url, sort_order, status) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [
         name,
         normalizeLinkUrl(body.url),
         String(body.description || '').slice(0, 255),
         String(body.logoText || '').slice(0, 8),
         String(body.logoUrl || '').slice(0, 500),
+        String(body.rssUrl || '').slice(0, 500),
         Number(body.sortOrder) || 0,
-        body.status === 'hidden' ? 'hidden' : 'active'
+        linkService.normalizeStatus(body.status || 'active')
       ]
     );
     response.sendOk(res, { id: Number(result.insertId), name }, 201);
@@ -371,24 +361,41 @@ router.put('/links/:id', async (req, res, next) => {
     const id = Number(req.params.id) || 0;
     if (!id) throw errors.badRequest('id 不合法');
     const body = req.body || {};
-    const name = String(body.name || '').trim().slice(0, 64);
-    if (!name) throw errors.badRequest('请填写友链名称');
+    const name = linkService.text(body.name, 64, '友链名称', 1);
     const [result] = await db.query(
       'UPDATE link SET name = ?, url = ?, description = ?, logo_text = ?, logo_url = ?, '
-      + 'sort_order = ?, status = ? WHERE id = ?',
+      + 'rss_url = ?, sort_order = ?, status = ? WHERE id = ?',
       [
         name,
         normalizeLinkUrl(body.url),
         String(body.description || '').slice(0, 255),
         String(body.logoText || '').slice(0, 8),
         String(body.logoUrl || '').slice(0, 500),
+        String(body.rssUrl || '').slice(0, 500),
         Number(body.sortOrder) || 0,
-        body.status === 'hidden' ? 'hidden' : 'active',
+        linkService.normalizeStatus(body.status || 'active'),
         id
       ]
     );
     if (!result.affectedRows) throw errors.notFound('友链不存在');
     response.sendOk(res, { id, name });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/** 审核专用：只改状态，不碰内容；待审核 → active 为通过，→ rejected 为拒绝 */
+router.post('/links/:id/status', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id) || 0;
+    if (!id) throw errors.badRequest('id 不合法');
+    const status = String((req.body || {}).status || '');
+    if (status !== 'active' && status !== 'hidden' && status !== 'rejected') {
+      throw errors.badRequest('审核状态只能是显示、隐藏或拒绝');
+    }
+    const [result] = await db.query('UPDATE link SET status = ? WHERE id = ?', [status, id]);
+    if (!result.affectedRows) throw errors.notFound('友链不存在');
+    response.sendOk(res, { id, status });
   } catch (err) {
     next(err);
   }

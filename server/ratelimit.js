@@ -22,6 +22,7 @@ const memory = new Map();
 const WINDOWS = Object.freeze({
   view: config.rateLimit.viewWindowMs,
   comment: config.rateLimit.commentWindowMs,
+  link: config.rateLimit.linkWindowMs,
   like: config.rateLimit.likeWindowMs
 });
 
@@ -112,6 +113,11 @@ async function allowView(ipHash, targetType, targetId) {
 /** 评论限流：同步布尔即可，不需要回写目标计数（计数由评论审核流程负责） */
 function allowComment(ipHash) {
   return hit(`comment:${ipHash}`, WINDOWS.comment, 1);
+}
+
+/** 友链申请限流：独立 key，不跟评论共用窗口，避免提交评论后立刻申请被误伤 */
+function allowLink(ipHash) {
+  return hit(`link:${ipHash}`, WINDOWS.link, 1);
 }
 
 /**
@@ -215,6 +221,7 @@ function stopJanitor() {
 module.exports = {
   allowView,
   allowComment,
+  allowLink,
   claimLike,
   cleanup,
   cleanupMemory,

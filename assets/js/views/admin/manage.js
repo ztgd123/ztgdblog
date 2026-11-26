@@ -64,6 +64,7 @@ function statusTag(status) {
     draft: ['草稿', 'muted'],
     pending: ['待审核', 'warn'],
     approved: ['已通过', 'ok'],
+    rejected: ['已拒绝', 'bad'],
     spam: ['垃圾', 'bad']
   };
   const pair = map[status] || [status, 'muted'];
@@ -300,27 +301,46 @@ async function loadLinks() {
   return api.get('/api/admin/links');
 }
 
+function linkStatusTag(status) {
+  if (status === 'active') return statusTag('published');
+  if (status === 'pending') return statusTag('pending');
+  if (status === 'rejected') return statusTag('rejected');
+  return statusTag('draft');
+}
+
 function linksHtml(data) {
-  const rows = (data.list || []).map((item) => (
-    '<tr>'
-    + `<td>${escapeHtml(item.name)}</td>`
-    + `<td><a class="table-link" href="${escapeHtml(item.url)}" target="_blank" `
-    + `rel="noopener noreferrer">${escapeHtml(item.url)}</a></td>`
-    + `<td class="num">${escapeHtml(item.logoText || '—')}</td>`
-    + `<td>${item.status === 'hidden' ? statusTag('draft') : statusTag('published')}</td>`
-    + '<td class="ops">'
-    + `<button class="op" type="button" data-edit-link="${item.id}" data-name="${escapeHtml(item.name)}" `
-    + `data-url="${escapeHtml(item.url)}" data-description="${escapeHtml(item.description || '')}" `
-    + `data-logo-text="${escapeHtml(item.logoText || '')}" data-logo-url="${escapeHtml(item.logoUrl || '')}" `
-    + `data-sort="${item.sortOrder || 0}" data-status="${item.status}">改</button>`
-    + `<button class="op op--danger" type="button" data-del-link="${item.id}">删</button>`
-    + '</td>'
-    + '</tr>'
-  )).join('');
+  const list = data.list || [];
+  const pending = list.filter((item) => item.status === 'pending').length;
+  const rows = list.map((item) => {
+    const review = item.status === 'pending'
+      ? `<button class="op" type="button" data-review-link="${item.id}" data-review-status="active">通过</button>`
+        + `<button class="op op--danger" type="button" data-review-link="${item.id}" data-review-status="rejected">拒绝</button>`
+      : item.status === 'active'
+        ? `<button class="op" type="button" data-review-link="${item.id}" data-review-status="hidden">隐藏</button>`
+        : `<button class="op" type="button" data-review-link="${item.id}" data-review-status="active">恢复</button>`;
+    return '<tr>'
+      + `<td>${escapeHtml(item.name)}</td>`
+      + `<td><a class="table-link" href="${escapeHtml(item.url)}" target="_blank" `
+      + `rel="noopener noreferrer">${escapeHtml(item.url)}</a></td>`
+      + `<td>${item.rssUrl ? `<a class="table-link" href="${escapeHtml(item.rssUrl)}" target="_blank" `
+        + `rel="noopener noreferrer">${escapeHtml(item.rssUrl)}</a>` : '—'}</td>`
+      + `<td>${linkStatusTag(item.status)}</td>`
+      + '<td class="ops">'
+      + review
+      + `<button class="op" type="button" data-edit-link="${item.id}" data-name="${escapeHtml(item.name)}" `
+      + `data-url="${escapeHtml(item.url)}" data-description="${escapeHtml(item.description || '')}" `
+      + `data-logo-text="${escapeHtml(item.logoText || '')}" data-logo-url="${escapeHtml(item.logoUrl || '')}" `
+      + `data-rss-url="${escapeHtml(item.rssUrl || '')}" `
+      + `data-sort="${item.sortOrder || 0}" data-status="${item.status}">改</button>`
+      + `<button class="op op--danger" type="button" data-del-link="${item.id}">删</button>`
+      + '</td>'
+      + '</tr>';
+  }).join('');
 
   return '<div class="admin-head">'
     + '<div><div class="en-label">LINKS</div><h1 class="admin-h1">友链管理</h1></div>'
     + '</div>'
+    + `<p class="panel__desc">待审核 ${pending} 条；通过后才会在前台 LINKS 页显示，拒绝与隐藏都不公开。</p>`
     + '<section class="panel">'
     + '<div class="panel__head"><h2 class="panel__title" id="linkFormTitle">新增友链</h2></div>'
     + '<form class="inline-form" id="linkForm">'
@@ -336,10 +356,16 @@ function linksHtml(data) {
     + 'maxlength="8"></label>'
     + '</div>'
     + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>Logo 地址</span><input type="text" id="linkLogoUrl" maxlength="500"></label>'
+    + '<label class="side-field"><span>Logo 地址</span><input type="url" id="linkLogoUrl" maxlength="500" '
+    + 'placeholder="https://"></label>'
+    + '<label class="side-field"><span>RSS 地址</span><input type="url" id="linkRssUrl" maxlength="500" '
+    + 'placeholder="https://"></label>'
+    + '</div>'
+    + '<div class="inline-form__row">'
     + '<label class="side-field"><span>排序</span><input type="number" id="linkSort" value="0"></label>'
     + '<label class="side-field"><span>状态</span><select id="linkStatus">'
-    + '<option value="active">显示</option><option value="hidden">隐藏</option></select></label>'
+    + '<option value="active">显示</option><option value="pending">待审核</option>'
+    + '<option value="hidden">隐藏</option><option value="rejected">拒绝</option></select></label>'
     + '</div>'
     + '<div class="inline-form__actions">'
     + '<button class="btn-primary" type="submit">保存友链</button>'
@@ -348,7 +374,7 @@ function linksHtml(data) {
     + '</form>'
     + '</section>'
     + '<div class="table-wrap"><table class="admin-table">'
-    + '<thead><tr><th>名称</th><th>地址</th><th>字标</th><th>状态</th><th>操作</th></tr></thead>'
+    + '<thead><tr><th>名称</th><th>地址</th><th>RSS</th><th>状态</th><th>操作</th></tr></thead>'
     + `<tbody>${rows || emptyRow(5, '还没有友链')}</tbody>`
     + '</table></div>';
 }
@@ -852,6 +878,7 @@ export default async function createManage(context) {
           description: String((qs('#linkDesc') || {}).value || ''),
           logoText: String((qs('#linkLogoText') || {}).value || ''),
           logoUrl: String((qs('#linkLogoUrl') || {}).value || ''),
+          rssUrl: String((qs('#linkRssUrl') || {}).value || ''),
           sortOrder: Number((qs('#linkSort') || {}).value || 0),
           status: String((qs('#linkStatus') || {}).value || 'active')
         };
@@ -878,11 +905,27 @@ export default async function createManage(context) {
         if (qs('#linkDesc')) qs('#linkDesc').value = button.getAttribute('data-description');
         if (qs('#linkLogoText')) qs('#linkLogoText').value = button.getAttribute('data-logo-text');
         if (qs('#linkLogoUrl')) qs('#linkLogoUrl').value = button.getAttribute('data-logo-url');
+        if (qs('#linkRssUrl')) qs('#linkRssUrl').value = button.getAttribute('data-rss-url');
         if (qs('#linkSort')) qs('#linkSort').value = button.getAttribute('data-sort');
         if (qs('#linkStatus')) qs('#linkStatus').value = button.getAttribute('data-status');
         if (qs('#linkFormTitle')) qs('#linkFormTitle').textContent = '编辑友链';
         const form = qs('#linkForm');
         if (form) form.scrollIntoView({ block: 'center' });
+      });
+    });
+
+    qsa('[data-review-link]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const id = button.getAttribute('data-review-link');
+        const status = button.getAttribute('data-review-status');
+        const label = status === 'active' ? '通过' : status === 'rejected' ? '拒绝' : '隐藏';
+        try {
+          await api.post(`/api/admin/links/${id}/status`, { status });
+          toast(`已${label}该友链`);
+          refresh();
+        } catch (err) {
+          toast(err.message || '操作失败', 'error');
+        }
       });
     });
 

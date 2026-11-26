@@ -47,7 +47,8 @@ export default async function createDashboard() {
         + '<div class="stat-grid">'
         + statCard('文章', 'ARTICLES', data.articles || 0, `草稿 ${data.drafts || 0} 篇`)
         + statCard('说说', 'NOTES', data.notes || 0, '随手记')
-        + statCard('待审评论', 'PENDING', data.pendingComments || 0, `共 ${data.comments || 0} 条`)
+        + statCard('待审评论', 'PENDING', data.pendingComments || 0,
+          `共 ${data.comments || 0} 条 · 友链待审 ${data.pendingLinks || 0}`)
         + statCard('累计阅读', 'VIEWS', data.views || 0, '全部文章')
         + '</div>'
         + '<section class="panel">'

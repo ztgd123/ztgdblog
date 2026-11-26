@@ -96,6 +96,8 @@ const config = {
     viewWindowMs: 30 * 60 * 1000,
     // 评论：同 IP 30 秒内只允许一条（对应 QA 清单"评论 30s 间隔"）
     commentWindowMs: 30 * 1000,
+    // 友链申请：同 IP 5 分钟只允许一次；公开写入且审核是人工的，限流要比评论更保守
+    linkWindowMs: 5 * 60 * 1000,
     // 点赞在本机 Map 里缓存一天的负结果，DB 唯一键才是永久保证
     likeWindowMs: 24 * 60 * 60 * 1000,
     janitorIntervalMs: 24 * 60 * 60 * 1000,
