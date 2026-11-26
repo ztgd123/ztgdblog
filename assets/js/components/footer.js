@@ -31,6 +31,10 @@ export function initFooter() {
     if (title && site.siteName) title.textContent = site.siteName;
     const copy = document.querySelector('.footer-copy');
     if (copy && site.footerText) copy.textContent = `© ${year} ZTGD · ${site.footerText}`;
+    const menuSite = document.getElementById('menuFooterSite');
+    if (menuSite && site.siteName) menuSite.textContent = site.siteName;
+    const menuText = document.getElementById('menuFooterText');
+    if (menuText && site.footerText) menuText.textContent = site.footerText;
   });
 
   // 备案区独立订阅：不改动上面的年份/文案同步逻辑；配置到达时自动重渲染

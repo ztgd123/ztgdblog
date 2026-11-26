@@ -1,6 +1,7 @@
 /* components/menu.js · M03–M06 全屏分栏菜单，三种关闭方式（X / 点空白 / ESC） */
 import MotionKit from '../motion.js';
 import * as store from '../store.js';
+import { resolveUrl } from './siteIdentity.js';
 import { escapeHtml, qs, qsa } from '../dom.js';
 
 let overlay = null;
@@ -68,6 +69,7 @@ function buildColumns(state) {
   for (let i = 0; i < 4; i += 1) years.push({ label: String(currentYear - i), url: `/archive#year-${currentYear - i}` });
   const site = state.site || {};
   const specials = Array.isArray(site.specialLinks) ? site.specialLinks : [];
+  const rssUrl = resolveUrl(site.rssUrl, '/rss.xml');
 
   columnsHost.innerHTML = [
     column('HOME', [
@@ -90,7 +92,7 @@ function buildColumns(state) {
       { label: '关于我', url: '/about' },
       { label: '友链', url: '/links' },
       { label: '联系', url: '/about#contact' },
-      { label: 'RSS', url: '/rss.xml', isNew: true }
+      { label: 'RSS', url: rssUrl, isNew: true }
     ])
   ].join('');
 }

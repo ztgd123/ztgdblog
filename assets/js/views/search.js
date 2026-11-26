@@ -13,6 +13,11 @@ function highlight(text, keyword) {
   return safe.split(safeKey).join(`<mark>${safeKey}</mark>`);
 }
 
+/** 拆成单字，交给 CSS 的 --index 做逐字上浮；标签文案沿用页面原有的“检索” */
+function waveLabel(text) {
+  return [...text].map((char, index) => `<span class="label-char" style="--index:${index}">${escapeHtml(char)}</span>`).join('');
+}
+
 function articleCard(post, keyword) {
   return `<article class="post">`
     + `<div class="post-date">${escapeHtml(formatDotDate(post.publishedAt))}</div>`
@@ -48,10 +53,11 @@ export default function createSearch(context) {
 
       return '<section class="search-view">'
         + '<h2 class="page-title">SEARCH</h2>'
-        + '<p class="page-sub">在工房里找点什么</p>'
-        + '<form class="searchbox" id="pageSearchForm">'
-        + '<span class="en-label">SEARCH THE ATELIER</span>'
-        + `<input type="search" name="q" id="pageSearchInput" value="${escapeHtml(keyword)}" placeholder="输入关键词…" autocomplete="off">`
+        + '<p class="page-sub">从工房里试着翻出点什么</p>'
+        + '<form class="searchbox wave-group" id="pageSearchForm">'
+        + `<input class="input" type="search" name="q" id="pageSearchInput" value="${escapeHtml(keyword)}" placeholder="输入关键词…" autocomplete="off">`
+        + `<label class="label" for="pageSearchInput">${waveLabel('检索')}</label>`
+        + '<span class="bar" aria-hidden="true"></span>'
         + '</form>'
         + `<p class="search-count en-label">${data.hitCount} RESULTS FOR “${escapeHtml(keyword || '')}”</p>`
         + (tags ? `<div class="search-tags">${tags}</div>` : '')

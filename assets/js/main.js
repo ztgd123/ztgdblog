@@ -9,6 +9,7 @@ import MotionKit from './motion.js';
 import scroll from './scroll.js';
 import * as store from './store.js';
 import { initTopbar } from './components/topbar.js';
+import { initSiteIdentity } from './components/siteIdentity.js';
 import { initRails } from './components/rails.js';
 import { initMenu } from './components/menu.js';
 import { initSearchPanel } from './components/searchPanel.js';
@@ -59,6 +60,7 @@ function registerViews() {
 function boot() {
   scroll.start();
   initTopbar();
+  initSiteIdentity();
   initMenu();
   initSearchPanel();
   initFooter();

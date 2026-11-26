@@ -1,6 +1,7 @@
 /* views/about.js · 关于：大头像卡 + 自我介绍 + SKILLS + CONTACT */
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
+import { avatarHtml } from '../components/siteIdentity.js';
 
 let savedRail = null;
 
@@ -56,8 +57,9 @@ export default function createAbout() {
         + '<p class="page-sub">关于我，以及这个博客</p>'
         + '<div class="about-grid">'
         + '<div class="about-card">'
-        + '<div class="avatar about-avatar"><span class="avatar-glyph">錬</span><span class="avatar-ring"></span></div>'
-        + `<b>${escapeHtml(name)}</b><small class="en-label">Atelier Keeper</small>`
+        + avatarHtml(site, 'about-avatar')
+        + `<b>${escapeHtml(name)}</b>`
+        + `<small class="en-label">${escapeHtml(site.siteNameSub || 'Atelier Keeper')}</small>`
         + '</div>'
         + '<div class="about-body">'
         + `<p>${escapeHtml(introZh)}</p>`
@@ -70,7 +72,7 @@ export default function createAbout() {
         + '</section>';
     },
     mount() {
-      overrideRail('<div class="rail-vertical">よろしくお願いします。</div>'
+      overrideRail(`<div class="rail-vertical">${escapeHtml(site.verticalSlogan || '不思議と出逢う、夢を見た。')}</div>`
         + `<div class="rail-badge">SINCE<br>${escapeHtml(site.since || '2021')}</div>`);
     },
     destroy() {

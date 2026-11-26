@@ -365,27 +365,27 @@ const SETTINGS_FIELDS = [
   },
   {
     key: 'siteNameJp', label: '站点名（日文）', type: 'string',
-    hint: '日文站点名。当前版本前台未使用，保存后仅存库，改动不会在页面显示；日文展示请改下方「日文简介」。',
+    hint: '日文站点名。顶栏品牌名会显示它，留空时回退到内置文案。',
     example: 'ZTGD の小窝'
   },
   {
     key: 'siteNameSub', label: '副标题', type: 'string',
-    hint: '副标题。当前版本前台未使用，保存后仅存库，改动不会在页面显示。',
+    hint: '副标题。顶栏品牌名下方的小字和 ABOUT 页名字下方都会显示它，留空时回退到内置文案。',
     example: '錬金術士のノート'
   },
   {
     key: 'avatarUrl', label: '头像地址', type: 'string',
-    hint: '头像图片地址。当前版本前台未使用（ABOUT 页头像是固定的「錬」字），保存后仅存库，改动不会在页面显示。',
+    hint: '头像图片地址。左栏头像和 ABOUT 页头像都会显示它；站内路径以 / 开头，完整 http(s) 地址也可，留空时回退到「錬」字。',
     example: '/uploads/avatar.png'
   },
   {
     key: 'avatarRing', label: '头像外环', type: 'boolean',
-    hint: '头像外环开关。当前版本前台未使用（ABOUT 页外环由样式固定绘制），保存后仅存库，勾选与否都不会显示。',
+    hint: '头像外环开关。左栏头像和 ABOUT 页头像的虚线外环按它显示或隐藏，不勾选即隐藏。',
     example: '1'
   },
   {
     key: 'verticalSlogan', label: '竖排标语', type: 'string',
-    hint: '竖排标语。当前版本前台未使用（ABOUT 页竖排文字是写死的），保存后仅存库，改动不会在页面显示。',
+    hint: '竖排标语。右侧标语栏会显示它，进入 ABOUT 页时右栏标语也跟着换；留空时回退到内置文案。',
     example: '不思議と出逢う、夢を見た。'
   },
   {
@@ -430,12 +430,12 @@ const SETTINGS_FIELDS = [
   },
   {
     key: 'rssUrl', label: 'RSS 地址', type: 'string',
-    hint: 'RSS 地址。当前版本前台未使用，保存后仅存库，改动不会在页面显示；菜单里的 RSS 固定指向 /rss.xml，订阅链接的域名由服务器环境变量 SITE_URL 决定。',
+    hint: 'RSS 地址。左栏 RSS 入口和全屏菜单 ABOUT 栏的 RSS 入口都会用它；站内资源路径以 / 开头，完整 http(s) 外链新窗口打开，非法值回退到 /rss.xml。',
     example: '/rss.xml'
   },
   {
     key: 'githubUrl', label: 'GitHub 地址', type: 'string',
-    hint: 'GitHub 地址。当前版本前台未使用，保存后仅存库，改动不会在页面显示；想展示 GitHub 入口请填到「联系方式」里。',
+    hint: 'GitHub 地址。左栏 GITHUB 入口会用它；站内路径以 / 开头，完整 http(s) 外链新窗口打开，非法值回退到默认地址。',
     example: 'https://github.com/'
   },
   {
@@ -507,7 +507,7 @@ function displayValue(row, field) {
 /**
  * 示例展示：短示例内联一眼可见，JSON / 长文本收进 details。
  * 26 个字段若全部展开长示例会把设置页撑得很长，默认收起更利于扫读；
- * 说明（hint）始终可见，尤其「当前版本前台未使用」不能被折叠藏起来。
+ * 说明（hint）始终可见，避免用户折叠示例后不知道改动会影响哪里。
  */
 function exampleHtml(field) {
   const raw = field.example || '';
@@ -570,8 +570,8 @@ function settingsHtml(data) {
     + '<button class="btn-primary" type="button" id="settingsSave">保存全部</button>'
     + '</div>'
     + '</div>'
-    + '<p class="panel__desc">有消费点的配置保存后前台下一次请求即生效（配置读库，不做进程内缓存），'
-    + '标注「当前版本前台未使用」的项只存库、不显示；旧链映射有 5 分钟缓存。'
+    + '<p class="panel__desc">配置项保存后前台下一次请求即生效（配置读库，不做进程内缓存），'
+    + '旧链映射有 5 分钟缓存。'
     + 'JSON 字段必须是合法 JSON，保存前会先校验；灰色示例仅作参考，不会随表单提交。</p>'
     + `<form class="settings-grid" id="settingsForm">${fields}</form>`;
 }

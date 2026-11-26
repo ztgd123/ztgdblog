@@ -122,11 +122,19 @@
   font-size: 38px;
   color: var(--rose-deep);
 }
+/* avatarUrl 配了图片时盖掉「錬」字；圆形裁切延续原有头像观感 */
+.avatar-img {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.about-avatar .avatar-img { border: 3px solid var(--gold); box-sizing: border-box; }
 .avatar-ring {
   position: absolute; inset: 0;
   border: 1px dashed var(--gold-a45);
   border-radius: 50%;
 }
+.avatar-ring[hidden] { display: none; }
 .avatar-plate { text-align: center; line-height: 1.3; }
 .avatar-name {
   display: block;
@@ -711,18 +719,78 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 }
 
 /* ---------- 搜索页 ---------- */
-.searchbox {
-  display: flex; align-items: center; gap: 12px;
-  padding: 12px 16px;
-  background: var(--white);
-  border: 1px solid var(--line);
-  margin-bottom: 14px;
+/* 波浪输入框：标签逐字上浮、下划线从中间展开；配色只取站内 token */
+.searchbox.wave-group {
+  position: relative;
+  width: 100%;
+  margin: 10px 0 14px;
 }
-.searchbox input {
-  flex: 1; border: 0; outline: none; background: transparent;
-  font-family: var(--font-zh-title); font-size: 20px;
+.searchbox.wave-group .input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 50px;
+  padding: 12px 5px 6px;
+  border: 0;
   border-bottom: 1px solid var(--rose-pale);
-  padding: 4px 0;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-zh-title);
+  font-size: 18px;
+  color: var(--ink);
+}
+/* 静止时让位给浮动标签，聚焦后再露出提示文案 */
+.searchbox.wave-group .input::placeholder {
+  color: transparent;
+  transition: color var(--dur-hover) var(--ease-standard);
+}
+.searchbox.wave-group .input:focus::placeholder {
+  color: var(--ink-soft);
+}
+.searchbox.wave-group .label {
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  display: flex;
+  pointer-events: none;
+  font-family: var(--font-zh-title);
+  font-size: 18px;
+  color: var(--ink-soft);
+}
+.searchbox.wave-group .label-char {
+  display: inline-block;
+  transition: transform var(--dur-hover) var(--ease-standard),
+              font-size var(--dur-hover) var(--ease-standard),
+              color var(--dur-hover) var(--ease-standard);
+  transition-delay: calc(var(--index) * var(--dur-stagger-menu));
+}
+.searchbox.wave-group .input:focus ~ .label .label-char,
+.searchbox.wave-group .input:not(:placeholder-shown) ~ .label .label-char {
+  transform: translateY(-20px);
+  font-size: 14px;
+  color: var(--rose-deep);
+}
+.searchbox.wave-group .bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 0;
+}
+.searchbox.wave-group .bar::before,
+.searchbox.wave-group .bar::after {
+  content: '';
+  position: absolute;
+  bottom: 1px;
+  width: 0;
+  height: 2px;
+  background: var(--rose-deep);
+  transition: width var(--dur-hover) var(--ease-standard);
+}
+.searchbox.wave-group .bar::before { left: 50%; }
+.searchbox.wave-group .bar::after { right: 50%; }
+.searchbox.wave-group .input:focus ~ .bar::before,
+.searchbox.wave-group .input:focus ~ .bar::after {
+  width: 50%;
 }
 .search-count { font-family: var(--font-en); font-size: 10px; letter-spacing: .1em; color: var(--rose-deep); margin: 0 0 12px; }
 .search-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
