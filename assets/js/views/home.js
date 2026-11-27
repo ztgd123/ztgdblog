@@ -18,16 +18,9 @@ function card(post) {
 }
 
 export default function createHome() {
-  const state = { page: 1, category: '', pageData: null, categories: [], site: {}, destroyed: false };
+  // v2：分类筛选已常驻在右栏 CATEGORY widget，中栏不再放一份重复入口
+  const state = { page: 1, pageData: null, site: {}, destroyed: false };
   let cleanups = [];
-
-  function chips() {
-    const all = '<button class="chip" data-cat="" type="button">ALL</button>';
-    const rest = state.categories.map((item) => (
-      `<button class="chip" data-cat="${escapeHtml(item.slug)}" type="button">${escapeHtml(item.name)}</button>`
-    )).join('');
-    return all + rest;
-  }
 
   function pager() {
     const p = state.pageData;
@@ -41,9 +34,7 @@ export default function createHome() {
   }
 
   async function fetchPage() {
-    const query = { page: state.page, pageSize: 10 };
-    if (state.category) query.categorySlug = state.category;
-    state.pageData = await api.get('/api/articles', query);
+    state.pageData = await api.get('/api/articles', { page: state.page, pageSize: 10 });
   }
 
   function paint() {
@@ -55,47 +46,23 @@ export default function createHome() {
     MotionKit.observeList(host.querySelectorAll('.post'), { batch: 8, step: 70 });
   }
 
-  async function switchCategory(slug) {
-    if (state.destroyed) return;
-    const old = document.querySelectorAll('#homeList .post');
-    await MotionKit.fadeOut(old, 160);
-    if (state.destroyed) return;
-    state.category = slug;
-    state.page = 1;
-    document.querySelectorAll('#homeFilters .chip').forEach((node) => {
-      node.classList.toggle('is-active', node.getAttribute('data-cat') === slug);
-    });
-    await fetchPage();
-    if (state.destroyed) return;
-    paint();
-
-    MotionKit.stagger(document.querySelectorAll('#homeList .post'), { step: 70, mode: 'in' });
-  }
-
   return {
     async render() {
       const config = await api.get('/api/site/config');
-      state.categories = config.categories || [];
       state.site = config.site || {};
       await fetchPage();
-      const site = state.site;
-      const intro = site.introZh || '这里存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。';
+      const intro = state.site.introZh
+        || '这里存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。';
       return '<section class="home-view">'
         + '<div class="hero-tag en-label">HALLO WORLD</div>'
         + '<h2 class="hero-title">不思議と出逢う、<br>夢を見た。</h2>'
         + `<p class="hero-sub">${escapeHtml(intro)}</p>`
-        + `<div class="filters" id="homeFilters">${chips()}</div>`
         + '<div class="post-list" id="homeList"></div>'
         + '<div id="homePager"></div>'
         + '</section>';
     },
     mount() {
-      const filters = document.getElementById('homeFilters');
       const pagerHost = document.getElementById('homePager');
-      const onClickFilter = (event) => {
-        const btn = event.target.closest ? event.target.closest('[data-cat]') : null;
-        if (btn) switchCategory(btn.getAttribute('data-cat'));
-      };
       const onClickPage = (event) => {
         const btn = event.target.closest ? event.target.closest('[data-page]') : null;
         if (!btn) return;
@@ -105,10 +72,6 @@ export default function createHome() {
           MotionKit.stagger(document.querySelectorAll('#homeList .post'), { step: 70 });
         });
       };
-      if (filters) {
-        filters.addEventListener('click', onClickFilter);
-        cleanups.push(() => filters.removeEventListener('click', onClickFilter));
-      }
       if (pagerHost) {
         pagerHost.addEventListener('click', onClickPage);
         cleanups.push(() => pagerHost.removeEventListener('click', onClickPage));

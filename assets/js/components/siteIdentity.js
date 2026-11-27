@@ -18,19 +18,17 @@ export function resolveUrl(value, fallback) {
   return fallback;
 }
 
-function ringOn(value) {
-  if (value === undefined || value === null || value === '') return true;
-  return value === true || value === '1' || value === 'true';
-}
-
+/**
+ * 头像 HTML：v2 起只保留左栏一枚小徽章，虚线光环已随顶栏一起删除。
+ * 保留这个导出是为了不破坏既有调用契约；新代码一般直接用 #lnAvatar。
+ */
 export function avatarHtml(site, extraClass) {
   const url = resolveUrl(site && site.avatarUrl, '');
   const inner = url
     ? `<img class="avatar-img" src="${escapeHtml(url)}" alt="">`
     : '<span class="avatar-glyph">錬</span>';
-  const ring = ringOn(site && site.avatarRing) ? '<span class="avatar-ring"></span>' : '';
   const className = `avatar${extraClass ? ` ${extraClass}` : ''}`;
-  return `<div class="${className}">${inner}${ring}</div>`;
+  return `<div class="${className}">${inner}</div>`;
 }
 
 function setText(selector, value, fallback) {
@@ -61,19 +59,20 @@ function syncAnchor(selector, value, fallback) {
 
 function apply(site) {
   const config = site || {};
-  setText('.brand-jp', config.siteNameJp, FALLBACK.siteNameJp);
-  setText('.brand-sub', config.siteNameSub, FALLBACK.siteNameSub);
-  setText('.rail--right .rail-vertical', config.verticalSlogan, FALLBACK.verticalSlogan);
+  // v2 选择器全部落在左栏：站名 / 副标 / 竖排标语 / 38px 徽章
+  setText('.ln-site-jp', config.siteNameJp, FALLBACK.siteNameJp);
+  setText('.ln-site-sub', config.siteNameSub, FALLBACK.siteNameSub);
+  setText('.ln-vertical', config.verticalSlogan, FALLBACK.verticalSlogan);
 
-  const art = qs('.avatar-art');
-  if (art) {
+  // 头像全站仅一枚（左栏 38px）。右栏 profile 是纯文字，不再渲染第二枚头像与虚线光环，
+  // 因此这里不再更新旧的头像外框与光环节点。
+  const avatar = document.getElementById('lnAvatar');
+  if (avatar) {
     const url = resolveUrl(config.avatarUrl, '');
-    art.innerHTML = url
+    avatar.innerHTML = url
       ? `<img class="avatar-img" src="${escapeHtml(url)}" alt="">`
       : '<span class="avatar-glyph">錬</span>';
   }
-  const ring = qs('.avatar-frame .avatar-ring');
-  if (ring) ring.hidden = !ringOn(config.avatarRing);
 
   syncAnchor('[data-rail="rss"]', config.rssUrl, FALLBACK.rssUrl);
   syncAnchor('[data-rail="github"]', config.githubUrl, FALLBACK.githubUrl);

@@ -6,14 +6,15 @@
   --white: #FBF8F1;
   --ink: #4A3B32;
   --ink-soft: #7A6A5D;
-  --rose: #9b6d5f;
+  /* 对齐 design-v2.html / DESIGN_SPEC.md v2.0 的主色：现值 #9b6d5f 偏暗 */
+  --rose: #B98A76;
   --rose-deep: #9C6F5C;
   --rose-pale: #D9BEAF;
   --gold: #C6A262;
   --accent: #D44C6B;
   --line: rgba(120, 90, 70, .22);
 
-  --menu-mask: rgba(156, 111, 92, .9);
+  --menu-mask: rgba(156, 111, 92, .93);
 
   --white-a06: rgba(251, 248, 241, .06);
   --white-a08: rgba(251, 248, 241, .08);
@@ -24,6 +25,7 @@
   --ink-a06: rgba(74, 59, 50, .06);
   --ink-a12: rgb(74 59 50 / 31%);
   --rose-a08: rgba(185, 138, 118, .08);
+  --rose-a10: rgba(185, 138, 118, .1);
   --rose-a16: rgba(185, 138, 118, .16);
   --rose-a30: rgba(185, 138, 118, .3);
   --paper-a70: rgba(243, 239, 230, .7);
@@ -41,27 +43,31 @@
   --ease-in-out-quart: cubic-bezier(.76, 0, .24, 1);
   --ease-out-back: cubic-bezier(.34, 1.56, .64, 1);
 
-  /* 栅格 */
-  --topbar-h: 48px;
-  --topbar-h-compact: 42px;
-  --rail-left: 230px;
-  --rail-right: 230px;
-  --canvas-max: 1480px;
-  --gap-canvas: 32px;
+  /* 栅格 v2：无顶栏后 --topbar-h 不再参与布局，改用 --frame-top 作 sticky 偏移 */
+  --rail-left: 196px;
+  --rail-right: 208px;
+  --canvas-max: 1180px;
+  --gap-canvas: 28px;
+  --frame-top: 24px;
+  --canvas-pad-x: 30px;
+  --avatar-sm: 38px;
 
-  /* 时长 */
+  /* 时长：按 DESIGN_SPEC.md v2.0 第 5.3 节 M01–M13 重新编号 */
   --dur-m01: 360ms;
   --dur-leave: 180ms;
-  --dur-m02: 240ms;
-  --dur-m03: 220ms;
+  --dur-m02: 480ms;
+  --dur-m03: 180ms;
   --dur-m04: 280ms;
   --dur-m05: 420ms;
   --dur-m06: 260ms;
-  --dur-m07: 480ms;
-  --dur-m08-out: 160ms;
-  --dur-m11: 260ms;
-  --dur-m12: 60ms;
-  --dur-m13: 500ms;
+  --dur-m07: 480ms;       /* 列表卡片入场的历史别名，M07 现为竖排标语 7s */
+  --dur-m08: 260ms;
+  --dur-m08-out: 160ms;   /* fadeOut 专用，与 M08 指示条无关 */
+  --dur-m09: 60ms;
+  --dur-m10: 180ms;
+  --dur-m11: 400ms;
+  --dur-m12: 240ms;
+  --dur-m13: 600ms;
   --dur-m15: 400ms;
   --dur-m16: 240ms;
   --dur-m17: 600ms;
@@ -72,10 +78,8 @@
   --dur-stagger-step: 70ms;
   --dur-stagger-menu: 60ms;
   --dur-stagger-out: 30ms;
-  --dur-loop-ring: 6s;
   --dur-loop-slogan: 7s;
 
   /* 纸纹 */
   --grain-opacity: .06;
 }
-

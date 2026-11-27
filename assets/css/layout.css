@@ -1,70 +1,29 @@
 /* layout.css · 栅格布局 */
-/* 顶栏 */
-.topbar {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  height: var(--topbar-h);
-  z-index: 100;
-  overflow: hidden;
-}
-.topbar__bg {
-  position: absolute;
-  inset: 0;
-  background: var(--rose);
-  transform: scaleY(1);
-  transform-origin: top center;
-}
-.topbar__wash {
-  position: absolute;
-  inset: 0;
-  background: var(--ink);
-  opacity: 0;
-  pointer-events: none;
-}
-.topbar__content {
-  position: relative;
-  z-index: 2;
-  height: var(--topbar-h);
-  max-width: var(--canvas-max);
-  margin: 0 auto;
-  padding: 0 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  transform: translateY(0);
-}
-.topbar__progress {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  z-index: 3;
-  height: 2px;
-  background: var(--rose-deep);
-  transform: scaleX(0);
-  transform-origin: left center;
-  pointer-events: none;
-}
-
-/* 画布 */
+/* v2：没有独立顶栏，画布直接是左 / 中 / 右三区。
+   .canvas 名称保持，media query 的改动面才不会扩大；#view 的 id/class 不变，router 照常挂载。 */
 .canvas {
   position: relative;
   z-index: 2;
   max-width: var(--canvas-max);
   margin: 0 auto;
-  padding: calc(var(--topbar-h) + 28px) 20px 0;
+  padding: var(--frame-top) var(--canvas-pad-x) 0;
   display: grid;
   grid-template-columns: var(--rail-left) minmax(0, 1fr) var(--rail-right);
   gap: var(--gap-canvas);
   align-items: start;
 }
 
-.avatar-rail,
-.rail--right {
+/* 左右栏 sticky：top 用新的 frame-top，不再依赖已删除的顶栏高度 */
+.leftnav,
+.rightcol {
   position: sticky;
-  top: calc(var(--topbar-h) + 16px);
+  top: var(--frame-top);
   align-self: start;
-  max-height: calc(100vh - var(--topbar-h) - 32px);
+  max-height: calc(100vh - var(--frame-top) * 2);
+  overflow-y: auto;
 }
+.leftnav { border-right: 1px solid var(--line); padding-right: 22px; }
+.rightcol { border-left: 1px solid var(--line); padding-left: 20px; }
 
 .view {
   min-width: 0;
@@ -84,61 +43,64 @@
   color: var(--ink-soft);
 }
 
-/* 布局切换 */
-body[data-layout="admin"] .avatar-rail,
-body[data-layout="admin"] .rail--right,
-body[data-layout="login"] .avatar-rail,
-body[data-layout="login"] .rail--right,
-body[data-layout="login"] .topbar,
+/* 布局切换：后台与登录页无侧栏 */
+body[data-layout="admin"] .leftnav,
+body[data-layout="admin"] .rightcol,
+body[data-layout="login"] .leftnav,
+body[data-layout="login"] .rightcol,
 body[data-layout="login"] .site-footer {
   display: none;
 }
-body[data-layout="admin"] .canvas {
+body[data-layout="admin"] .canvas,
+body[data-layout="login"] .canvas {
   grid-template-columns: minmax(0, 1fr);
 }
-body[data-layout="admin"] .topnav { display: none; }
 
-/* 992–1199 */
+/* 992–1199：右栏收窄，标签云两列 */
 @media (max-width: 1199px) {
-  :root { --rail-right: 120px; --gap-canvas: 24px; }
-  .rail-cloud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root { --rail-right: 150px; --gap-canvas: 24px; }
+  .tagcloud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* 768–991 */
+/* 768–991：右栏隐藏，画布两列 */
 @media (max-width: 991px) {
   :root { --rail-left: 150px; --gap-canvas: 20px; }
-  .rail--right { display: none; }
+  .rightcol { display: none; }
   .canvas { grid-template-columns: var(--rail-left) minmax(0, 1fr); }
-  .topnav a[data-nav="categories"],
-  .topnav a[data-nav="archive"] { display: none; }
 }
 
-/* <768 */
+/* <768：左栏折叠为顶部横条；右栏不复制 DOM，用 order 排到中栏之后（内容移到底部） */
 @media (max-width: 767px) {
   .canvas {
-    grid-template-columns: minmax(0, 1fr);
-    padding: calc(var(--topbar-h) + 20px) 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
   }
-  .avatar-rail, .rail--right { display: none; }
-  .brand { gap: 8px; }
-  .brand-crest { width: 36px; height: 36px; }
-  .brand-text { display: none; }
-  .topnav { display: none; }
-  .topbar__content { padding: 0 16px; }
-  .rail-vertical {
+  .leftnav {
+    order: 1;
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0 0 12px;
+  }
+  .ln-vertical { writing-mode: horizontal-tb; height: auto; }
+  .ln-menu { display: flex; overflow-x: auto; gap: 8px; }
+  .ln-menu li { flex: 0 0 auto; }
+  .view { order: 2; font-size: 16px; line-height: 1.9; }
+  /* 用 .canvas > 提高特异性，避免覆盖后台/登录页的 display:none */
+  .canvas > .rightcol {
+    order: 3;
     display: block;
-    writing-mode: horizontal-tb;
-    letter-spacing: .12em;
-    font-size: 11px;
-    text-align: center;
-    margin: 0 0 12px;
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 16px 0 0;
   }
-  .view { font-size: 16px; line-height: 1.9; }
   .menu-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .site-footer { padding: 32px 16px 48px; margin-top: 56px; }
-}
-
-@media (max-width: 360px) {
-  .topbar__content { gap: 8px; }
-  .top-tools { gap: 6px; }
 }

@@ -1,11 +1,9 @@
-/* motion.css · 动效与降级 */
-/* M01 路由进出场 */
-.view {
-  opacity: 1;
-  transform: translateY(0);
-}
-.view.is-leaving {
+/* motion.css · 动效与降级（编号对齐 DESIGN_SPEC.md v2.0 第 5.3 节 M01–M13）
+   纪律：只动 transform / opacity；无顶栏后 M02 顶栏压缩、M03 菱形旋转、头像光环呼吸全部删除。 */
 
+/* M01 中栏路由切换：离场 180ms，入场 360ms out-quint */
+.view { opacity: 1; transform: translateY(0); }
+.view.is-leaving {
   opacity: 0;
   transform: translateY(-8px);
   transition: opacity var(--dur-leave) var(--ease-out-quint),
@@ -23,29 +21,31 @@
               transform var(--dur-m01) var(--ease-out-quint);
 }
 
-/* M02 顶栏三层纯 transform */
-.topbar__bg,
-.topbar__wash { transition: transform var(--dur-m02) var(--ease-standard),
-                           opacity var(--dur-m02) var(--ease-standard); }
-.topbar__content { transition: transform var(--dur-m02) var(--ease-standard); }
-.topbar.is-compact .topbar__bg { transform: scaleY(.875); }
-.topbar.is-compact .topbar__wash { opacity: .08; }
-.topbar.is-compact .topbar__content { transform: translateY(-3px); }
+/* M02 列表卡片入场：480ms，逐项 70ms，一批≤8 由 motion.js observeList 控制 */
+.motion-fade { opacity: 0; }
+.motion-fade.is-shown {
+  animation: motionFadeIn var(--dur-m02) var(--ease-out-quint) both;
+  animation-delay: var(--stagger-delay, 0ms);
+}
+@keyframes motionFadeIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.is-fading { opacity: 0; transition: opacity var(--dur-m08-out) var(--ease-standard); }
 
-/* M03 菱形按钮 hover */
-.diamond-btn { transition: transform var(--dur-m03) var(--ease-out-back); }
-.diamond-btn:hover { transform: rotate(60deg); }
-
-.menu-lines { transition: transform var(--dur-m03) var(--ease-out-back); }
-.diamond-btn:hover .menu-lines { transform: rotate(-60deg); }
-.menu-badge { transition: transform var(--dur-m03) var(--ease-out-back); }
-.diamond-btn:hover .menu-badge { transform: rotate(-60deg) scale(1.25); }
+/* M03「全部栏目」hover：色变 + translateX 2px，180ms standard */
+.menu-entry {
+  transition: color var(--dur-m03) var(--ease-standard),
+              transform var(--dur-m03) var(--ease-standard),
+              border-color var(--dur-m03) var(--ease-standard);
+}
+.menu-entry:hover { color: var(--rose); transform: translateX(2px); }
 
 /* M04 菜单遮罩淡入 280ms */
 .menu-overlay { transition: opacity var(--dur-m04) var(--ease-standard),
                             visibility var(--dur-m04) var(--ease-standard); }
 
-/* M05 / M06 分栏 stagger */
+/* M05 / M06 分栏 stagger：入场 420ms out-quint 逐栏 60ms，收起 260ms in-out-quart reverse */
 .motion-stagger { opacity: 0; }
 .motion-stagger.is-shown {
   animation: motionStaggerIn var(--dur-m05) var(--ease-out-quint) both;
@@ -64,38 +64,43 @@
   to   { opacity: 0; transform: translateX(-24px); }
 }
 
-/* M07 / M08 列表卡片入场 */
-.motion-fade { opacity: 0; }
-.motion-fade.is-shown {
-  animation: motionFadeIn var(--dur-m07) var(--ease-out-quint) both;
-  animation-delay: var(--stagger-delay, 0ms);
-}
-@keyframes motionFadeIn {
-  from { opacity: 0; transform: translateY(18px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.is-fading { opacity: 0; transition: opacity var(--dur-m08-out) var(--ease-standard); }
-
-/* M09 头像光环呼吸 6s / M10 竖排标语浮动 7s */
-.avatar-ring {
-  animation: ringBreath var(--dur-loop-ring) var(--ease-standard) infinite;
-}
-@keyframes ringBreath {
-  0%, 100% { transform: scale(1); opacity: .45; }
-  50%      { transform: scale(1.04); opacity: .7; }
-}
-.rail-vertical {
-  animation: sloganFloat var(--dur-loop-slogan) var(--ease-standard) infinite;
-}
+/* M07 竖排标语浮动：7s 常驻循环，全屏唯一一个循环动画 */
+.ln-vertical { animation: sloganFloat var(--dur-loop-slogan) var(--ease-standard) infinite; }
 @keyframes sloganFloat {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-6px); }
 }
 
-/* M12 进度条 */
-.topbar__progress { transition: transform var(--dur-m12) linear; }
+/* M08 TOC 高亮：2px 指示条 scaleY(.3→1)，260ms out-quint */
+@keyframes tocIndicator {
+  from { opacity: 0; transform: scaleY(.3); }
+  to   { opacity: 1; transform: scaleY(1); }
+}
 
-/* M18 搜索面板 */
+/* M09 阅读进度：60ms linear scaleX，origin left（右栏 PROGRESS 与浮动工具条两处） */
+.progress-bar i,
+.float-bar i { transition: transform var(--dur-m09) linear; }
+
+/* M10 链接 / 按钮 hover：180ms standard */
+a, .chip, .card, .btn-primary, .menu-close {
+  transition: color var(--dur-m10) var(--ease-standard),
+              background var(--dur-m10) var(--ease-standard),
+              border-color var(--dur-m10) var(--ease-standard),
+              transform var(--dur-m10) var(--ease-standard);
+}
+.menu-close:hover { transform: rotate(90deg); }
+
+/* M11 图片懒加载：400ms out-quint，scale 1.02→1 */
+.motion-image { transition: opacity var(--dur-m11) var(--ease-out-quint),
+                           transform var(--dur-m11) var(--ease-out-quint); }
+
+/* M12 评论区展开：240ms standard（keyframes noteExpand 在 components.css） */
+.note-content.is-expanded { animation: noteExpand var(--dur-m12) var(--ease-standard) both; }
+
+/* M13 404 徽章晃动：600ms out-back，延迟 200ms（keyframes nfShake 在 components.css） */
+.nf-badge.is-shaking { animation: nfShake var(--dur-m13) var(--ease-out-back) 200ms both; }
+
+/* 搜索面板沿用 v1 的独立过渡，不属于 M01–M13，功能保持 */
 .search-panel { transition: opacity var(--dur-m18-mask) var(--ease-standard),
                            visibility var(--dur-m18-mask) var(--ease-standard); }
 .search-inner {
@@ -105,12 +110,8 @@
 }
 .search-panel.is-open .search-inner { transform: scaleY(1); }
 
-/* 通用 hover 上移 */
-.card, .btn-primary { transition: transform var(--dur-hover) var(--ease-standard),
-                                 background var(--dur-hover) var(--ease-standard),
-                                 border-color var(--dur-hover) var(--ease-standard); }
-
-/* 总降级 */
+/* 总降级：与 motion.js 的 isReduced() 双处同步。
+   M05 stagger 降级为「同时显示」，M07 循环必须关，M01/M02/M03/M06 位移动效全部关闭。 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
@@ -121,8 +122,7 @@
   .view.is-leaving,
   .view.is-entering,
   .view.is-ready { transform: none !important; }
-  .topbar.is-compact .topbar__content { transform: none !important; }
-  .diamond-btn { transform: rotate(45deg) !important; }
+  .ln-vertical { animation: none !important; transform: none !important; }
   .motion-stagger,
   .motion-stagger.is-shown,
   .motion-stagger--out.is-shown,
@@ -131,7 +131,9 @@
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;
-    transition: opacity var(--dur-reduced) linear !important;
   }
-  .avatar-ring, .rail-vertical { animation: none !important; transform: none !important; }
+  .menu-entry:hover, .menu-close:hover { transform: none !important; }
+  .motion-image { transform: none !important; }
+  .toc-item.is-active::before, .toc-item.on::before { animation: none !important; transform: none !important; }
+  .note-content.is-expanded, .nf-badge.is-shaking { animation: none !important; transform: none !important; }
 }

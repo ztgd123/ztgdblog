@@ -3,21 +3,9 @@ import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 
-let savedRail = null;
-
-function overrideRail(html) {
-  const rail = document.getElementById('railRight');
-  if (!rail) return;
-  savedRail = rail.innerHTML;
-  rail.innerHTML = html;
-}
-
-function restoreRail() {
-  const rail = document.getElementById('railRight');
-  if (rail && savedRail !== null) rail.innerHTML = savedRail;
-  savedRail = null;
-}
-
+/* v2：原来的右栏 NOTES COUNT 改写逻辑已删除。
+   右栏由 rails.js 常驻渲染，任何 view 改写它都会让切页时右栏闪一下，
+   还会与文章页 toc.js 的 has-toc 守卫互相覆盖。 */
 function fmt(iso) {
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
   const parts = lib && typeof lib.beijingParts === 'function' ? lib.beijingParts(iso) : null;
@@ -57,7 +45,7 @@ function noteCard(note) {
 }
 
 export default function createNotes() {
-  const state = { page: 1, pageData: null, stats: [], destroyed: false, cleanups: [] };
+  const state = { page: 1, pageData: null, destroyed: false, cleanups: [] };
 
   async function fetchPage() {
     state.pageData = await api.get('/api/notes', { page: state.page, pageSize: 10 });
@@ -84,8 +72,8 @@ export default function createNotes() {
 
   return {
     async render() {
-      const [stats] = await Promise.all([api.get('/api/notes/stats'), fetchPage()]);
-      state.stats = stats || [];
+      // /api/notes/stats 现在由左栏计数聚合统一取，本页不再重复请求
+      await fetchPage();
       return '<section class="notes-view">'
         + '<h2 class="page-title">NOTES</h2>'
         + '<p class="page-sub">就是一些碎碎念</p>'
@@ -125,19 +113,12 @@ export default function createNotes() {
         state.cleanups.push(() => pager.removeEventListener('click', onPage));
       }
 
-      overrideRail('<div class="rail-vertical">小さな記録を、忘れない。</div>'
-        + '<div class="en-label" style="margin-bottom:8px">NOTES COUNT</div>'
-        + '<div class="tagcloud">'
-        + state.stats.map((item) => `<span>${item.year} · ${item.count}</span>`).join('')
-        + '</div>');
-
       paint();
     },
     destroy() {
       state.destroyed = true;
       state.cleanups.forEach((fn) => fn());
       state.cleanups = [];
-      restoreRail();
     }
   };
 }

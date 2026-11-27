@@ -1,8 +1,7 @@
 /* admin.css · 后台样式 */
-/* 布局切换 */
-body[data-layout="admin"] .topbar,
+/* 布局切换：v2 已无顶栏元素，topbar 选择器成 no-op，清理掉
+   侧栏隐藏由 layout.css 统一负责（.leftnav / .rightcol） */
 body[data-layout="admin"] .site-footer,
-body[data-layout="login"] .topbar,
 body[data-layout="login"] .site-footer {
   display: none;
 }

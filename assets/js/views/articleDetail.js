@@ -106,9 +106,13 @@ export default function createArticleDetail(context) {
         state.cleanups.push(() => likeBtn.removeEventListener('click', onLike));
       }
 
+      // 文章页右栏切 TOC：把上下篇作为 RELATED、把进度开关传给 PROGRESS widget。
+      // 离开时 destroy() 会连同 has-toc 标记一起清掉，右栏恢复为常驻 widget。
       state.toc = TocController.build({
         tocJson: a.tocJson,
-        prose: document.getElementById('articleProse')
+        prose: document.getElementById('articleProse'),
+        neighbors: a.neighbors,
+        progress: true
       });
 
       state.comments = Comments.mount({

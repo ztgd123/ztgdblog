@@ -4,7 +4,7 @@ import router from './router.js';
 import MotionKit from './motion.js';
 import scroll from './scroll.js';
 import * as store from './store.js';
-import { initTopbar } from './components/topbar.js';
+import { initLeftNav } from './components/leftnav.js';
 import { initSiteIdentity } from './components/siteIdentity.js';
 import { initRails } from './components/rails.js';
 import { initMenu } from './components/menu.js';
@@ -52,7 +52,7 @@ function registerViews() {
 
 function boot() {
   scroll.start();
-  initTopbar();
+  initLeftNav();
   initSiteIdentity();
   initMenu();
   initSearchPanel();
