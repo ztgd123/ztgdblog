@@ -431,10 +431,10 @@
 }
 .post:last-of-type { border-bottom: 1px solid var(--line); }
 .post-date { font-family: var(--font-en); font-size: 10px; letter-spacing: .1em; color: var(--rose-deep); }
-.post h3 { font-family: var(--font-zh-title); font-size: 17px; font-weight: 500; line-height: 1.5; margin: 5px 0 7px; }
+.post h3 { font-family: var(--font-zh-title); font-size: 19px; font-weight: 500; line-height: 1.5; margin: 5px 0 7px; }
 .post h3 a { color: var(--ink); }
 .post h3 a:hover { color: var(--rose-deep); }
-.post p { font-size: 12px; line-height: 1.8; color: var(--ink-soft); margin: 0 0 9px; }
+.post p { font-size: 14px; line-height: 1.8; color: var(--ink-soft); margin: 0 0 9px; }
 .post .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: var(--font-en); font-size: 10px; letter-spacing: .06em; color: var(--ink-soft); }
 .post .meta .chip { font-family: var(--font-zh-body); }
 
@@ -535,7 +535,7 @@
 .cmt-avatar__initial[hidden] { display: none; }
 .cmt-body b { font-size: 12px; }
 .cmt-body small { display: block; font-family: var(--font-en); font-size: 9px; color: var(--ink-soft); margin: 2px 0 6px; }
-.cmt-body p { font-size: 13px; line-height: 1.9; margin: 0; }
+.cmt-body p { font-size: 14px; line-height: 1.9; margin: 0; }
 .comment-form { margin-top: 18px; }
 .comment-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
 
@@ -603,7 +603,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
   padding: 16px 18px;
 }
 .note time { font-family: var(--font-en); font-size: 10px; letter-spacing: .08em; color: var(--rose-deep); }
-.note-content { font-size: 13px; line-height: 1.95; margin: 8px 0; }
+.note-content { font-size: 14px; line-height: 1.95; margin: 8px 0; }
 .note-content.is-collapsible { max-height: 7.8em; overflow: hidden; }
 .note-content.is-expanded { max-height: none; animation: noteExpand 240ms var(--ease-standard) both; }
 @keyframes noteExpand {

@@ -13,14 +13,16 @@
   align-items: start;
 }
 
-/* 左右栏 sticky：top 用新的 frame-top，不再依赖已删除的顶栏高度 */
+/* 左右栏 sticky：top 用新的 frame-top，不再依赖已删除的顶栏高度。
+   不设 max-height / overflow-y：内容长就自然向下延伸，侧栏内部不出现滚动条；
+   sticky 只把栏顶粘在 frame-top，避免随页面滚动时顶部跑得太远。
+   栏内容若超过视口，也不截断高度——粘性偏移受栅格容器边界约束，
+   超出部分在页面滚到容器末尾时随页面一起露出，底部内容同样可达。 */
 .leftnav,
 .rightcol {
   position: sticky;
   top: var(--frame-top);
   align-self: start;
-  max-height: calc(100vh - var(--frame-top) * 2);
-  overflow-y: auto;
 }
 .leftnav { border-right: 1px solid var(--line); padding-right: 22px; }
 .rightcol { border-left: 1px solid var(--line); padding-left: 20px; }
@@ -80,8 +82,6 @@ body[data-layout="login"] .canvas {
   .leftnav {
     order: 1;
     position: static;
-    max-height: none;
-    overflow-y: visible;
     border-right: 0;
     border-bottom: 1px solid var(--line);
     padding: 0 0 12px;
@@ -95,8 +95,6 @@ body[data-layout="login"] .canvas {
     order: 3;
     display: block;
     position: static;
-    max-height: none;
-    overflow-y: visible;
     border-left: 0;
     border-top: 1px solid var(--line);
     padding: 16px 0 0;

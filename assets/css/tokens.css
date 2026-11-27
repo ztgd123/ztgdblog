@@ -46,7 +46,7 @@
   /* 栅格 v2：无顶栏后 --topbar-h 不再参与布局，改用 --frame-top 作 sticky 偏移 */
   --rail-left: 196px;
   --rail-right: 208px;
-  --canvas-max: 1180px;
+  --canvas-max: 1440px;
   --gap-canvas: 28px;
   --frame-top: 24px;
   --canvas-pad-x: 30px;
