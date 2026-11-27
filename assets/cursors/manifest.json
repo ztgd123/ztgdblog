@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-27T02:12:26.946Z",
+  "sourceDir": "/a/004OtherFiles/sophie2_cursor",
+  "note": "热点来自 ANI 内嵌 CUR 的 ICONDIRENTRY；APNG 帧按 seq/rate 展开，首帧为完整画面。",
+  "cursors": [
+    {
+      "name": "default",
+      "file": "sophie2_default.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 0,
+      "hotspotY": 0,
+      "frameCount": 5,
+      "uniqueFrameCount": 3,
+      "bitDepth": 8,
+      "delays": [
+        100,
+        5,
+        5,
+        5,
+        10
+      ]
+    },
+    {
+      "name": "wait",
+      "file": "sophie2_wait.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 15,
+      "frameCount": 8,
+      "uniqueFrameCount": 8,
+      "bitDepth": 8,
+      "delays": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "name": "help",
+      "file": "sophie2_help.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 0,
+      "hotspotY": 0,
+      "frameCount": 1,
+      "uniqueFrameCount": 1,
+      "bitDepth": 8,
+      "delays": [
+        100
+      ]
+    },
+    {
+      "name": "text",
+      "file": "sophie2_text.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 5,
+      "hotspotY": 16,
+      "frameCount": 5,
+      "uniqueFrameCount": 5,
+      "bitDepth": 8,
+      "delays": [
+        100,
+        5,
+        5,
+        5,
+        10
+      ]
+    },
+    {
+      "name": "link",
+      "file": "sophie2_link.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 0,
+      "hotspotY": 0,
+      "frameCount": 8,
+      "uniqueFrameCount": 8,
+      "bitDepth": 8,
+      "delays": [
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    },
+    {
+      "name": "forbid",
+      "file": "sophie2_forbid.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 16,
+      "frameCount": 1,
+      "uniqueFrameCount": 1,
+      "bitDepth": 8,
+      "delays": [
+        100
+      ]
+    },
+    {
+      "name": "cross",
+      "file": "sophie2_cross.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 16,
+      "frameCount": 1,
+      "uniqueFrameCount": 1,
+      "bitDepth": 8,
+      "delays": [
+        100
+      ]
+    },
+    {
+      "name": "move",
+      "file": "sophie2_move.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 16,
+      "frameCount": 5,
+      "uniqueFrameCount": 5,
+      "bitDepth": 8,
+      "delays": [
+        100,
+        5,
+        5,
+        5,
+        10
+      ]
+    },
+    {
+      "name": "x",
+      "file": "sophie2_x.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 22,
+      "frameCount": 1,
+      "uniqueFrameCount": 1,
+      "bitDepth": 8,
+      "delays": [
+        100
+      ]
+    },
+    {
+      "name": "y",
+      "file": "sophie2_y.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 22,
+      "frameCount": 1,
+      "uniqueFrameCount": 1,
+      "bitDepth": 8,
+      "delays": [
+        100
+      ]
+    },
+    {
+      "name": "plus",
+      "file": "sophie2_plus.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 22,
+      "frameCount": 1,
+      "uniqueFrameCount": 1,
+      "bitDepth": 8,
+      "delays": [
+        100
+      ]
+    },
+    {
+      "name": "minus",
+      "file": "sophie2_minus.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 15,
+      "hotspotY": 22,
+      "frameCount": 1,
+      "uniqueFrameCount": 1,
+      "bitDepth": 8,
+      "delays": [
+        100
+      ]
+    },
+    {
+      "name": "background",
+      "file": "sophie2_background.png",
+      "width": 32,
+      "height": 32,
+      "hotspotX": 0,
+      "hotspotY": 0,
+      "frameCount": 5,
+      "uniqueFrameCount": 5,
+      "bitDepth": 8,
+      "delays": [
+        100,
+        100,
+        100,
+        100,
+        100
+      ]
+    }
+  ]
+}

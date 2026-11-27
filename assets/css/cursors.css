@@ -1,0 +1,114 @@
+/* =====================================================================
+ * cursors.css · 网站内 Sophie2 自定义光标（语义映射）
+ *
+ * 为什么用纯 CSS 而不是改业务 JS：
+ *   站点是 SPA，DOM 由各 view 动态渲染；按浏览器语义（:hover 对象类型、
+ *   disabled 状态、可拖拽标记）写全局规则，一次加载全站生效，零 JS 改动。
+ *
+ * 为什么每条 url() 后面都带热点坐标和关键字兜底：
+ *   1) 热点坐标来自 ANI 内嵌 CUR 的 ICONDIRENTRY，写进 assets/cursors/manifest.json。
+ *      不写或写 0 0 会让箭头/文字/移动等光标"跳一下"（热点不在左上角）。
+ *   2) 末尾关键字（auto/pointer/text...）是加载失败兜底：图片 404 或浏览器
+ *      不支持时退化为系统光标，而不是让光标消失。
+ *
+ * 已知限制（务必知悉）：
+ *   Chrome 对 APNG 光标支持不稳定，多数版本只显示第一帧、不播放动画；
+ *   Firefox 支持较好。转换脚本保证每张 APNG 的第一帧都是完整光标画面，
+ *   因此在 Chrome 下最差只是"退化为静态光标"，不会变成隐形光标。
+ *   图片为 32x32，主流浏览器 cursor 尺寸上限（32/128）内安全。
+ * ===================================================================== */
+
+/* 全站默认：未被任何更具体规则命中的区域 */
+html {
+  cursor: url('/assets/cursors/sophie2_default.png') 0 0, auto;
+}
+
+/* 可点击：链接、按钮、汇总、显式 role、工具类按钮、label */
+a,
+button,
+summary,
+[role="button"],
+.btn,
+label[for] {
+  cursor: url('/assets/cursors/sophie2_link.png') 0 0, pointer;
+}
+
+/*
+ * 补强：base.css / components.css 里 .chip、.link-apply 等类显式写了
+ * cursor:pointer（specificity 0,1,0），会盖过上面的元素选择器（0,0,1）。
+ * 这些元素本质都是可点击的按钮/链接，用同权重后置规则覆盖为 link 光标。
+ */
+.chip,
+.link-apply,
+.btn-ghost,
+.btn-primary {
+  cursor: url('/assets/cursors/sophie2_link.png') 0 0, pointer;
+}
+
+/* 禁用态：优先级高于上面的可点击规则，放在其后以覆盖 */
+:disabled,
+[aria-disabled="true"] {
+  cursor: url('/assets/cursors/sophie2_forbid.png') 15 16, not-allowed;
+}
+
+/* 文本输入/可编辑区域：I-beam 光标 */
+input[type="text"],
+input[type="search"],
+textarea,
+[contenteditable="true"] {
+  cursor: url('/assets/cursors/sophie2_text.png') 5 16, text;
+}
+
+/* 忙碌/加载态：友链申请按钮禁用时原 CSS 写死 cursor:wait，这里一并语义化 */
+[aria-busy="true"],
+.is-loading,
+.link-apply-actions button:disabled {
+  cursor: url('/assets/cursors/sophie2_wait.png') 15 15, wait;
+}
+
+/* 可拖拽 */
+[draggable="true"],
+.draggable {
+  cursor: url('/assets/cursors/sophie2_move.png') 15 16, move;
+}
+
+/* 滑块：horizontal X */
+input[type="range"] {
+  cursor: url('/assets/cursors/sophie2_x.png') 15 22, ew-resize;
+}
+
+/* ---------------------------------------------------------------------
+ * 以下三条为"预留映射"：站点当前没有 .resize-y / .resize-x / .resize-diag
+ * 这些类名（已 grep 全仓确认）。规则保留在此，仅当未来业务元素带上对应类
+ * 时才会生效；不改任何业务 JS，也不往 HTML 里硬造类。
+ * ------------------------------------------------------------------- */
+.resize-y {
+  cursor: url('/assets/cursors/sophie2_y.png') 15 22, ns-resize;
+}
+
+.resize-x {
+  cursor: url('/assets/cursors/sophie2_plus.png') 15 22, ew-resize;
+}
+
+.resize-diag {
+  cursor: url('/assets/cursors/sophie2_minus.png') 15 22, nwse-resize;
+}
+
+/* 代码/等宽文本：十字准星 */
+pre,
+code {
+  cursor: url('/assets/cursors/sophie2_cross.png') 15 16, crosshair;
+}
+
+/* 帮助：仅用语义化 data 属性，不用泛化的 [title]（站点 title 太多会乱跳） */
+[data-cursor="help"] {
+  cursor: url('/assets/cursors/sophie2_help.png') 0 0, help;
+}
+
+/* 页面级启动加载态：站点当前没有 html.is-booting 类，不改 JS 硬造。
+ * 需要时由启动脚本自行给 <html> 加上 is-booting 即可自动生效。 */
+html.is-booting {
+  cursor: url('/assets/cursors/sophie2_background.png') 0 0, progress;
+}
+
+/* UpArrow / NWPen 在 Sophie2 方案里没有对应图标，故不做映射。 */

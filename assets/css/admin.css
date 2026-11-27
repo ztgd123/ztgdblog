@@ -1,10 +1,5 @@
-/* ============================================================
-   admin.css · 后台布局（按需加载，index.html 不引用）
-   规则与前台一致：色值一律 var(--...)，禁止字面量；纸纹沿用 .paper-grain。
-   由 admin.js 在进入 /admin 路由时注入，前台访客不会下载本文件。
-   ============================================================ */
-
-/* ---------- 布局切换：后台与登录不显示顶栏、页脚、常驻栏 ---------- */
+/* admin.css · 后台样式 */
+/* 布局切换 */
 body[data-layout="admin"] .topbar,
 body[data-layout="admin"] .site-footer,
 body[data-layout="login"] .topbar,
@@ -23,7 +18,7 @@ body[data-layout="login"] .view {
   min-height: 100vh;
 }
 
-/* ---------- 后台外壳：左侧 232 固定 + 右侧自适应 ---------- */
+/* 后台外壳 */
 .admin-shell {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
@@ -66,7 +61,6 @@ body[data-layout="login"] .view {
   color: var(--ink-soft);
 }
 
-/* 9 项管理菜单：序数做视觉锚点，悬停/选中用左侧竖线而非背景块，贴合纸本气质 */
 .admin-menu { display: flex; flex-direction: column; gap: 2px; flex: 1; overflow-y: auto; }
 .admin-menu__item {
   position: relative;
@@ -148,7 +142,7 @@ body[data-layout="login"] .view {
 .admin-logout:hover,
 .admin-back:hover { color: var(--rose-deep); border-color: var(--rose-a30); }
 
-/* ---------- 主区 ---------- */
+/* 主区 */
 .admin-main { min-width: 0; display: flex; flex-direction: column; }
 
 .admin-top {
@@ -193,7 +187,7 @@ body[data-layout="login"] .view {
   width: 100%;
 }
 
-/* ---------- 标题区 ---------- */
+/* 标题区 */
 .admin-head {
   display: flex;
   align-items: flex-end;
@@ -241,7 +235,7 @@ body[data-layout="login"] .view {
 .btn-ghost:hover { color: var(--rose-deep); border-color: var(--rose-a30); }
 .btn-ghost:disabled, .btn-primary:disabled { opacity: .5; cursor: default; transform: none; }
 
-/* ---------- 面板 ---------- */
+/* 面板 */
 .panel {
   padding: 18px 18px 20px;
   border: 1px solid var(--line);
@@ -275,7 +269,7 @@ body[data-layout="login"] .view {
 .panel__more { font-size: 11px; color: var(--rose-deep); }
 .panel__desc { font-size: 12px; line-height: 1.8; color: var(--ink-soft); margin: 0 0 14px; }
 
-/* ---------- 统计卡 ---------- */
+/* 统计卡 */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -316,7 +310,7 @@ body[data-layout="login"] .view {
 .stat-card__label { font-size: 12px; color: var(--ink); letter-spacing: .06em; }
 .stat-card__hint { font-size: 10px; color: var(--ink-soft); margin-top: 4px; }
 
-/* ---------- 仪表盘两栏 ---------- */
+/* 仪表盘两栏 */
 .dash-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
 .dash-recent { list-style: none; margin: 0; padding: 0; }
 .dash-recent__item {
@@ -336,14 +330,11 @@ body[data-layout="login"] .view {
 .dash-recent__state--published { color: var(--rose-deep); }
 .dash-recent__edit { font-size: 11px; color: var(--rose-deep); }
 
-/* ---------- 文件选择（封面图 / 媒体库共用） ----------
- * 原生 file input 样式在各浏览器差异极大，统一隐藏后用 <label> 触发点击，
- * 视觉上就得到一个和按钮完全一致的上传入口。
- */
+/* 文件选择 */
 .upload-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .file-hidden { display: none; }
 
-/* ---------- 表格 ---------- */
+/* 表格 */
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 3px; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .admin-table th {
@@ -381,7 +372,7 @@ body[data-layout="login"] .view {
   overflow: hidden;
 }
 .cmt-author { font-size: 12px; display: flex; gap: 8px; align-items: baseline; }
-/* 审核时看一眼头像即可判断是否为同一访客；20px 不撑坏现有表格行高 */
+
 .cmt-author__avatar {
   width: 20px; height: 20px; flex: 0 0 auto;
   border-radius: 50%; object-fit: cover;
@@ -400,7 +391,7 @@ body[data-layout="login"] .view {
 .op:hover { border-bottom-color: var(--rose-a30); }
 .op--danger { color: var(--accent); }
 
-/* ---------- 标签 ---------- */
+/* 标签 */
 .tag {
   display: inline-block;
   padding: 1px 7px;
@@ -415,7 +406,7 @@ body[data-layout="login"] .view {
 .tag--bad { color: var(--accent); border-color: var(--accent); }
 .tag--muted { color: var(--ink-soft); }
 
-/* ---------- 分页 ---------- */
+/* 分页 */
 .pager { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 0; }
 .pg {
   min-width: 28px;
@@ -443,17 +434,17 @@ body[data-layout="login"] .view {
   color: var(--ink-soft);
 }
 
-/* ---------- 表单 ---------- */
+/* 表单 */
 .side-field {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  min-width: 0; /* 网格项允许收缩，长 JSON 示例不能把 settings-grid 列撑破 */
+  min-width: 0;
   margin-bottom: 12px;
   font-size: 11px;
   color: var(--ink-soft);
 }
-/* 标签只包控件与字段名；hint / 示例是它的兄弟节点，避免 label 里嵌 details */
+
 .side-field__control { display: flex; flex-direction: column; gap: 5px; }
 .side-field__control > span,
 .side-field > span { display: flex; align-items: baseline; gap: 6px; letter-spacing: .06em; }
@@ -467,7 +458,6 @@ body[data-layout="login"] .view {
 .side-hint { font-size: 10px; line-height: 1.7; color: var(--ink-soft); margin: -4px 0 12px; }
 .side-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink); }
 
-/* 字段说明与示例：弱化但保持可读，窄屏靠 pre-wrap 换行 */
 .side-field__hint { margin: 0; font-size: 10px; line-height: 1.7; color: var(--ink-soft); }
 .side-field__example-inline { font-size: 10px; line-height: 1.7; color: var(--ink-soft); word-break: break-all; }
 .side-field__example-inline code { font-family: var(--font-code); color: var(--rose-deep); }
@@ -521,7 +511,7 @@ body[data-layout="login"] .view {
 .inline-form__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .inline-form__actions { display: flex; gap: 10px; margin-top: 4px; }
 
-/* ---------- 分类 / 标签 ---------- */
+/* 分类 / 标签 */
 .tax-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
 .tax-list { list-style: none; margin: 0 0 16px; padding: 0; }
 .tax-row {
@@ -538,7 +528,7 @@ body[data-layout="login"] .view {
 .tax-count { font-family: var(--font-en); font-size: 10px; color: var(--rose-deep); text-align: right; }
 .tax-ops { display: flex; gap: 8px; justify-content: flex-end; }
 
-/* ---------- 编辑器 ---------- */
+/* 编辑器 */
 .editor-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 288px;
@@ -613,7 +603,6 @@ body[data-layout="login"] .view {
 }
 .ed-metabar__hint { opacity: .8; }
 
-/* 本地草稿提示条：只在检测到未保存内容时出现，不占位时不渲染 */
 .ed-draft {
   display: flex;
   align-items: center;
@@ -675,14 +664,14 @@ body[data-layout="login"] .view {
   border: 1px solid var(--line);
 }
 
-/* ---------- 站点设置 ---------- */
+/* 站点设置 */
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 4px 20px;
 }
 
-/* ---------- 媒体库 ---------- */
+/* 媒体库 */
 .media-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
@@ -712,7 +701,7 @@ body[data-layout="login"] .view {
 .media-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-code); }
 .media-size { font-family: var(--font-en); letter-spacing: .1em; }
 
-/* ---------- 登录页 ---------- */
+/* 登录页 */
 .login-wrap {
   min-height: 100vh;
   display: grid;
@@ -729,7 +718,7 @@ body[data-layout="login"] .view {
   background: var(--paper-a70);
   text-align: center;
 }
-/* 角饰：与前台卡片一致的纸本细节，用两层伪元素画对角 */
+
 .login-card::before,
 .login-card::after {
   content: "";
@@ -796,7 +785,7 @@ body[data-layout="login"] .view {
 .login-foot a { color: var(--ink-soft); }
 .login-foot a:hover { color: var(--rose-deep); }
 
-/* ---------- 提示条 ---------- */
+/* 提示条 */
 .admin-toast-host {
   position: fixed;
   right: 20px;
@@ -823,7 +812,7 @@ body[data-layout="login"] .view {
 .admin-toast.is-in { opacity: 1; transform: translateY(0); }
 .admin-toast--error { border-left-color: var(--accent); }
 
-/* ---------- 响应式 ---------- */
+/* 响应式 */
 @media (max-width: 1080px) {
   .editor-grid { grid-template-columns: minmax(0, 1fr); }
   .editor-side { position: static; }

@@ -1,6 +1,5 @@
-/* layout.css · 三段式栅格、顶栏布局盒、四断点；色值一律走 tokens */
-
-/* ---------- 顶栏：外层布局盒永远 48px，内部三层只做 transform/opacity（M02 裁决） ---------- */
+/* layout.css · 栅格布局 */
+/* 顶栏 */
 .topbar {
   position: fixed;
   top: 0; left: 0; right: 0;
@@ -46,7 +45,7 @@
   pointer-events: none;
 }
 
-/* ---------- 画布：左常驻 186 / 舞台 1fr / 右标语 158（A1 裁决：左栏） ---------- */
+/* 画布 */
 .canvas {
   position: relative;
   z-index: 2;
@@ -73,7 +72,7 @@
   outline: none;
 }
 
-/* ---------- 页脚 ---------- */
+/* 页脚 */
 .site-footer {
   position: relative;
   z-index: 2;
@@ -85,7 +84,7 @@
   color: var(--ink-soft);
 }
 
-/* ---------- 布局切换：后台与登录不显示常驻栏 ---------- */
+/* 布局切换 */
 body[data-layout="admin"] .avatar-rail,
 body[data-layout="admin"] .rail--right,
 body[data-layout="login"] .avatar-rail,
@@ -99,13 +98,13 @@ body[data-layout="admin"] .canvas {
 }
 body[data-layout="admin"] .topnav { display: none; }
 
-/* ---------- 992–1199：右栏收窄、标签云两列 ---------- */
+/* 992–1199 */
 @media (max-width: 1199px) {
   :root { --rail-right: 120px; --gap-canvas: 24px; }
   .rail-cloud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* ---------- 768–991：隐藏右栏、左栏 150、导航缩为 4 项 ---------- */
+/* 768–991 */
 @media (max-width: 991px) {
   :root { --rail-left: 150px; --gap-canvas: 20px; }
   .rail--right { display: none; }
@@ -114,7 +113,7 @@ body[data-layout="admin"] .topnav { display: none; }
   .topnav a[data-nav="archive"] { display: none; }
 }
 
-/* ---------- <768：左右栏收起，头像缩为顶栏 36px 圆章 ---------- */
+/* <768 */
 @media (max-width: 767px) {
   .canvas {
     grid-template-columns: minmax(0, 1fr);
@@ -139,7 +138,6 @@ body[data-layout="admin"] .topnav { display: none; }
   .site-footer { padding: 32px 16px 48px; margin-top: 56px; }
 }
 
-/* 保证 320px 极窄屏也不横向溢出 */
 @media (max-width: 360px) {
   .topbar__content { gap: 8px; }
   .top-tools { gap: 6px; }

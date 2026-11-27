@@ -1,4 +1,4 @@
-/* components/floating.js · 浮动工具栏：M13 回顶 500ms + 进度百分比 + 评论跳转 + 设置入口 */
+/* components/floating.js · 浮动工具栏 */
 import scroll from '../scroll.js';
 import MotionKit from '../motion.js';
 import { icon } from '../icons.js';
@@ -30,7 +30,7 @@ export function initFloating() {
     if (!btn) return;
     const action = btn.getAttribute('data-float');
     if (action === 'top') {
-      MotionKit.scrollToTop(); // M13：500ms in-out-quart，可中断
+      MotionKit.scrollToTop();
     } else if (action === 'comment') {
       const host = document.getElementById('commentsHost');
       if (host) MotionKit.scrollToY(host.getBoundingClientRect().top + window.scrollY - 70, 420);

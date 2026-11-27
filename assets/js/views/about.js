@@ -1,4 +1,4 @@
-/* views/about.js · 关于：大头像卡 + 自我介绍 + SKILLS + CONTACT */
+/* views/about.js · 关于页 */
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import { avatarHtml } from '../components/siteIdentity.js';

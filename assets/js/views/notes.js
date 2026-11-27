@@ -1,4 +1,4 @@
-/* views/notes.js · 说说：卡片流 + 图片懒加载(M15) + 长文展开(M16) + 按年统计 */
+/* views/notes.js · 说说页 */
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
@@ -18,10 +18,6 @@ function restoreRail() {
   savedRail = null;
 }
 
-/**
- * 说说时间按北京时间展示（带时分）。window.BeijingTime 缺失时退回旧的 UTC 截断，
- * 与详情页同一套降级策略：展示层任何情况下都不抛错。
- */
 function fmt(iso) {
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
   const parts = lib && typeof lib.beijingParts === 'function' ? lib.beijingParts(iso) : null;

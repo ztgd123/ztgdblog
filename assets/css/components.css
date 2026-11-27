@@ -1,6 +1,5 @@
-/* components.css · 组件外观。所有色值来自 tokens.css，本文件零硬编码颜色 */
-
-/* ---------- 顶栏品牌 ---------- */
+/* components.css · 组件外观 */
+/* 顶栏品牌 */
 .brand { display: inline-flex; align-items: center; gap: 12px; flex: 0 0 auto; }
 .brand-crest {
   position: relative;
@@ -35,7 +34,7 @@
   color: var(--white-a70);
 }
 
-/* ---------- 顶栏导航 ---------- */
+/* 顶栏导航 */
 .topnav { display: flex; align-items: center; gap: 22px; }
 .topnav a {
   position: relative;
@@ -58,7 +57,7 @@
 .topnav a:hover, .topnav a.is-active { color: var(--white); }
 .topnav a:hover::after, .topnav a.is-active::after { transform: scaleX(1); }
 
-/* ---------- 顶栏工具 ---------- */
+/* 顶栏工具 */
 .top-tools { display: flex; align-items: center; gap: 14px; }
 .icon-btn {
   border: 0; background: transparent;
@@ -70,7 +69,6 @@
 }
 .icon-btn:hover { color: var(--white); }
 
-/* 菱形菜单按钮：30×30 旋转 45°，内嵌三横线反向旋转，右上角 accent 圆点 */
 .diamond-btn {
   width: 30px; height: 30px;
   border: 0; padding: 0;
@@ -98,11 +96,11 @@
   top: -4px; right: -4px;
   width: 6px; height: 6px;
   border-radius: 50%;
-  background: var(--accent); /* accent 用法 1/3 */
+  background: var(--accent);
   transform: rotate(-45deg);
 }
 
-/* ---------- 左常驻栏 ---------- */
+/* 左常驻栏 */
 .avatar-rail { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .avatar-frame {
   position: relative;
@@ -122,7 +120,7 @@
   font-size: 38px;
   color: var(--rose-deep);
 }
-/* avatarUrl 配了图片时盖掉「錬」字；圆形裁切延续原有头像观感 */
+
 .avatar-img {
   width: 100%; height: 100%;
   border-radius: 50%;
@@ -189,7 +187,7 @@
 }
 .rail-links a:hover { color: var(--rose-deep); border-left-color: var(--rose-deep); }
 
-/* ---------- 右标语栏 ---------- */
+/* 右标语栏 */
 .rail-vertical {
   writing-mode: vertical-rl;
   letter-spacing: .28em;
@@ -212,7 +210,7 @@
 }
 .rail-now strong { display: block; color: var(--ink); font-size: 12px; font-weight: 500; }
 
-/* ---------- 通用控件 ---------- */
+/* 通用控件 */
 .chip {
   display: inline-flex; align-items: center;
   padding: 3px 9px;
@@ -242,7 +240,7 @@
 }
 .btn-primary:hover { background: var(--rose-deep); transform: translateY(-1px); }
 
-/* ---------- 全屏菜单 ---------- */
+/* 全屏菜单 */
 .menu-overlay {
   position: fixed; inset: 0;
   z-index: 200;
@@ -300,13 +298,13 @@
 }
 .menu-footer-sep { color: var(--gold); }
 .menu-column .badge-new {
-  color: var(--accent); /* accent 用法 2/3 */
+  color: var(--accent);
   font-family: var(--font-en);
   font-size: 9px;
   margin-left: 6px;
 }
 
-/* ---------- 搜索面板 ---------- */
+/* 搜索面板 */
 .search-panel {
   position: fixed; inset: 0;
   z-index: 210;
@@ -358,7 +356,7 @@
 .search-result-item small { display: block; color: var(--ink-soft); font-size: 10px; }
 .search-empty { color: var(--ink-soft); font-size: 12px; padding: 18px 0; }
 
-/* ---------- 页脚 ---------- */
+/* 页脚 */
 .footer-crest {
   width: 40px; height: 40px; margin: 0 auto 12px;
   border: 2px solid var(--gold);
@@ -370,9 +368,8 @@
 .footer-desc { font-size: 12px; }
 .footer-links { display: flex; gap: 10px; justify-content: center; font-size: 12px; margin-bottom: 14px; }
 .footer-links span { color: var(--rose-pale); }
-.footer-copy { font-family: var(--font-en); font-size: 10px; letter-spacing: .1em; margin: 0; }
+.footer-copy {font-family: var(--font-en);font-size: 12px;letter-spacing: .1em;margin: 0;}
 
-/* 备案区：承接页脚的小字弱色调性。每行独立成段，三个备案号用 flex-wrap 横排并窄屏自动换行 */
 .footer-beian {
   margin-top: 10px;
   display: flex;
@@ -380,10 +377,10 @@
   align-items: center;
   gap: 4px;
   font-family: var(--font-en);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   color: var(--ink-soft);
-  overflow-wrap: anywhere; /* 320px 极窄屏上长备案号可断行，不横向溢出 */
+  overflow-wrap: anywhere;
 }
 .footer-beian p { margin: 0; }
 .footer-beian__uptime { color: var(--ink-soft); }
@@ -411,7 +408,7 @@
 }
 .footer-beian__text { color: var(--ink-soft); }
 
-/* ---------- 卡片与角饰（T04 复用） ---------- */
+/* 卡片与角饰 */
 .card {
   position: relative;
   background: var(--white);
@@ -428,13 +425,9 @@
   color: var(--rose-pale);
 }
 
-/* ============================================================
-   T04 前台业务视图：首页 / 列表 / 详情 / 归档 / 说说 / 关于 /
-   友链 / 搜索 / 404 / TOC / 评论区 / 浮动工具栏
-   色值仍全部来自 tokens.css
-   ============================================================ */
+/* T04 前台业务视图 */
 
-/* ---------- 首页 Hero ---------- */
+/* 首页 Hero */
 .hero-tag { font-family: var(--font-en); font-size: 11px; letter-spacing: .2em; color: var(--rose-deep); margin-bottom: 10px; }
 .hero-title {
   font-family: var(--font-zh-title);
@@ -446,11 +439,11 @@
 }
 .hero-sub { font-size: 13px; line-height: 1.9; color: var(--ink-soft); max-width: 34em; margin-bottom: 22px; }
 
-/* ---------- 分类筛选 chips ---------- */
+/* 分类筛选 chips */
 .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
 .filters .chip { font-size: 10px; }
 
-/* ---------- 文章卡片流 ---------- */
+/* 文章卡片流 */
 .post-list { display: flex; flex-direction: column; }
 .post {
   position: relative;
@@ -465,19 +458,19 @@
 .post .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-family: var(--font-en); font-size: 10px; letter-spacing: .04em; color: var(--ink-soft); }
 .post .meta .chip { font-family: var(--font-zh-body); }
 
-/* ---------- 分页 ---------- */
+/* 分页 */
 .pager { display: flex; gap: 6px; justify-content: center; margin: 26px 0 8px; }
 .pager .chip { min-width: 30px; justify-content: center; }
 
-/* ---------- 页面标题 ---------- */
+/* 页面标题 */
 .page-title { font-family: var(--font-zh-title); font-size: 28px; letter-spacing: .1em; margin: 0 0 6px; }
 .page-sub { font-size: 12px; color: var(--ink-soft); margin: 0 0 22px; }
 
-/* ---------- 文章详情 ---------- */
+/* 文章详情 */
 .crumb { font-family: var(--font-en); font-size: 10px; letter-spacing: .12em; color: var(--ink-soft); margin-bottom: 12px; }
 .article-title { font-family: var(--font-zh-title); font-size: 30px; line-height: 1.4; margin: 0 0 12px; }
 .article-meta { display: flex; flex-wrap: wrap; gap: 12px; font-family: var(--font-en); font-size: 10px; letter-spacing: .06em; color: var(--ink-soft); padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
-.cover {/* aspect-ratio: 16 / 7; */overflow: hidden;background: var(--paper-deep);border: 1px solid var(--line);margin-bottom: 22px;}
+.cover {overflow: hidden;background: var(--paper-deep);border: 1px solid var(--line);margin-bottom: 22px;}
 .cover img { width: 100%; height: 100%; object-fit: cover; }
 .article-actions { margin: 22px 0; }
 .article-nav {
@@ -489,7 +482,7 @@
 .article-nav a { color: var(--ink-soft); }
 .article-nav a:hover { color: var(--rose-deep); }
 
-/* ---------- TOC（M11） ---------- */
+/* TOC */
 .toc-toggle { display: none; }
 .toc-title { font-family: var(--font-en); font-size: 10px; letter-spacing: .2em; color: var(--ink-soft); margin-bottom: 10px; }
 .toc-list-wrap { position: relative; padding-left: 12px; }
@@ -526,7 +519,7 @@
   text-align: center;
 }
 
-/* ---------- 评论区 ---------- */
+/* 评论区 */
 .comments { margin-top: 34px; }
 .comments-title { font-family: var(--font-en); font-size: 11px; letter-spacing: .18em; color: var(--ink-soft); margin: 0 0 14px; }
 .comment { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
@@ -537,7 +530,7 @@
   color: var(--white);
   display: flex; align-items: center; justify-content: center;
   font-family: var(--font-en); font-size: 13px;
-  overflow: hidden; /* 图片严格裁进圆形，别撑破 34x34 */
+  overflow: hidden;
 }
 .cmt-avatar__img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cmt-avatar__initial[hidden] { display: none; }
@@ -546,7 +539,7 @@
 .cmt-body p { font-size: 13px; line-height: 1.9; margin: 0; }
 .comment-form { margin-top: 18px; }
 .comment-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
-/* 头像地址单独占满一行：塞进三列会把其他身份输入框挤得太窄 */
+
 .comment-fields .cmt-field-avatar { grid-column: 1 / -1; }
 .comment-form input, .comment-form textarea {
   width: 100%;
@@ -563,7 +556,7 @@
 .comment-tip { font-size: 11px; color: var(--rose-deep); }
 mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-radius: 1px; }
 
-/* ---------- 归档时间轴 ---------- */
+/* 归档时间轴 */
 .year {
   font-family: var(--font-en);
   font-size: 26px;
@@ -589,7 +582,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .year-jump a { font-family: var(--font-en); font-size: 11px; color: var(--ink-soft); }
 .year-jump a:hover { color: var(--rose-deep); }
 
-/* ---------- 说说 ---------- */
+/* 说说 */
 .note-list { display: flex; flex-direction: column; gap: 16px; }
 .note {
   position: relative;
@@ -610,7 +603,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .note-image { width: 100%; height: 120px; object-fit: cover; border: 1px solid var(--line); }
 .note .meta { display: flex; flex-wrap: wrap; gap: 12px; font-family: var(--font-en); font-size: 10px; color: var(--ink-soft); margin-top: 6px; }
 
-/* ---------- 关于 ---------- */
+/* 关于 */
 .about-grid { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 30px; align-items: start; }
 .about-card { text-align: center; padding: 22px 14px; background: var(--white); border: 1px solid var(--line); }
 .about-avatar { width: 120px; height: 120px; margin: 0 auto 12px; position: relative; }
@@ -624,7 +617,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .contact-list a { font-size: 12px; color: var(--ink-soft); }
 .contact-list a:hover { color: var(--rose-deep); }
 
-/* ---------- 友链 ---------- */
+/* 友链 */
 .link-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .link-card {
   display: flex; flex-direction: column; align-items: center; text-align: center;
@@ -655,7 +648,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
   cursor: pointer;
 }
 
-/* ---------- 友链申请弹窗 ---------- */
+/* 友链申请弹窗 */
 .link-apply-modal {
   position: fixed; inset: 0;
   z-index: 220;
@@ -666,7 +659,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
               visibility var(--dur-m04) var(--ease-standard);
 }
 .link-apply-modal.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
-.link-apply-modal__mask { position: absolute; inset: 0; background: var(--menu-mask); }
+.link-apply-modal__mask {position: absolute;inset: 0;}
 .link-apply-modal__card {
   position: relative;
   width: min(760px, 100%);
@@ -730,7 +723,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .link-apply-msg.is-ok { color: var(--rose-deep); }
 .link-apply-msg.is-error { color: var(--accent); }
 .link-apply-actions { grid-column: 1 / -1; display: flex; gap: 10px; }
-/* admin.css 的 btn-ghost 只在后台注入，这里给前台弹窗补一份同调性样式 */
+
 .link-apply-actions .btn-ghost {
   padding: 9px 16px;
   border: 1px solid var(--line);
@@ -742,7 +735,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .link-apply-actions .btn-ghost:hover { color: var(--rose-deep); border-color: var(--rose-a30); }
 .link-apply-actions button:disabled { opacity: .6; cursor: wait; }
 
-/* ---------- 分类列表 ---------- */
+/* 分类列表 */
 .category-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .category-card {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
@@ -756,7 +749,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .category-card-name { font-family: var(--font-zh-title); font-size: 14px; color: var(--ink); }
 .category-card-count { font-size: 11px; color: var(--ink-soft); white-space: nowrap; }
 
-/* ---------- 最近更新 / 站点公告 / 专题占位 ---------- */
+/* 最近更新 / 站点公告 / 专题占位 */
 .recent-list { display: flex; flex-direction: column; }
 .recent-item {
   display: flex; align-items: baseline; gap: 14px;
@@ -792,7 +785,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
   font-size: 13px;
   line-height: 2;
   color: var(--ink);
-  white-space: pre-line; /* 后台 text 类型公告保留用户输入的换行，不拼 HTML */
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 .notice-body.muted { color: var(--ink-soft); }
@@ -811,8 +804,8 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
   .topics-placeholder { padding: 24px 14px; }
 }
 
-/* ---------- 搜索页 ---------- */
-/* 波浪输入框：标签逐字上浮、下划线从中间展开；配色只取站内 token */
+/* 搜索页 */
+
 .searchbox.wave-group {
   position: relative;
   width: 100%;
@@ -832,7 +825,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
   font-size: 18px;
   color: var(--ink);
 }
-/* 静止时让位给浮动标签，聚焦后再露出提示文案 */
+
 .searchbox.wave-group .input::placeholder {
   color: transparent;
   transition: color var(--dur-hover) var(--ease-standard);
@@ -888,7 +881,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .search-count { font-family: var(--font-en); font-size: 10px; letter-spacing: .1em; color: var(--rose-deep); margin: 0 0 12px; }
 .search-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 
-/* ---------- 404 ---------- */
+/* 404 */
 .notfound-view { padding: 40px 0 60px; }
 .center404 { text-align: center; }
 .center404 .nf-badge {
@@ -909,7 +902,7 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
   100% { transform: rotate(0); }
 }
 
-/* ---------- 浮动工具栏 ---------- */
+/* 浮动工具栏 */
 .floating {
   position: fixed;
   right: 22px; bottom: 26px;
@@ -938,11 +931,11 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 body[data-layout="admin"] .floating,
 body[data-layout="login"] .floating { display: none; }
 
-/* ---------- 图片懒加载（M15） ---------- */
+/* 图片懒加载 */
 .motion-image { opacity: 0; transform: scale(1.02); transition: opacity 400ms var(--ease-out-quint), transform 400ms var(--ease-out-quint); }
 .motion-image.is-shown { opacity: 1; transform: scale(1); }
 
-/* ---------- T04 响应式 ---------- */
+/* T04 响应式 */
 @media (max-width: 991px) {
   .about-grid { grid-template-columns: 150px minmax(0, 1fr); gap: 20px; }
   .link-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -961,7 +954,6 @@ body[data-layout="login"] .floating { display: none; }
   .center404 .nf-badge { font-size: 72px; }
   .floating { right: 14px; bottom: 16px; }
 
-  /* 移动端 TOC 抽屉：只有详情页给 body 加了 has-toc 才接管右栏 */
   body.has-toc .rail--right {
     display: block;
     position: fixed;

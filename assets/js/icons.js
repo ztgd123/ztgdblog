@@ -1,5 +1,4 @@
-/* icons.js · 全站内联 SVG 图标，零图标库依赖 */
-
+/* icons.js · 内联 SVG 图标 */
 const PATHS = Object.freeze({
   search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5 21 21" stroke-linecap="round"/>',
   close: '<path d="M5 5 19 19M19 5 5 19" stroke-linecap="round"/>',
@@ -12,7 +11,6 @@ const PATHS = Object.freeze({
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2" stroke-linecap="round"/>'
 });
 
-/** 返回可直接插入模板的 SVG 字符串；stroke 使用 currentColor 继承主题变量 */
 export function icon(name, size) {
   const path = PATHS[name] || PATHS.star;
   const dimension = Number(size) || 18;

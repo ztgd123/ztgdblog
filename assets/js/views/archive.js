@@ -1,4 +1,4 @@
-/* views/archive.js · 归档：按年分组 + 月度时间轴 + 右栏年份跳转 */
+/* views/archive.js · 归档页 */
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';

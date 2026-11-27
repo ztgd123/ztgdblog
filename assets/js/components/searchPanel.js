@@ -1,4 +1,4 @@
-/* components/searchPanel.js · M18 搜索面板，ESC 关闭，输入即时检索 */
+/* components/searchPanel.js · 搜索面板 */
 import api from '../api.js';
 import { debounce, escapeHtml } from '../dom.js';
 import { icon } from '../icons.js';
@@ -82,7 +82,7 @@ export function initSearchPanel() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && isOpen) close();
-    // "/" 快捷唤起，输入框聚焦时不抢键
+
     if (event.key === '/' && !isOpen && document.activeElement !== input) {
       event.preventDefault();
       open();

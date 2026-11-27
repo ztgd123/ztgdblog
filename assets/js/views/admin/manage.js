@@ -1,14 +1,10 @@
-/* views/admin/manage.js · 后台其余管理页：文章 / 说说 / 评论 / 分类标签 / 友链 / 设置 / 媒体备份
- *
- * 一个视图按路径分发到七个分区，而不是七个几乎相同的文件：
- * 列表页的骨架（筛选 → 表格 → 分页 → 删除确认）完全一致，拆开只会让同一段逻辑抄七遍。
- */
+/* views/admin/manage.js · 后台管理分区 */
 import api from '../../api.js';
 import {
   escapeHtml, qs, qsa, formatMonthDay, beijingInputValue, beijingInputToUtcIso
 } from '../../dom.js';
 
-/* ------------------------------ 公共工具 ------------------------------ */
+/* 公共工具 */
 
 function toast(message, type) {
   document.dispatchEvent(new CustomEvent('admin:toast', { detail: { message, type } }));
@@ -29,7 +25,6 @@ function sectionOf(path) {
   return 'posts';
 }
 
-/** 分页链接：保留当前筛选条件，只换 page 参数 */
 function pageNav(base, query, data) {
   if (!data || !data.pages || data.pages <= 1) return '';
   const keep = [];
@@ -43,7 +38,7 @@ function pageNav(base, query, data) {
 
   const items = [];
   for (let p = 1; p <= data.pages; p += 1) {
-    // 页数多时只显示首尾与当前附近，中间用省略号，避免后台出现上百个页码
+
     const far = data.pages > 9 && Math.abs(p - data.page) > 2 && p !== 1 && p !== data.pages;
     if (far) {
       if (p === 2 || p === data.pages - 1) items.push('<span class="pg-gap">…</span>');
@@ -71,7 +66,7 @@ function statusTag(status) {
   return `<span class="tag tag--${pair[1]}">${escapeHtml(pair[0])}</span>`;
 }
 
-/* ------------------------------ 各分区数据加载 ------------------------------ */
+/* 各分区数据加载 */
 
 async function loadPosts(query) {
   return api.get('/api/admin/articles', {
@@ -138,7 +133,7 @@ function notesHtml(data) {
     + `${(item.images || []).length} 张图</div></td>`
     + `<td>${statusTag(item.status || 'published')}</td>`
     + `<td class="num">${escapeHtml(formatMonthDay(item.publishedAt))}</td>`
-    // 说说不搞评论，后台列表也不再展示评论数；文章列表那列评论数不能动。
+
     + '<td class="ops">'
     + `<button class="op" type="button" data-edit-note="${item.id}">编辑</button>`
     + `<button class="op op--danger" type="button" data-del-note="${item.id}">删除</button>`
@@ -194,7 +189,7 @@ async function loadComments(query) {
 
 function commentsHtml(data, query) {
   const rows = (data.list || []).map((item) => {
-    // 头像只给博主审核时做身份参考，加载失败就隐藏，昵称和邮箱照常显示
+
     const avatar = item.authorAvatar
       ? `<img class="cmt-author__avatar" src="${escapeHtml(item.authorAvatar)}" alt="" loading="lazy" onerror="this.style.display='none'">`
       : '';
@@ -236,7 +231,7 @@ function commentsHtml(data, query) {
     + pageNav('/admin/comments', query, data);
 }
 
-/* ------------------------------ 分类 / 标签 ------------------------------ */
+/* 分类 / 标签 */
 
 async function loadTaxonomy() {
   const [categoryData, tagData] = await Promise.all([
@@ -295,7 +290,7 @@ function taxonomyHtml(data) {
     + '</div>';
 }
 
-/* ------------------------------ 友链 ------------------------------ */
+/* 友链 */
 
 async function loadLinks() {
   return api.get('/api/admin/links');

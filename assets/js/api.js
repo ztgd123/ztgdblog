@@ -1,5 +1,4 @@
-/* api.js · 统一请求层：后端永远返回 {code,data,message}，这里拆包并统一抛错 */
-
+/* api.js · 统一请求与错误拆包 */
 export class ApiError extends Error {
   constructor(code, message, status) {
     super(message || '请求失败');

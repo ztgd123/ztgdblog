@@ -1,9 +1,8 @@
-/* views/links.js · 友链：三列卡片网格 + 申请友链弹窗 */
+/* views/links.js · 友链页 */
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 
-/** 申请门槛写在这里，后台不再维护第二份；改文案只需要动这一处 */
 const REQUIREMENTS = [
   '广告与外链请克制',
   '站点期望长期稳定可访问',
@@ -12,7 +11,6 @@ const REQUIREMENTS = [
   '由于人工审核，可能有延误。审核通过前不会在前台显示'
 ];
 
-/** 给申请方直接复制的本站友链信息 */
 const OUR_LINK = [
   ['站名', 'ZTGD的小窝'],
   ['网址', 'https://ztgdblog.icu'],

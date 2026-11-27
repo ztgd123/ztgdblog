@@ -1,4 +1,4 @@
-/* views/admin/dashboard.js · 仪表盘：4 张统计卡 + 最近文章 + 唯一的「写文章」入口 */
+/* views/admin/dashboard.js · 后台仪表盘 */
 import api from '../../api.js';
 import { escapeHtml, formatMonthDay } from '../../dom.js';
 

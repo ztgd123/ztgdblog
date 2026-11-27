@@ -1,32 +1,25 @@
-/* components/comments.js · 评论列表（仅 approved）+ 提交（pending，不自见） */
+/* components/comments.js · 评论列表与提交 */
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 
-/** 访客身份的本地缓存键；刻意不缓存评论正文，避免下次带着旧内容误提交 */
 const GUEST_KEY = 'atblog_comment_guest';
 const GUEST_FIELDS = ['authorName', 'authorEmail', 'authorUrl', 'authorAvatar'];
 
-/**
- * 读取上次填过的身份信息。
- * localStorage 在隐私模式/配额满时会抛异常，脏 JSON 也会让 parse 抛异常——
- * 统一按「没有缓存」处理，绝不能让缓存逻辑挡住评论表单。
- */
 function readGuest() {
   const guest = { authorName: '', authorEmail: '', authorUrl: '', authorAvatar: '' };
   try {
     const parsed = JSON.parse(window.localStorage.getItem(GUEST_KEY) || 'null');
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return guest;
-    // 手工改过 localStorage 时值可能不是字符串，脏数据一律当空
+
     GUEST_FIELDS.forEach((key) => {
       guest[key] = typeof parsed[key] === 'string' ? parsed[key] : '';
     });
   } catch (err) {
-    // 静默降级：读不到就让用户现填
+
   }
   return guest;
 }
 
-/** 保存 4 个身份字段；用户故意清空的空值也要写回去，否则刷新后又冒出旧值 */
 function saveGuest(guest) {
   try {
     const data = {};
@@ -35,7 +28,7 @@ function saveGuest(guest) {
     });
     window.localStorage.setItem(GUEST_KEY, JSON.stringify(data));
   } catch (err) {
-    // 存不进去只是下次要重填，评论已经提交成功，不能在这里报错
+
   }
 }
 
@@ -43,8 +36,7 @@ function avatarHtml(comment) {
   const initial = escapeHtml(String(comment.authorName || '?').slice(0, 1).toUpperCase());
   const url = typeof comment.authorAvatar === 'string' ? comment.authorAvatar.trim() : '';
   if (!url) return `<div class="cmt-avatar">${initial}</div>`;
-  // 图片加载失败就隐藏 img、露出首字母。onerror 里不拼接任何动态字符串：
-  // src 已过 escapeHtml，initial 也是转义后的静态文本，堵住 attribute 注入。
+
   return '<div class="cmt-avatar">'
     + `<img class="cmt-avatar__img" src="${escapeHtml(url)}" alt="${initial}" loading="lazy" `
     + 'onerror="this.style.display=\'none\';this.nextElementSibling.hidden=false">'
@@ -59,9 +51,9 @@ function itemHtml(comment) {
   return '<div class="comment">'
     + avatarHtml(comment)
     + '<div class="cmt-body">'
-    // 评论时间按北京时间显示；formatter 内部已做 UTC 截断降级，不会因为缺脚本抛错
+
     + `<b>${name}</b><small>${escapeHtml(formatDotDate(comment.createdAt))}</small>`
-    + `<p>${comment.content}</p>` // content 已由服务端 sanitize-html 白名单清洗
+    + `<p>${comment.content}</p>`
     + '</div></div>';
 }
 
@@ -91,7 +83,6 @@ export function mount(options) {
   const form = host.querySelector('#commentForm');
   const tip = host.querySelector('#commentTip');
 
-  // 回填上次填过的身份信息；正文永远不回填
   const guest = readGuest();
   GUEST_FIELDS.forEach((key) => {
     if (form.elements[key]) form.elements[key].value = guest[key];
@@ -126,10 +117,9 @@ export function mount(options) {
     api.post('/api/comments', payload)
       .then(() => {
         if (destroyed) return;
-        // 审核前绝不加进列表：前台不自见是 R14 的硬要求
+
         saveGuest(payload);
-        // 只清正文：form.reset() 会连身份字段一起清空，刷新后访客还得重填；
-        // 正文不进缓存，也就不会在下次打开时带着旧评论误提交。
+
         form.elements.content.value = '';
         tip.textContent = '已提交，审核通过后显示。';
       })

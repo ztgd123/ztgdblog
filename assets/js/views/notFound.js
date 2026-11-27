@@ -1,4 +1,4 @@
-/* views/notFound.js · 404：保留全局框架，只换主区；M17 徽章晃动 */
+/* views/notFound.js · 404 页 */
 import MotionKit from '../motion.js';
 
 export default function createNotFound() {
@@ -13,7 +13,7 @@ export default function createNotFound() {
         + '</div></section>';
     },
     mount() {
-      // M17：600ms out-back / 延迟 200ms，关键帧与延迟在 motion.css 一处定义
+
       MotionKit.shake(document.getElementById('nfBadge'));
     },
     destroy() {}

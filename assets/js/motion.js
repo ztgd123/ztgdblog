@@ -1,7 +1,4 @@
-/**
- * motion.js · MotionKit：全站 stagger 与 reduced-motion 的唯一收口点（§5.2）。
- * 视图里禁止手写 setTimeout 或内联 transition-delay；一律调用这里。
- */
+/* motion.js · 全站动效工具 */
 const media = window.matchMedia
   ? window.matchMedia('(prefers-reduced-motion: reduce)')
   : null;
@@ -27,10 +24,6 @@ export function onReducedChange(fn) {
   return () => reducedListeners.delete(fn);
 }
 
-/**
- * 逐项动画。step 单位为毫秒；reverse=true 用于 M06 收起时倒序。
- * 降级时所有节点同时 .is-shown，不保留任何延迟。
- */
 export function stagger(nodes, options) {
   const opts = options || {};
   const items = Array.prototype.slice.call(nodes || []);
@@ -53,14 +46,28 @@ export function stagger(nodes, options) {
     node.classList.add(mode === 'out' ? 'motion-stagger--out' : 'motion-stagger');
   });
 
-  // 只强制一次 reflow：保证连续两次导航时动画能从起始帧重播
   void items[0].offsetWidth;
   items.forEach((node) => node.classList.add('is-shown'));
 }
 
 /**
- * 列表入场（M07）：IntersectionObserver 分批，每批 <=8。
- * 兼容老浏览器或降级场景：直接全部显示，不留隐藏元素。
+ * 列表入场：滚动到视口才淡入，同波进入的项按 step 错峰。
+ *
+ * 原实现的缺陷（友链第 9 个及以后隐藏但占位）：
+ *   回调把 intersecting 的 entries 截断到 batchSize 项才放行，只给前 8 个加 is-shown
+ *   并 unobserve。IntersectionObserver 只在「相交状态发生变化」时回调；同一批进入
+ *   视口的第 9 个及以后虽然仍 intersecting，状态却再没变过，回调不会重来，
+ *   于是它们永远停在 .motion-fade（opacity:0）——看不见却仍占位置。
+ *
+ * 修法（为什么这么做）：
+ *   1) 回调里逐个处理所有 intersecting 项，不再截断——这是修掉永久隐藏的关键。
+ *      IntersectionObserver 的初始观察与状态变化都可能一次送来 N 个 entry，
+ *      只有「每个 entry 自己判断」才不会漏掉尾部。
+ *   2) batchSize 的语义从「单波最多放行几个」调整为「错峰延迟的最大档位数」：
+ *      同波第 1..batchSize 项依次 0/step/.../(batchSize-1)*step，
+ *      超出 batchSize 的项沿用最后一档。既保留分批错峰的入场观感，
+ *      又不会退化成「不加视口判断、全量立刻显示」。
+ *   3) 未进入视口的项继续 observe，仍由滚动触发淡入，懒入场不丢。
  */
 export function observeList(nodes, options) {
   const opts = options || {};
@@ -75,15 +82,20 @@ export function observeList(nodes, options) {
 
   items.forEach((node) => node.classList.add('motion-fade'));
 
+  const shown = new Set();
   const observer = new IntersectionObserver((entries) => {
-    const visible = entries
-      .filter((entry) => entry.isIntersecting)
-      .map((entry) => entry.target)
-      .slice(0, batchSize);
-    visible.forEach((node, index) => {
-      node.style.setProperty('--stagger-delay', `${index * step}ms`);
+    // 一次回调可能同时带来 N 个 intersecting 项：逐项处理，绝不截断。
+    let index = 0;
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const node = entry.target;
+      if (!node || shown.has(node)) return;
+      shown.add(node);
+      // 延迟封顶在 batchSize 档，超出项沿用最后一档，避免长列表越往后等得越久。
+      node.style.setProperty('--stagger-delay', `${Math.min(index, batchSize - 1) * step}ms`);
       node.classList.add('is-shown');
       observer.unobserve(node);
+      index += 1;
     });
   }, { rootMargin: '0px 0px -40px 0px', threshold: 0.05 });
 
@@ -91,24 +103,20 @@ export function observeList(nodes, options) {
   return () => observer.disconnect();
 }
 
-/** 简单淡入：用于筛选重排后重新出现的卡片 */
 export function fadeIn(nodes) {
   stagger(nodes, { step: 70, mode: 'in' });
 }
 
-/** 按 data-motion-group 批量取节点，供 menu/rails 复用 */
 export function group(name, root) {
   return Array.prototype.slice.call(
     (root || document).querySelectorAll(`[data-motion-group="${name}"]`)
   );
 }
 
-/** in-out-quart：M13 回顶 500ms 用 JS rAF 精确控制时长 */
 function easeInOutQuart(t) {
   return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
 }
 
-/** M13：回顶/滚动到指定位置，可中断（新调用会接管同一 token） */
 let scrollToken = 0;
 function scrollToY(targetY, duration) {
   const start = window.scrollY || 0;
@@ -122,7 +130,7 @@ function scrollToY(targetY, duration) {
   return new Promise((resolve) => {
     const startedAt = performance.now();
     function step(now) {
-      if (token !== scrollToken) return; // 被新一次滚动接管
+      if (token !== scrollToken) return;
       const t = Math.min(1, (now - startedAt) / ms);
       window.scrollTo(0, start + (end - start) * easeInOutQuart(t));
       if (t < 1) window.requestAnimationFrame(step);
@@ -136,7 +144,6 @@ function scrollToTop() {
   return scrollToY(0, 500);
 }
 
-/** M08 第一步：旧卡片淡出 160ms，完成后由视图重渲染并 stagger 新卡片 */
 function fadeOut(nodes, duration) {
   const items = Array.prototype.slice.call(nodes || []);
   const ms = reduced ? 0 : (Number(duration) || 160);
@@ -144,7 +151,6 @@ function fadeOut(nodes, duration) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** M15：图片进入视口才淡入 + scale(1.02->1)，400ms out-quint */
 function observeImages(nodes) {
   const items = Array.prototype.slice.call(nodes || []);
   if (reduced || typeof IntersectionObserver === 'undefined') {
@@ -163,14 +169,12 @@ function observeImages(nodes) {
   return () => observer.disconnect();
 }
 
-/** M16：说说展开，只切类名，时长与曲线在 motion.css 一处定义 */
 function expand(node, open) {
   if (!node) return;
   if (open) node.classList.add('is-expanded');
   else node.classList.remove('is-expanded');
 }
 
-/** M17：404 徽章晃动，600ms out-back / 延迟 200ms，由 CSS 关键帧承载 */
 function shake(node) {
   if (!node || reduced) return;
   node.classList.remove('is-shaking');

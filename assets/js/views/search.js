@@ -1,10 +1,9 @@
-/* views/search.js · 搜索结果页：搜索框 + 命中数 + 关键词高亮（不破坏衬线观感） */
+/* views/search.js · 搜索结果页 */
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 import MotionKit from '../motion.js';
 import router from '../router.js';
 
-/** 先转义再按字面量插入 <mark>，避免关键词里的 < > & 或正则元字符造成 XSS/异常 */
 function highlight(text, keyword) {
   const safe = escapeHtml(text || '');
   if (!keyword) return safe;
@@ -13,7 +12,6 @@ function highlight(text, keyword) {
   return safe.split(safeKey).join(`<mark>${safeKey}</mark>`);
 }
 
-/** 拆成单字，交给 CSS 的 --index 做逐字上浮；标签文案沿用页面原有的“检索” */
 function waveLabel(text) {
   return [...text].map((char, index) => `<span class="label-char" style="--index:${index}">${escapeHtml(char)}</span>`).join('');
 }

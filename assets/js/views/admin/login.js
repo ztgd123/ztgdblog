@@ -1,8 +1,7 @@
-/* views/admin/login.js · 后台登录：纸纹底 + 徽章 + 表单，无顶部导航与页脚 */
+/* views/admin/login.js · 后台登录 */
 import api from '../../api.js';
 import { qs } from '../../dom.js';
 
-/** 只接受 /admin 开头的回跳地址，避免被构造成开放重定向 */
 function safeNext(raw) {
   const value = String(raw || '');
   if (value.indexOf('/admin') === 0 && value.indexOf('//') !== 0) return value;
@@ -80,7 +79,6 @@ export default function createLogin(context) {
       form = qs('#loginForm');
       if (form) form.addEventListener('submit', submit);
 
-      // 已登录直接进仪表盘：省掉"看到登录页再点一次"的往返
       api.get('/api/auth/me')
         .then((data) => {
           if (data && data.user) {

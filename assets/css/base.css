@@ -1,5 +1,4 @@
-/* base.css · 重置、排版与纸纹；不含任何色值字面量 */
-
+/* base.css · 重置与排版 */
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
@@ -16,7 +15,7 @@ body {
   font-size: 14px;
   line-height: 1.9;
   font-weight: 400;
-  /* 中英混排：英文走衬线体，气质来源之一 */
+
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
@@ -61,7 +60,6 @@ button { cursor: pointer; }
   color: var(--ink);
 }
 
-/* 纸纹：SVG feTurbulence 内联在 index.html，此层只负责铺满与不吃事件 */
 .paper-grain {
   position: fixed;
   inset: 0;
@@ -72,7 +70,6 @@ button { cursor: pointer; }
 }
 .paper-grain svg { width: 100%; height: 100%; display: block; }
 
-/* 正文区通用排版：衬线中英混排 + 行高 1.9 */
 .prose { font-size: 15px; line-height: 1.9; }
 .prose p { margin-bottom: 1.2em; }
 .prose code, code {
@@ -106,7 +103,6 @@ button { cursor: pointer; }
 .prose h3 { font-size: 17px; }
 .prose img { margin: 1.2em auto; border: 1px solid var(--line); }
 
-/* 英文栏目小字：大写 + 字距，全站统一 */
 .en-label {
   font-family: var(--font-en);
   font-size: 11px;

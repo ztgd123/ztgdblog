@@ -1,4 +1,4 @@
-/* components/rails.js · 左栏 UPDATE 与右栏标签云 / NOW READING */
+/* components/rails.js · 左右常驻栏 */
 import * as store from '../store.js';
 import { escapeHtml } from '../dom.js';
 
@@ -43,7 +43,7 @@ function renderAll(state) {
 
 export function initRails() {
   renderAll(store.getState());
-  // 只在数据引用变化时重绘：路由切换的 setState({route}) 不能覆盖视图自己的右栏内容
+
   let lastRecent = store.getState().recent;
   let lastTags = store.getState().tags;
   let lastSite = store.getState().site;

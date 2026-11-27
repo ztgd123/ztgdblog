@@ -1,4 +1,4 @@
-/* components/topbar.js · M02 三层压缩、M12 进度条、导航当前态 */
+/* components/topbar.js · 顶栏压缩与进度条 */
 import scroll from '../scroll.js';
 import * as store from '../store.js';
 import { qsa } from '../dom.js';
@@ -13,7 +13,7 @@ function setCompact(y) {
 
 function setProgress(value) {
   if (!progress) return;
-  // 只写 transform，60ms linear 由 motion.css 负责，不触发布局
+
   progress.style.transform = `scaleX(${value.toFixed(4)})`;
 }
 
@@ -38,7 +38,6 @@ export function initTopbar() {
   bar = document.getElementById('topbar');
   progress = document.getElementById('readProgress');
 
-  // 全站只有一个 scroll 监听源；M02 判定用 window.scrollY，O(1)
   scroll.onScroll(({ y, progress: ratio }) => {
     setCompact(y);
     setProgress(ratio);
@@ -48,7 +47,6 @@ export function initTopbar() {
     if (state.route && state.route.path) syncNav(state.route.path);
   });
 
-  // 首屏立即同步一次，避免刷新在中途时状态错位
   setCompact(window.scrollY || 0);
   syncNav(store.getState().route.path);
 }

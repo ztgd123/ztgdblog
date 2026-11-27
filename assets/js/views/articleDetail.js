@@ -1,21 +1,17 @@
-/* views/articleDetail.js · 正文 + meta + 上下篇 + TOC + 评论区 + 浏览/点赞防刷 */
+/* views/articleDetail.js · 文章详情 */
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 import TocController from '../components/toc.js';
 import Comments from '../components/comments.js';
 
-/**
- * 发布时间按北京时间展示（带时分）。window.BeijingTime 缺失时退回旧的 UTC 截断：
- * 详情页是主内容，不能因为一个可选 UMD 脚本没加载就整页报错。
- */
 function fmt(iso) {
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
   const parts = lib && typeof lib.beijingParts === 'function' ? lib.beijingParts(iso) : null;
   if (parts) {
     const pad = (n) => String(n).padStart(2, '0');
     const date = `${parts.year}.${pad(parts.month)}.${pad(parts.day)}`;
-    // 只有带时分的数据才显示时间，纯日期保持原样
+
     const hasTime = String(iso || '').length >= 16;
     return hasTime ? `${date} ${pad(parts.hour)}:${pad(parts.minute)}` : date;
   }

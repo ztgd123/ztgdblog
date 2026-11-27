@@ -1,10 +1,6 @@
-/* ============================================================
-   tokens.css · 全站唯一的设计变量来源
-   规则：其他 CSS 文件禁止出现任何色值字面量，一律 var(--...)。
-   设计来源：DESIGN_SPEC §2 / ARCHITECTURE §7.1
-   ============================================================ */
+/* tokens.css · 设计变量 */
 :root {
-  /* ---------- 色彩（DESIGN_SPEC 2.1） ---------- */
+  /* 色彩 */
   --paper: url(../img/bg.jpg);
   --paper-deep: #EAE3D5;
   --white: #FBF8F1;
@@ -16,10 +12,9 @@
   --gold: #C6A262;
   --accent: #D44C6B;
   --line: rgba(120, 90, 70, .22);
-  /* 全屏菜单遮罩：必须由 DESIGN_SPEC 3.4 的 rgba(156,111,92,.9) 精确给出 */
+
   --menu-mask: rgba(156, 111, 92, .9);
 
-  /* 派生透明度：把 alpha 变体也收口到 tokens，避免各处手写 rgba */
   --white-a06: rgba(251, 248, 241, .06);
   --white-a08: rgba(251, 248, 241, .08);
   --white-a12: rgba(251, 248, 241, .12);
@@ -27,65 +22,60 @@
   --white-a45: rgba(251, 248, 241, .45);
   --white-a70: rgba(251, 248, 241, .7);
   --ink-a06: rgba(74, 59, 50, .06);
-  --ink-a12: rgba(74, 59, 50, .12);
+  --ink-a12: rgb(74 59 50 / 31%);
   --rose-a08: rgba(185, 138, 118, .08);
   --rose-a16: rgba(185, 138, 118, .16);
   --rose-a30: rgba(185, 138, 118, .3);
   --paper-a70: rgba(243, 239, 230, .7);
   --gold-a45: rgba(198, 162, 98, .45);
 
-  /* ---------- 字体（DESIGN_SPEC 2.2） ---------- */
+  /* 字体 */
   --font-zh-title: "Songti SC", "Noto Serif SC", Georgia, serif;
   --font-zh-body: "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-en: Georgia, serif;
   --font-code: Consolas, monospace;
 
-  /* ---------- 缓动（DESIGN_SPEC 5.2） ---------- */
+  /* 缓动 */
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
   --ease-out-quint: cubic-bezier(.22, 1, .36, 1);
   --ease-in-out-quart: cubic-bezier(.76, 0, .24, 1);
   --ease-out-back: cubic-bezier(.34, 1.56, .64, 1);
 
-  /* ---------- 栅格（DESIGN_SPEC 2.4） ---------- */
+  /* 栅格 */
   --topbar-h: 48px;
   --topbar-h-compact: 42px;
-  --rail-left: 186px;
-  --rail-right: 158px;
-  --canvas-max: 1180px;
+  --rail-left: 230px;
+  --rail-right: 230px;
+  --canvas-max: 1480px;
   --gap-canvas: 32px;
 
-  /* ---------- 时长：动效表逐项集中，QA 可一处核对 ---------- */
-  --dur-m01: 360ms;        /* 进场 */
-  --dur-leave: 180ms;      /* A3 裁决：离场 */
-  --dur-m02: 240ms;        /* 顶栏压缩 */
-  --dur-m03: 220ms;        /* 菱形 hover */
-  --dur-m04: 280ms;        /* 遮罩淡入 */
-  --dur-m05: 420ms;        /* 分栏入场 */
-  --dur-m06: 260ms;        /* 分栏收起 */
-  --dur-m07: 480ms;        /* 列表卡片入场 */
-  --dur-m08-out: 160ms;    /* 分类筛选淡出 */
-  --dur-m11: 260ms;        /* TOC 指示条滑动 */
-  --dur-m12: 60ms;         /* 进度条 */
-  --dur-m13: 500ms;        /* 回到顶部 */
-  --dur-m15: 400ms;        /* 图片懒加载 */
-  --dur-m16: 240ms;        /* 说说展开 */
-  --dur-m17: 600ms;        /* 404 徽章晃动 */
-  --dur-m18-mask: 200ms;   /* 搜索遮罩 */
-  --dur-m18-input: 280ms;  /* 搜索框 */
-  --dur-hover: 180ms;      /* M14 */
-  --dur-reduced: 100ms;    /* 降级上限 */
-  --dur-stagger-step: 70ms;/* M07 逐项 */
-  --dur-stagger-menu: 60ms;/* M05 逐栏 */
-  --dur-stagger-out: 30ms; /* M06 倒序逐栏 */
-  --dur-loop-ring: 6s;     /* M09 */
-  --dur-loop-slogan: 7s;   /* M10 */
+  /* 时长 */
+  --dur-m01: 360ms;
+  --dur-leave: 180ms;
+  --dur-m02: 240ms;
+  --dur-m03: 220ms;
+  --dur-m04: 280ms;
+  --dur-m05: 420ms;
+  --dur-m06: 260ms;
+  --dur-m07: 480ms;
+  --dur-m08-out: 160ms;
+  --dur-m11: 260ms;
+  --dur-m12: 60ms;
+  --dur-m13: 500ms;
+  --dur-m15: 400ms;
+  --dur-m16: 240ms;
+  --dur-m17: 600ms;
+  --dur-m18-mask: 200ms;
+  --dur-m18-input: 280ms;
+  --dur-hover: 180ms;
+  --dur-reduced: 100ms;
+  --dur-stagger-step: 70ms;
+  --dur-stagger-menu: 60ms;
+  --dur-stagger-out: 30ms;
+  --dur-loop-ring: 6s;
+  --dur-loop-slogan: 7s;
 
-  /* ---------- 纸纹 ---------- */
-  --grain-opacity: .06;    /* DESIGN_SPEC 2.3 要求 .05~.07 */
+  /* 纸纹 */
+  --grain-opacity: .06;
 }
 
-/*
-  暗色模式仅保留变量可覆盖性（A7 / PRD 1.3），本期不提供切换 UI。
-  备用值：--paper:#26231F; --ink:#E8DFD2; --rose:#8E6A58; --paper-deep:#332E28。
-  切勿简单反色：纸纹语义要保留。
-*/

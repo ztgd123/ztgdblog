@@ -1,8 +1,4 @@
-/**
- * router.js · 原生 History 路由 + M01 四阶段生命周期（§5.1）。
- * 站内链接统一 data-link 委托拦截，永不整页跳转。
- * navToken 保证快速连点时旧异步结果被丢弃，动画可中断、内容不会错覆盖。
- */
+/* router.js · History 路由与生命周期 */
 import { wait } from './dom.js';
 import MotionKit from './motion.js';
 import * as store from './store.js';
@@ -40,7 +36,7 @@ export class Router {
       if (route.pattern instanceof RegExp) {
         const matched = pathname.match(route.pattern);
         if (matched) {
-          // 同时接受命名组与数字捕获：正则写法在 T04 两种都会用到
+
           const params = Object.assign({}, matched.groups || {});
           for (let i = 1; i < matched.length; i += 1) params[i] = matched[i];
           return { factory: route.factory, layout: route.layout, params };
@@ -54,7 +50,6 @@ export class Router {
     };
   }
 
-  /** 阶段 1：离场 180ms，先让当前视图解绑 observer / 滚动回调 */
   async beforeLeave(view) {
     if (!this.root) return;
     this.root.classList.remove('is-ready', 'is-entering');
@@ -69,7 +64,6 @@ export class Router {
     await wait(MotionKit.isReduced() ? 0 : 180);
   }
 
-  /** 阶段 2：换 DOM 与布局模式 */
   swap(html, layout) {
     if (!this.root) return;
     this.root.innerHTML = html || '';
@@ -78,11 +72,10 @@ export class Router {
     window.scrollTo(0, 0);
   }
 
-  /** 阶段 3+4：进入动画 360ms out-quint，动画开始后调 mount 挂事件 */
   enter(view) {
     if (!this.root) return;
     this.root.classList.add('is-entering');
-    // 强制 reflow，让起始态 (opacity:0 / translateY(12px)) 真正生效
+
     void this.root.offsetWidth;
     window.requestAnimationFrame(() => {
       this.root.classList.remove('is-entering');
@@ -115,7 +108,6 @@ export class Router {
     const query = {};
     url.searchParams.forEach((value, key) => { query[key] = value; });
 
-    // 布局先切，避免离场时还带着上一页的常驻栏
     document.body.dataset.layout = route.layout;
     await this.beforeLeave(this.currentView);
     if (token !== this.navToken) return;
@@ -141,7 +133,6 @@ export class Router {
     store.setState({ route: { path: url.pathname, layout: route.layout, query } });
   }
 
-  /** 全局委托：只拦站内、左键、无修饰键、非 new tab 的真实路径链接 */
   start() {
     document.addEventListener('click', (event) => {
       if (event.defaultPrevented || event.button !== 0) return;

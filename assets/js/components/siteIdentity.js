@@ -1,9 +1,4 @@
-/* components/siteIdentity.js · 把后台站点设置同步到全站固定区域
- *
- * 顶栏品牌名、左栏头像/快捷入口、右栏标语都属于 index.html 里的常驻骨架，
- * 不随视图重渲染；这里集中订阅 store，避免每个组件各写一遍 site.xxx 兜底。
- * ABOUT 页头像由视图自己渲染，复用本文件的 avatarHtml() 保持同一套规则。
- */
+/* components/siteIdentity.js · 站点设置同步 */
 import * as store from '../store.js';
 import { qs, escapeHtml } from '../dom.js';
 
@@ -15,7 +10,6 @@ const FALLBACK = {
   githubUrl: 'https://github.com/'
 };
 
-/** 只放行站内路径和 http(s) 外链，非法值退回默认，杜绝 javascript: 之类的配置注入 */
 export function resolveUrl(value, fallback) {
   const raw = value === null || value === undefined ? '' : String(value).trim();
   if (!raw) return fallback;
@@ -29,7 +23,6 @@ function ringOn(value) {
   return value === true || value === '1' || value === 'true';
 }
 
-/** ABOUT 页头像：配了图片就用图片，否则回退「錬」字；外环按 avatarRing 显隐 */
 export function avatarHtml(site, extraClass) {
   const url = resolveUrl(site && site.avatarUrl, '');
   const inner = url

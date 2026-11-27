@@ -1,4 +1,4 @@
-/* views/home.js · 首页：欢迎语 + 分类原地筛选(M08) + 文章流(M07) + 分页 */
+/* views/home.js · 首页 */
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 import MotionKit from '../motion.js';
@@ -68,7 +68,7 @@ export default function createHome() {
     await fetchPage();
     if (state.destroyed) return;
     paint();
-    // M08 第二步：新项按 M07 逐项 70ms 入场
+
     MotionKit.stagger(document.querySelectorAll('#homeList .post'), { step: 70, mode: 'in' });
   }
 

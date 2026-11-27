@@ -1,19 +1,8 @@
-/* views/admin/editor.js · 写文章：Markdown 工具栏 + 编辑区 + 服务端预览 + 右侧发布设置 */
+/* views/admin/editor.js · 文章编辑器 */
 import api from '../../api.js';
 import {
   escapeHtml, qs, qsa, debounce, beijingInputValue, beijingInputToUtcIso
 } from '../../dom.js';
-
-/**
- * 发布时间「按北京时间填写、按 UTC 存储」。
- *
- * 为什么不再让界面直接显示 UTC：博主在 UTC+8，让他自己把 21:00 减成 13:00 填表，
- * 迟早会填错，而且错了看不出来。输入框一律用北京时间，提交前由 beijingInputToUtcIso 显式减 8 小时并补 Z。
- *
- * 为什么存储仍是 UTC：url_key 的年月日取自 UTC（slug.dateParts 用 getUTC*），RSS 的 RFC822、
- * 列表排序也都依赖 UTC。所以 DB 口径不动，只把「给人看 / 给人填」的那一层换成北京时间。
- * 代价是晚 8 点后发布的文章，地址上的日期会比输入框里显示的早一天，这点在提示文案里写清楚。
- */
 
 const TOOLBAR = [
   { kind: 'h2', label: 'H2', title: '二级标题（进目录）' },
@@ -42,7 +31,6 @@ export default async function createEditor(context) {
   let justSaved = false;
   let draftTimer = null;
 
-  // 本地草稿按文章分键：新建用 new，编辑用 id，避免互相覆盖
   const DRAFT_KEY = `atblog:draft:${articleId || 'new'}`;
 
   try {
@@ -56,14 +44,7 @@ export default async function createEditor(context) {
     loadError = err.message || '文章加载失败';
   }
 
-  /* ---------------------------- 本地草稿暂存 ---------------------------- */
-  /*
-   * 逐篇录入是高频操作，最怕误刷新/误关标签页丢正文。
-   * 纯前端 localStorage，不动后端：每 5 秒 + 失焦 + 卸载前各存一次，
-   * 进编辑页时若发现与服务器内容不一致的本地草稿，提示「恢复/丢弃」。
-   * localStorage 在隐私模式或配额满时会抛异常，全部包 try/catch——
-   * 暂存失败绝不能影响正常保存。
-   */
+  /* 本地草稿暂存 */
 
   function readDraftRaw() {
     try {
@@ -81,7 +62,7 @@ export default async function createEditor(context) {
     try {
       window.localStorage.removeItem(DRAFT_KEY);
     } catch (err) {
-      // 忽略：清不掉也只是多一条陈旧草稿，不会影响保存
+
     }
     updateDraftHint('');
   }
@@ -92,7 +73,7 @@ export default async function createEditor(context) {
   }
 
   function persistDraft() {
-    // 保存中 / 刚保存成功时不要暂存：否则离开页面时又把刚存的内容写成"未保存草稿"
+
     if (saving || justSaved) return;
     const title = String((qs('#edTitle') || {}).value || '');
     const contentMd = String((qs('#edContent') || {}).value || '');
@@ -114,7 +95,6 @@ export default async function createEditor(context) {
     }
   }
 
-  /** 与服务器内容一致的草稿视为「上次已保存」，直接清掉，不要打扰用户 */
   function pendingDraft() {
     const draft = readDraftRaw();
     if (!draft) return null;
@@ -143,7 +123,7 @@ export default async function createEditor(context) {
     document.dispatchEvent(new CustomEvent('admin:toast', { detail: { message: '已恢复本地草稿' } }));
   }
 
-  /* ---------------------------- Markdown 工具栏 ---------------------------- */
+  /* Markdown 工具栏 */
 
   function insertBlock(prefix, placeholder, suffix) {
     const area = qs('#edContent');
@@ -180,7 +160,7 @@ export default async function createEditor(context) {
       case 'ul':
       case 'ol': {
         const marker = kind === 'quote' ? '> ' : (kind === 'ul' ? '- ' : '1. ');
-        // 行级标记必须落在行首，否则会变成行内文本
+
         const selected = area.value.slice(area.selectionStart, area.selectionEnd);
         const body = selected || (kind === 'quote' ? '引用内容' : '列表项');
         const text = `${marker}${body}`;
@@ -195,7 +175,7 @@ export default async function createEditor(context) {
     }
   }
 
-  /* ---------------------------- 预览（服务端渲染） ---------------------------- */
+  /* 预览 */
 
   async function runPreview() {
     const area = qs('#edContent');
@@ -205,7 +185,7 @@ export default async function createEditor(context) {
 
     try {
       const data = await api.post('/api/admin/preview', { contentMd: area.value });
-      // 服务端已过 sanitize-html 白名单，这里的 HTML 是可信的
+
       box.innerHTML = data.contentHtml || '<p class="muted">左侧输入 Markdown，这里即时预览。</p>';
       if (metaBox) {
         metaBox.textContent = `${data.wordCount} 字 · 约 ${data.readingMinutes} 分钟 · `
@@ -218,7 +198,7 @@ export default async function createEditor(context) {
 
   const schedulePreview = debounce(runPreview, 400);
 
-  /* ---------------------------- 封面上传 ---------------------------- */
+  /* 封面上传 */
 
   async function uploadCover(file) {
     if (!file) return;
@@ -245,7 +225,7 @@ export default async function createEditor(context) {
       : '<span class="muted">未设置封面</span>';
   }
 
-  /* ---------------------------- 保存 ---------------------------- */
+  /* 保存 */
 
   async function save(status) {
     if (saving) return;
@@ -260,8 +240,7 @@ export default async function createEditor(context) {
     }
 
     const rawDate = String((qs('#edDate') || {}).value || '').trim();
-    // 留空交给服务端取当前时间；非空却转不出 UTC，说明时间组件没加载或格式异常，
-    // 此时绝不能原样提交（会把北京时间当 UTC），直接拦下让博主刷新
+
     if (rawDate && !beijingInputToUtcIso(rawDate)) {
       document.dispatchEvent(new CustomEvent('admin:toast', {
         detail: { message: '发布时间无法解析，请刷新页面后重试', type: 'error' }
@@ -274,8 +253,7 @@ export default async function createEditor(context) {
       slug: String((qs('#edSlug') || {}).value || '').trim(),
       contentMd: String((qs('#edContent') || {}).value || ''),
       status,
-      // 输入框里是北京时间，必须转成带 Z 的 UTC ISO：服务端 parseUtcDateTime 对无时区后缀的串
-      // 按 UTC 解释，原样发过去等于把北京时间当 UTC 存，整体错 8 小时
+
       publishedAt: beijingInputToUtcIso(rawDate),
       categoryId: String((qs('#edCategory') || {}).value || '') || null,
       tags: String((qs('#edTags') || {}).value || ''),
@@ -298,7 +276,7 @@ export default async function createEditor(context) {
           message: `已${status === 'published' ? '发布' : '存为草稿'} · ${result.wordCount} 字 / 约 ${result.readingMinutes} 分钟`
         }
       }));
-      // 落库成功即清本地草稿，避免下次进来又提示「恢复未保存内容」
+
       justSaved = true;
       clearDraft();
       document.dispatchEvent(new CustomEvent('admin:navigate', { detail: { path: '/admin/posts' } }));
@@ -311,7 +289,7 @@ export default async function createEditor(context) {
     }
   }
 
-  /* ---------------------------- 渲染 ---------------------------- */
+  /* 渲染 */
 
   function sidePanelHtml() {
     const current = article || {};
@@ -439,10 +417,8 @@ export default async function createEditor(context) {
       if (coverInput) coverInput.addEventListener('change', renderCoverPreview);
       renderCoverPreview();
 
-      // Ctrl/Cmd + S 存草稿：写作时手会自己去按，不做反而别扭
       document.addEventListener('keydown', onKeydown);
 
-      // 本地草稿：进入时先看有没有待恢复的，再开 5 秒定时暂存
       const draft = pendingDraft();
       if (draft) {
         const notice = qs('#edDraftNotice');
@@ -468,7 +444,7 @@ export default async function createEditor(context) {
     },
 
     destroy() {
-      // 离开编辑页（点菜单/前进后退）时也存一次，把"最后 5 秒"也兜住
+
       persistDraft();
       document.removeEventListener('keydown', onKeydown);
       window.removeEventListener('beforeunload', persistDraft);

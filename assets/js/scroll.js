@@ -1,8 +1,4 @@
-/**
- * scroll.js · 全站唯一的滚动监听源（§7.4）。
- * 其他模块只 register 回调，不允许各自 addEventListener('scroll')。
- * 回调里绝不读 offsetTop：只使用 O(1) 的 window.scrollY 与缓存的文档高度。
- */
+/* scroll.js · 滚动监听源 */
 const callbacks = new Set();
 let ticking = false;
 
@@ -37,7 +33,6 @@ export function onScroll(fn) {
   return () => callbacks.delete(fn);
 }
 
-/** 让新注册的回调立刻拿到一次当前状态，无需等待用户滚动 */
 export function trigger() {
   frame();
 }

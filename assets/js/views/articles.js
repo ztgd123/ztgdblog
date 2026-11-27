@@ -1,4 +1,4 @@
-/* views/articles.js · 文章列表 / 分类页 / 标签页共用骨架 */
+/* views/articles.js · 文章列表 */
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 import MotionKit from '../motion.js';
@@ -90,7 +90,7 @@ export default function createArticles(context) {
         const btn = event.target.closest ? event.target.closest('[data-cat]') : null;
         if (!btn) return;
         const target = btn.getAttribute('data-cat');
-        // 分类 chip 走真实路由（列表页不是原地筛选，原地筛选只在首页）
+
         if (!target) rawNavigate('/articles');
         else rawNavigate(`/category/${encodeURIComponent(target)}`);
       };
@@ -121,7 +121,6 @@ export default function createArticles(context) {
   };
 }
 
-/** 视图内部触发导航：交给 Router 全局委托等价于点击一个真实链接 */
 function rawNavigate(path) {
   const link = document.createElement('a');
   link.href = path;

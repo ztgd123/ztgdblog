@@ -1,13 +1,4 @@
-/* admin.js · 后台引导：独立 Router + 纸纹外壳 + 登录守卫
- *
- * 与前台的三点隔离：
- *  1) 后台自己的 Router 实例，不复用前台单例——前台路由表里没有 /admin/*；
- *  2) admin.css 在这里按需注入，index.html 不引用，前台访客不会下载后台样式；
- *  3) 不初始化 topbar/menu/searchPanel/rails/floating 这些常驻栏组件。
- *
- * 视图之间不互相 import（否则 admin.js <-> views 会形成循环依赖），
- * 统一用 CustomEvent 与 admin.js 通信：admin:navigate / admin:toast / admin:login。
- */
+/* admin.js · 后台独立引导与守卫 */
 import api from './api.js';
 import { Router } from './router.js';
 import * as store from './store.js';
@@ -20,7 +11,6 @@ import createManage from './views/admin/manage.js';
 
 const adminRouter = new Router();
 
-/** 左侧 9 项管理菜单；en 是纸本风格的小字标签，序数是视觉锚点 */
 const MENU = Object.freeze([
   { key: 'dashboard', label: '仪表盘', en: 'DASHBOARD', href: '/admin' },
   { key: 'editor', label: '写文章', en: 'WRITE', href: '/admin/posts/new' },
@@ -36,7 +26,7 @@ const MENU = Object.freeze([
 let currentUser = null;
 let booted = false;
 
-/* ------------------------------ 样式按需注入 ------------------------------ */
+/* 样式按需注入 */
 
 function injectAdminCss() {
   if (qs('#adminStyles')) return;
@@ -47,7 +37,7 @@ function injectAdminCss() {
   document.head.appendChild(link);
 }
 
-/* ------------------------------ 提示条 ------------------------------ */
+/* 提示条 */
 
 function toastHost() {
   let host = qs('#adminToast');
@@ -66,7 +56,7 @@ function showToast(message, type) {
   node.className = `admin-toast admin-toast--${type || 'ok'}`;
   node.textContent = String(message || '');
   host.appendChild(node);
-  // 两帧后再加 is-in，保证过渡真的触发（同帧加类浏览器会合并样式计算）
+
   window.requestAnimationFrame(() => node.classList.add('is-in'));
   window.setTimeout(() => {
     node.classList.remove('is-in');
@@ -74,7 +64,7 @@ function showToast(message, type) {
   }, type === 'error' ? 4200 : 2400);
 }
 
-/* ------------------------------ 外壳 ------------------------------ */
+/* 外壳 */
 
 function shellHtml(activeKey, bodyHtml, user) {
   const items = MENU.map((item, index) => {
@@ -117,7 +107,6 @@ function emptyView() {
   return { render() { return ''; }, mount() {}, destroy() {} };
 }
 
-/** 把视图内容套进后台外壳，视图本身只负责 .admin-body 里的部分 */
 function wrapView(view, activeKey, user) {
   return {
     render: async () => shellHtml(activeKey, await view.render(), user),
@@ -130,16 +119,15 @@ function wrapView(view, activeKey, user) {
   };
 }
 
-/* ------------------------------ 登录守卫 ------------------------------ */
+/* 登录守卫 */
 
-/** 读一次 /api/auth/me 并缓存；force 用于登录后强制刷新 */
 async function ensureUser(force) {
   if (currentUser && !force) return currentUser;
   try {
     const data = await api.get('/api/auth/me');
     currentUser = data && data.user ? data.user : null;
   } catch (err) {
-    // 网络异常也按未登录处理：后台宁可多登一次，也不能放过鉴权
+
     currentUser = null;
   }
   return currentUser;
@@ -149,7 +137,7 @@ function guarded(factory, activeKey) {
   return async (context) => {
     const user = await ensureUser();
     if (!user) {
-      // 未登录时把当前地址替换成登录页，避免用户点两次"后退"又回到受保护页面
+
       adminRouter.navigate('/admin/login', { replace: true });
       return emptyView();
     }
@@ -157,7 +145,7 @@ function guarded(factory, activeKey) {
   };
 }
 
-/* ------------------------------ 路由注册 ------------------------------ */
+/* 路由注册 */
 
 function registerAdminRoutes() {
   adminRouter.register('/admin/login', createLogin, 'login');
@@ -175,11 +163,10 @@ function registerAdminRoutes() {
   adminRouter.register('/admin/media', guarded(createManage, 'media'), 'admin');
   adminRouter.register('/admin/backup', guarded(createManage, 'media'), 'admin');
 
-  // 未知后台路径回落仪表盘：后台输错地址不应该看到前台 404
   adminRouter.setFallback((context) => guarded(createDashboard, 'dashboard')(context));
 }
 
-/* ------------------------------ 全局事件 ------------------------------ */
+/* 全局事件 */
 
 function bindGlobalEvents() {
   document.addEventListener('click', (event) => {
@@ -217,7 +204,7 @@ function bindGlobalEvents() {
   });
 }
 
-/* ------------------------------ 启动 ------------------------------ */
+/* 启动 */
 
 export function bootAdmin() {
   if (booted) return;
@@ -228,7 +215,6 @@ export function bootAdmin() {
   registerAdminRoutes();
   adminRouter.start();
 
-  // 站点名等首屏配置后台也要用（外壳文案），失败不阻断
   api.get('/api/site/config')
     .then((data) => store.setState(data))
     .catch(() => {});

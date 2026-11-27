@@ -1,4 +1,4 @@
-/* components/toc.js · M11 目录：缓存位置数组 + rAF 节流 + 2px 指示条 translateY */
+/* components/toc.js · 文章目录 */
 import scroll from '../scroll.js';
 import MotionKit from '../motion.js';
 import { escapeHtml } from '../dom.js';
@@ -12,7 +12,6 @@ let indicator = null;
 let activeIndex = -1;
 let itemTops = [];
 
-/** 从正文兜底提取 h2/h3（服务端 tocJson 缺失时用） */
 function extractFromProse(prose) {
   if (!prose) return [];
   const nodes = prose.querySelectorAll('h2[data-toc-id], h3[data-toc-id]');
@@ -29,7 +28,7 @@ function cachePositions(prose) {
     const id = link.getAttribute('data-toc-id');
     const target = prose.querySelector(`[data-toc-id="${id}"]`);
     if (!target) return Number.POSITIVE_INFINITY;
-    // 只在 build/resize 时读一次布局；scroll 回调里只读这个缓存数组
+
     return target.getBoundingClientRect().top + (window.scrollY || 0) - 70;
   });
   itemTops = links.map((link) => link.offsetTop);
@@ -78,7 +77,7 @@ export function build(options) {
       + `<a href="#${escapeHtml(item.id)}" data-toc-link data-toc-id="${escapeHtml(item.id)}">${escapeHtml(item.text)}</a></li>`
     )).join('')
     + '</ul></div>'
-    // + '<div class="rail-vertical">夢を見た、 tunneling through days.</div>'
+
     + '</div>';
 
   const list = document.getElementById('tocList');
@@ -87,7 +86,7 @@ export function build(options) {
   cachePositions(opts.prose);
   activeIndex = -1;
   setActive(0);
-  // 移动端 rail--right 默认隐藏；有这个类时 CSS 才把它变成可展开的固定抽屉
+
   document.body.classList.add('has-toc');
 
   const onClick = (event) => {
@@ -116,7 +115,6 @@ export function build(options) {
     cleanupFns.push(() => toggle.removeEventListener('click', onToggle));
   }
 
-  // scroll.js 已有单一 rAF 循环，这里只注册回调，不自己监听 scroll
   unsubscribe = scroll.onScroll(({ y }) => setActive(currentIndex(y)));
   scroll.trigger();
 

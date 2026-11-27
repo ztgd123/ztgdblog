@@ -1,5 +1,4 @@
-/* store.js · 首屏聚合数据的极简发布订阅，组件只读不直接改状态 */
-
+/* store.js · 首屏数据发布订阅 */
 const state = {
   site: {},
   categories: [],
@@ -20,7 +19,7 @@ export function setState(patch) {
     try {
       fn(state);
     } catch (err) {
-      // 单个订阅者出错不能拖垮其余组件
+
       console.error('[store] subscriber error', err);
     }
   });

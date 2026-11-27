@@ -1,3 +1,4 @@
+<!-- index.html · 页面骨架与脚本入口 -->
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -6,16 +7,15 @@
 <title>ZTGD 的小窝 · 炼金术士的笔记</title>
 <meta name="description" content="ZTGD 的小窝 —— 关于生活、读书、前端与偶尔的胡思乱想。">
 
-<!-- 首屏关键 CSS 同步加载；motion/admin 为非首屏资源，延迟注入（见文件末尾内联脚本） -->
 <link rel="stylesheet" href="/assets/css/tokens.css">
 <link rel="stylesheet" href="/assets/css/base.css">
 <link rel="stylesheet" href="/assets/css/layout.css">
 <link rel="stylesheet" href="/assets/css/components.css">
+<link rel="stylesheet" href="/assets/css/cursors.css">
 </head>
-<!-- data-layout 由 Router 按路由表切换：site / admin / login；初值 site 保证首屏无闪动 -->
+
 <body data-layout="site">
 
-<!-- 纸纹叠层：SVG feTurbulence 内联生成，零外链图片请求，pointer-events:none 不吃点击 -->
 <div class="paper-grain" aria-hidden="true">
   <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
     <filter id="paper-noise">
@@ -25,13 +25,13 @@
   </svg>
 </div>
 
-<!-- ============ 顶部导航（M02 三层纯 transform 结构） ============ -->
+<!-- 顶部导航 -->
 <header class="topbar" id="topbar">
-  <!-- 背景层：常态 scaleY(1)=48px，滚动后 scaleY(.875)=42px，源点在顶部 -->
+
   <div class="topbar__bg" aria-hidden="true"></div>
-  <!-- 洗色层：只改 opacity，0 -> .08 -->
+
   <div class="topbar__wash" aria-hidden="true"></div>
-  <!-- 内容层：translateY(0) -> translateY(-3px)，让内容在 42px 带里重新居中 -->
+
   <div class="topbar__content">
     <a class="brand" href="/" data-link aria-label="返回首页">
       <span class="brand-crest">
@@ -45,7 +45,7 @@
     </a>
 
     <nav class="topnav" aria-label="主导航">
-      <!-- 站内链接一律真实路径 + data-link，交给 Router 委托拦截，不用 # 锚点 -->
+
       <a href="/"          data-nav="home"       data-link>HOME</a>
       <a href="/articles"  data-nav="articles"   data-link>ARTICLES</a>
       <a href="/notes"     data-nav="notes"      data-link>NOTES</a>
@@ -69,13 +69,13 @@
       </button>
     </div>
   </div>
-  <!-- 阅读进度条 M12：只做 scaleX，transform-origin 为左 -->
+
   <div class="topbar__progress" id="readProgress" aria-hidden="true"></div>
 </header>
 
-<!-- ============ 三段式画布：左常驻栏 / 内容舞台 / 右标语栏 ============ -->
+<!-- 三段式画布 -->
 <div class="canvas">
-  <!-- 按 DESIGN_SPEC 左置（A1 裁决）；复用空壳的 .avatar-rail 类名以延续视觉 -->
+
   <aside class="avatar-rail rail rail--left" id="railLeft" aria-label="站点主人与快捷入口">
     <a class="avatar-frame" href="/about" data-link title="关于我">
       <span class="avatar-art">
@@ -87,7 +87,7 @@
       <span class="avatar-name">ZTGD</span>
       <!-- <span class="avatar-role">WEB 切图仔</span> -->
     </div>
-    <!-- 左栏 UPDATE 最近 5 篇，由 components/rails.js 注入 -->
+
     <div class="rail-updates" id="railUpdates" data-motion="fade"></div>
     <nav class="rail-links" aria-label="快捷入口">
       <a href="/search"        data-link data-rail="search">SEARCH</a>
@@ -98,10 +98,8 @@
     </nav>
   </aside>
 
-  <!-- 视图根：Router 负责 .is-leaving / .is-entering / .is-ready 三态 -->
   <main id="view" class="view" tabindex="-1"></main>
 
-  <!-- 右栏：竖排标语 + 标签云 + NOW READING；详情页由 toc.js 替换内容 -->
   <aside class="rail rail--right" id="railRight" aria-label="标语与导读">
     <div class="rail-vertical">不思議と出逢う、夢を見た。</div>
     <div class="rail-cloud" id="railCloud"></div>
@@ -109,7 +107,7 @@
   </aside>
 </div>
 
-<!-- ============ 全屏分栏菜单 M03–M06 ============ -->
+<!-- 全屏分栏菜单 M03–M06 -->
 <div class="menu-overlay" id="menuOverlay" aria-hidden="true" role="dialog" aria-label="全屏菜单" aria-modal="true">
   <button class="menu-close" id="menuClose" type="button" aria-label="关闭菜单">
     <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4">
@@ -124,7 +122,7 @@
   </div>
 </div>
 
-<!-- ============ 搜索面板 M18 ============ -->
+<!-- 搜索面板 M18 -->
 <div class="search-panel" id="searchPanel" aria-hidden="true" role="dialog" aria-label="搜索" aria-modal="true">
   <div class="search-inner">
     <button class="search-close" id="searchClose" type="button" aria-label="关闭搜索">×</button>
@@ -135,7 +133,7 @@
   </div>
 </div>
 
-<!-- ============ 页脚 ============ -->
+<!-- 页脚 -->
 <footer class="site-footer">
   <div class="footer-crest">ZT</div>
   <p class="footer-title">ZTGD 的小窝</p>
@@ -147,18 +145,15 @@
     <a href="/about" data-link>关于</a>
   </div>
   <p class="footer-copy">© <span id="footerYear"></span> ZTGD · 纸与墨的炼金工房</p>
-  <!-- 备案区：运行天数 / 版权行 / 三个可点击备案号，内容由 components/footer.js 按 config 注入 -->
+
   <div class="footer-beian" id="footerBeian"></div>
 </footer>
 
-<!-- SPA 入口：module 提供严格模式与顶层作用域隔离 -->
-<!-- UMD 小工具先于 module 执行：备案天数、链接白名单，以及全站唯一的北京时间换算（timezone.js） -->
 <script src="/assets/js/beian-days.js"></script>
 <script src="/assets/js/timezone.js"></script>
 <script type="module" src="/assets/js/main.js"></script>
 <script>
-  // 非首屏 CSS 通过 media 切换延迟加载：不阻塞首屏渲染，又不依赖构建工具。
-  // admin.css 由 T05 的 admin.js 在进入后台路由时按需注入，这里不预取以免 404。
+
   (function deferStyles() {
     var link = document.createElement('link');
     link.rel = 'stylesheet';
