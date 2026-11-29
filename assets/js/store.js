@@ -1,4 +1,4 @@
-/* store.js · 首屏数据发布订阅 */
+
 const state = {
   site: {},
   categories: [],

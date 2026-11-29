@@ -9,7 +9,7 @@ const errors = require('../errors');
 
 const router = express.Router();
 
-/** 只返回审核通过的评论；pending 不泄露给前台 */
+
 router.get('/', async (req, res, next) => {
   try {
     const result = await commentService.list(
@@ -23,7 +23,11 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/** 提交后落 pending：前台不自见，后台审核后才公开（R14） */
+
+
+
+
+
 router.post('/', async (req, res, next) => {
   try {
     const hash = ipHash.from(req);

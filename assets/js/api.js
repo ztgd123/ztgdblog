@@ -1,4 +1,4 @@
-/* api.js · 统一请求与错误拆包 */
+
 export class ApiError extends Error {
   constructor(code, message, status) {
     super(message || '请求失败');
@@ -54,7 +54,7 @@ export function post(path, body) {
   return request(path, { method: 'POST', body });
 }
 
-/** 后台编辑保存用；与 post 同一套解包逻辑，不额外加分支 */
+
 export function put(path, body) {
   return request(path, { method: 'PUT', body });
 }
@@ -63,10 +63,10 @@ export function del(path) {
   return request(path, { method: 'DELETE' });
 }
 
-/**
- * 文件上传：request() 遇到 FormData 不会设 Content-Type，
- * 交给浏览器自己补 multipart boundary（手写会漏 boundary 导致后端解析失败）。
- */
+
+
+
+
 export function upload(path, file, field) {
   const form = new FormData();
   form.append(field || 'file', file);

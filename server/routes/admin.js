@@ -13,26 +13,28 @@ const markdown = require('../markdown');
 const slug = require('../slug');
 const upload = require('../upload');
 const logger = require('../logger');
+const mailConstants = require('../services/mailConstants');
 
 const metaService = require('../services/metaService');
 const articleService = require('../services/articleService');
 const noteService = require('../services/noteService');
 const commentService = require('../services/commentService');
 const linkService = require('../services/linkService');
+const mailService = require('../services/mailService');
 
-/**
- * /api/admin/* 全部管理端点。
- *
- * 约定：
- *  - 整个路由表前面挂一次 requireAuth，任何后台接口未登录直接 401，不在每个 handler 里重复判断；
- *  - 业务逻辑尽量下沉到 Service，这里只做参数整形与响应包装；
- *  - 写操作全部参数化 SQL，字符串入参在 Service 里截断长度。
- */
+
+
+
+
+
+
+
+
 const router = express.Router();
 
 router.use(auth.requireAuth);
 
-/* ------------------------------ 仪表盘 ------------------------------ */
+
 
 router.get('/stats', async (req, res, next) => {
   try {
@@ -64,11 +66,11 @@ router.get('/stats', async (req, res, next) => {
   }
 });
 
-/**
- * 编辑器实时预览。
- * 刻意放服务端：marked + sanitize-html 只在 Node 里跑一份，
- * 浏览器端不重复实现 Markdown 渲染，预览与最终落库的 HTML 必然一致。
- */
+
+
+
+
+
 router.post('/preview', (req, res, next) => {
   try {
     const contentMd = String((req.body || {}).contentMd || '');
@@ -86,7 +88,7 @@ router.post('/preview', (req, res, next) => {
   }
 });
 
-/* ------------------------------ 文章 ------------------------------ */
+
 
 router.get('/articles', async (req, res, next) => {
   try {
@@ -129,7 +131,7 @@ router.delete('/articles/:id', async (req, res, next) => {
   }
 });
 
-/* ------------------------------ 说说 ------------------------------ */
+
 
 router.get('/notes', async (req, res, next) => {
   try {
@@ -163,7 +165,7 @@ router.delete('/notes/:id', async (req, res, next) => {
   }
 });
 
-/* ------------------------------ 评论审核 ------------------------------ */
+
 
 router.get('/comments', async (req, res, next) => {
   try {
@@ -190,14 +192,14 @@ router.delete('/comments/:id', async (req, res, next) => {
   }
 });
 
-/* ------------------------------ 分类 / 标签 ------------------------------ */
+
 
 const TAXONOMY = Object.freeze({
   categories: { table: 'category', label: '分类' },
   tags: { table: 'tag', label: '标签' }
 });
 
-/** 唯一 slug：表名来自上面的白名单常量，不会拼接用户输入 */
+
 async function uniqueTaxonomySlug(table, base, excludeId) {
   let candidate = base;
   for (let n = 1; n <= 999; n += 1) {
@@ -216,7 +218,7 @@ function taxonomyRouter(kind) {
 
   sub.get('/', async (req, res, next) => {
     try {
-      // 计数只统计已发布文章，草稿不该出现在前台分类/标签的角标上
+      
       const sql = kind === 'categories'
         ? 'SELECT c.id, c.name, c.slug, c.description, c.sort_order, COUNT(a.id) AS count '
           + 'FROM category c LEFT JOIN article a ON a.category_id = c.id AND a.status = \'published\' '
@@ -297,7 +299,7 @@ function taxonomyRouter(kind) {
       const id = Number(req.params.id) || 0;
       if (!id) throw errors.badRequest('id 不合法');
       if (kind === 'categories') {
-        // 没有外键约束，必须先把文章的分类置空，否则会留下指向不存在分类的悬空 id
+        
         await db.query('UPDATE article SET category_id = NULL WHERE category_id = ?', [id]);
       }
       const [result] = await db.query(`DELETE FROM ${table} WHERE id = ?`, [id]);
@@ -314,7 +316,7 @@ function taxonomyRouter(kind) {
 router.use('/categories', taxonomyRouter('categories'));
 router.use('/tags', taxonomyRouter('tags'));
 
-/* ------------------------------ 友链 ------------------------------ */
+
 
 function normalizeLinkUrl(value) {
   return linkService.httpUrl(value, '友链地址');
@@ -384,7 +386,7 @@ router.put('/links/:id', async (req, res, next) => {
   }
 });
 
-/** 审核专用：只改状态，不碰内容；待审核 → active 为通过，→ rejected 为拒绝 */
+
 router.post('/links/:id/status', async (req, res, next) => {
   try {
     const id = Number(req.params.id) || 0;
@@ -413,9 +415,9 @@ router.delete('/links/:id', async (req, res, next) => {
   }
 });
 
-/* ------------------------------ 站点配置 ------------------------------ */
 
-/** 值 -> (字符串, 类型)：数组/对象存 JSON，布尔存 '1'/'0'，与 routes/site.js 的 parseValue 对应 */
+
+
 function encodeConfigValue(input) {
   if (input === null || input === undefined) return { value: '', type: 'string' };
   if (Array.isArray(input) || typeof input === 'object') {
@@ -429,14 +431,26 @@ function encodeConfigValue(input) {
 router.get('/config', async (req, res, next) => {
   try {
     const [rows] = await db.query('SELECT cfg_key, value, type, updated_at FROM config ORDER BY cfg_key ASC');
-    response.sendOk(res, {
-      list: rows.map((row) => ({
+    const list = [];
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      
+      if (mailConstants.isStateKey(row.cfg_key)) continue;
+      const item = {
         key: row.cfg_key,
         value: row.value,
         type: row.type,
         updatedAt: db.toIso(row.updated_at)
-      }))
-    });
+      };
+      
+      if (row.cfg_key === mailConstants.CONFIG_KEYS.SMTP_PASS) {
+        item.value = mailConstants.SMTP_PASS_MASK;
+        item.masked = true;
+        item.configured = Boolean(row.value);
+      }
+      list.push(item);
+    }
+    response.sendOk(res, { list });
   } catch (err) {
     next(err);
   }
@@ -453,12 +467,25 @@ router.put('/config', async (req, res, next) => {
     if (keys.length > 200) throw errors.badRequest('单次最多保存 200 个配置项');
 
     const saved = [];
+    const skipped = [];
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[i];
       if (!/^[A-Za-z0-9_]{1,64}$/.test(key)) throw errors.badRequest(`配置键不合法: ${key}`);
+      if (mailConstants.isStateKey(key)) {
+        skipped.push(key);
+        continue;
+      }
+      
+      if (key === mailConstants.CONFIG_KEYS.SMTP_PASS) {
+        const raw = String(items[key] === null || items[key] === undefined ? '' : items[key]);
+        if (raw === mailConstants.SMTP_PASS_MASK || raw.trim() === '') {
+          skipped.push(key);
+          continue;
+        }
+      }
       const encoded = encodeConfigValue(items[key]);
-      // 不用 INSERT ... ON DUPLICATE KEY UPDATE VALUES()：该写法在 8.0.20 起被标记废弃，
-      // 显式 SELECT + UPDATE/INSERT 在两个方向上行为都确定
+      
+      
       const [rows] = await db.query('SELECT id FROM config WHERE cfg_key = ? LIMIT 1', [key]);
       if (rows.length) {
         await db.query('UPDATE config SET value = ?, type = ? WHERE cfg_key = ?', [encoded.value, encoded.type, key]);
@@ -467,13 +494,39 @@ router.put('/config', async (req, res, next) => {
       }
       saved.push(key);
     }
-    response.sendOk(res, { saved });
+    response.sendOk(res, { saved, skipped });
   } catch (err) {
     next(err);
   }
 });
 
-/* ------------------------------ 上传 ------------------------------ */
+
+
+
+
+
+router.post('/mail/test', async (req, res, next) => {
+  try {
+    const body = req.body || {};
+    const to = String(body.to === null || body.to === undefined ? '' : body.to).trim();
+    const sent = await mailService.sendTest(to);
+    response.sendOk(res, {
+      ok: Boolean(sent),
+      to: to || null,
+      error: sent ? undefined : '邮件发送失败，请检查 SMTP 配置并查看服务端日志'
+    });
+  } catch (err) {
+    
+    logger.warn('测试邮件端点异常', err);
+    response.sendOk(res, {
+      ok: false,
+      to: null,
+      error: String(err && err.message || err || '测试邮件失败')
+    });
+  }
+});
+
+
 
 router.post('/upload/image', upload.imageUpload.single('file'), (req, res, next) => {
   try {
@@ -486,9 +539,9 @@ router.post('/upload/image', upload.imageUpload.single('file'), (req, res, next)
   }
 });
 
-/* ------------------------------ 媒体库 ------------------------------ */
 
-/** 只扫一层子目录（images / covers），避免递归到用户上传的深层目录里 */
+
+
 function listMedia(dir, baseUrl) {
   const out = [];
   let entries;
@@ -532,9 +585,9 @@ router.get('/media', (req, res, next) => {
   }
 });
 
-/* ------------------------------ 数据备份 ------------------------------ */
 
-// admin_user 刻意不导出：里面是 bcrypt 哈希，备份文件一旦外流等于把离线爆破素材送人
+
+
 const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config'];
 
 router.get('/backup', async (req, res, next) => {
@@ -549,7 +602,7 @@ router.get('/backup', async (req, res, next) => {
     }
     response.sendOk(res, {
       generatedAt: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
-      // 说明字段：让拿到文件的人知道为什么没有 admin_user
+      
       excluded: ['admin_user'],
       counts,
       tables

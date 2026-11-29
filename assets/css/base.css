@@ -1,4 +1,4 @@
-/* base.css · 重置与排版 */
+
 *, *::before, *::after { box-sizing: border-box; }
 
 html {
@@ -98,11 +98,11 @@ button { cursor: pointer; }
   border-left: 3px solid var(--rose-pale);
   padding-left: 12px;
   margin-top: 1.8em;
-  /* 无顶栏后只留一屏呼吸空间，与左右栏 sticky 的 --frame-top 对齐 */
+
   scroll-margin-top: 24px;
 }
 .prose h3 { font-size: 17px; }
-.prose img { margin: 1.2em auto; border: 1px solid var(--line); }
+.prose img {margin: 1.2em auto;border: 1px solid var(--line);max-height: 300px;}
 
 .en-label {
   font-family: var(--font-en);

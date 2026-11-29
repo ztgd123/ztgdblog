@@ -3,12 +3,12 @@
 const db = require('../db');
 const errors = require('../errors');
 const markdown = require('../markdown');
-// 与 archiveService 同一套北京时间实现：分组/归类字段要按东八区算，不能截 UTC ISO
+
 const timezone = require('../../assets/js/timezone');
 
-/**
- * 说说只读服务。images_json 是 JSON 列，驱动可能返回字符串或已解析对象，两种都要接住。
- */
+
+
+
 
 function parseImages(value) {
   if (Array.isArray(value)) return value;
@@ -23,12 +23,12 @@ function parseImages(value) {
 
 function toDto(row) {
   const iso = db.toIso(row.published_at) || '';
-  /**
-   * API 输出的 publishedAt 仍是 UTC ISO，由前端统一转北京时间展示；
-   * 服务端只有下面 year 这种"分组/归类"字段按北京时间算——否则 UTC 12/31 16:00 之后
-   * 发布的说说会被归到上一年，右栏 NOTES COUNT 的年份分组就错了。别把 iso 改成北京时间。
-   * 时区换算失败时降级为截 ISO 前 4 位，保证旧数据也能给出一个年份。
-   */
+  
+
+
+
+
+
   const parts = timezone.beijingParts(iso);
   return {
     id: Number(row.id),
@@ -38,8 +38,8 @@ function toDto(row) {
     images: parseImages(row.images_json),
     publishedAt: iso,
     year: parts ? String(parts.year) : iso.slice(0, 4),
-    // 说说是个人的碎碎念，不提供点赞/评论入口，也就不往前端吐这两个互动数字；
-    // 阅读数是纯浏览统计，保留。历史 note 评论数据仍由 commentService 兼容，只是不再展示/引导。
+    
+    
     viewCount: Number(row.view_count) || 0
   };
 }
@@ -51,8 +51,8 @@ async function list(query) {
   const params = [];
 
   if (query.year) {
-    // DB 存的是 UTC；直接取 UTC 年份会把北京时间新年头几小时的说说算到上一年。
-    // 先 +8 小时再取 YEAR，与 toDto 的 year、stats() 的分组口径严格一致。
+    
+    
     where.push('YEAR(DATE_ADD(published_at, INTERVAL 8 HOUR)) = ?');
     params.push(Number.parseInt(query.year, 10) || 0);
   }
@@ -80,7 +80,7 @@ async function list(query) {
   };
 }
 
-/** 按年统计，只算已发布说说；YEAR 同样先 +8 小时，与 list/toDto 口径一致 */
+
 async function stats() {
   const [rows] = await db.query(
     'SELECT YEAR(DATE_ADD(published_at, INTERVAL 8 HOUR)) AS year, COUNT(*) AS count FROM note '
@@ -96,11 +96,11 @@ async function getById(id) {
   return toDto(rows[0]);
 }
 
-/* ============================================================
- * 后台写入侧（T05）
- * 说说只有"文本 + 图片 + 标签"三件事，正文同样走 markdown.render 统一清洗，
- * 与文章共用一套 sanitize 白名单，不另开一套规则。
- * ============================================================ */
+
+
+
+
+
 
 const MAX_CONTENT = 5000;
 const MAX_IMAGES = 9;
@@ -113,7 +113,7 @@ function normalizeStatus(value) {
   return status;
 }
 
-/** 图片只接受本站上传目录或 http(s) 外链，最多 9 张（与九宫格一致） */
+
 function normalizeImages(input) {
   let list = [];
   if (Array.isArray(input)) list = input;
@@ -154,7 +154,7 @@ function buildRow(payload) {
   };
 }
 
-/** 后台列表：含草稿，可按状态过滤 */
+
 async function adminList(query) {
   const q = query || {};
   const page = Math.max(1, Number.parseInt(q.page, 10) || 1);
@@ -200,7 +200,7 @@ async function update(id, payload) {
   const noteId = Number(id) || 0;
   if (!noteId) throw errors.badRequest('说说 id 不合法');
   const row = buildRow(payload);
-  // 计数列不在这里更新：浏览量/点赞数由前台接口维护
+  
   const [result] = await db.query(
     'UPDATE note SET content = ?, content_html = ?, images_json = ?, label = ?, published_at = ?, '
     + 'status = ?, updated_at = ? WHERE id = ?',

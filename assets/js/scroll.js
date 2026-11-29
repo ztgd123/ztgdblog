@@ -1,4 +1,4 @@
-/* scroll.js · 滚动监听源 */
+
 const callbacks = new Set();
 let ticking = false;
 

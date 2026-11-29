@@ -1,4 +1,4 @@
-/* components/searchPanel.js · 搜索面板 */
+
 import api from '../api.js';
 import { debounce, escapeHtml } from '../dom.js';
 import { icon } from '../icons.js';

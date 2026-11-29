@@ -28,10 +28,10 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-/**
- * POST /api/links/apply · 公开友链申请。
- * 只落 pending，前台列表不会出现；同 IP 5 分钟一次，站名/网址重复直接 409。
- */
+
+
+
+
 router.post('/apply', async (req, res, next) => {
   try {
     const hash = ipHash.from(req);

@@ -8,10 +8,10 @@ const response = require('../response');
 
 const router = express.Router();
 
-/**
- * 搜索面板与结果页共用：同时匹配文章标题/正文、说说正文与标签名。
- * 关键词为空直接返回空结构，不做全表扫描；LIKE 通配符先转义再拼占位符。
- */
+
+
+
+
 router.get('/', async (req, res, next) => {
   try {
     const keyword = String(req.query.q || '').trim();

@@ -4,7 +4,7 @@ const express = require('express');
 const articleService = require('../services/articleService');
 const response = require('../response');
 
-/** 注意挂载顺序：recent / by-path / :id/neighbors 必须在根路径 / 之前 */
+
 const router = express.Router();
 
 router.get('/recent', async (req, res, next) => {

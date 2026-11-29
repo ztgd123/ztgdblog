@@ -1,22 +1,22 @@
 'use strict';
 
-/**
- * scripts/check-notes.js · 说说改造专项验收（Node 16.9、零依赖）
- *
- * 这一轮做的是两件事，脚本逐条钉死、避免"改了 A 误伤 B"：
- *   1) 说说去掉点赞/评论：前台卡片、后台列表、API DTO 都不再输出这两个互动数字；
- *      文章侧的点赞/评论必须原样保留。
- *   2) 说说时间的残留 UTC：只有"分组/归类"字段按北京时间算，publishedAt 本身仍是 UTC ISO。
- *
- * 关键原则：测真实现，不抄一份逻辑到测试里自己玩。
- *   - noteService.js 用 vm 加载真实源码，只把 db 换成一个捕获 SQL 的假对象，
- *     toDto() / list() / stats() 跑的都是线上那份代码。
- *   - 前端是 ESM（直接 require 会因 import/export 报错），按源码字符串 + 上下文切片断言。
- *
- * 输出格式沿用 verify-node16.js：PASS/FAIL 计数 + 退出码。
- */
 
-// 加载配置时会因缺 JWT_SECRET 打日志；验收脚本只关心自己的输出，先静音
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 process.env.LOG_LEVEL = 'silent';
 
 const fs = require('fs');
@@ -50,7 +50,7 @@ function mustNotHave(text, needle, msg) {
   if (text.indexOf(needle) !== -1) bad(`${msg}（仍出现 ${JSON.stringify(needle)}）`);
   else ok(msg);
 }
-/** 取两个标记之间的切片；缺标记直接判 FAIL，避免"切空了所以断言通过"的假阳性 */
+
 function slice(text, startMark, endMark, label) {
   const a = text.indexOf(startMark);
   const b = text.indexOf(endMark, a + startMark.length);
@@ -61,32 +61,32 @@ function slice(text, startMark, endMark, label) {
   return text.slice(a, b);
 }
 
-/* ---------------------- 1) 前台说说卡片 ---------------------- */
+
 function checkNotesView() {
   section('1) 前台说说卡片 notes.js：只展示阅读，不展示赞/评论');
   const src = read(P.notes);
-  // 只扫源码里真正参与渲染的部分：注释里提到这两个词无妨，但本轮注释已刻意避开
+  
   mustNotHave(src, 'likeCount', 'notes.js 不再输出 likeCount');
   mustNotHave(src, 'commentCount', 'notes.js 不再输出 commentCount');
   mustHave(src, 'viewCount', 'notes.js 保留 viewCount（纯浏览统计）');
   mustHave(src, '阅读', 'meta 区保留「X 阅读」');
-  // meta 区只剩一个「阅读」span（标签是可选的前置 span），不留互动文字的空 span 或分隔符。
-  // 只扫渲染用的 meta 切片，不扫注释——注释里解释"为什么不显示"时提到这些词是正常的。
+  
+  
   const meta = slice(src, "'<div class=\"meta\">'", "'</div>'", 'meta 区切片');
   if (meta) {
     mustNotHave(meta, '赞', 'meta 区没有残留「赞」文字');
     mustNotHave(meta, '评论', 'meta 区没有残留「评论」文字');
   }
-  // fmt() 已是北京时间，本轮不动；确认它还在，防止误删导致前台退回 UTC 截断
+  
   mustHave(src, 'beijingParts', 'fmt() 仍走北京时间换算，没被改回 UTC');
 }
 
-/* ---------------------- 2) 后台说说列表 ---------------------- */
+
 function checkManageView() {
   section('2) 后台 manage.js：说说表去掉评论列，文章表评论列保留');
   const src = read(P.manage);
 
-  // 用上下文切片，绝不"全文搜 commentCount 然后一刀切"——文章列表必须保留
+  
   const posts = slice(src, 'function postsHtml(data, query) {', '/* ------------------------------ 说说', '文章列表切片');
   const notes = slice(src, 'function notesHtml(data) {', '/* ------------------------------ 评论', '说说列表切片');
   if (!posts || !notes) return;
@@ -100,7 +100,7 @@ function checkManageView() {
   mustHave(posts, 'emptyRow(8,', '文章列表空态仍是 8 列（未误伤）');
 }
 
-/* ---------------------- 3) 文章侧未误伤 ---------------------- */
+
 function checkArticleSide() {
   section('3) 文章侧点赞/评论未误伤');
   const pairs = [
@@ -118,9 +118,9 @@ function checkArticleSide() {
   });
 }
 
-/* ---------------------- 4) noteService 运行时行为 ---------------------- */
+
 function loadNoteServiceWithFakeDb() {
-  // vm 跑真实源码；只替换 ../db 的 query 用于捕获 SQL，其余依赖（含 timezone）用真模块
+  
   const realDb = require(path.join(ROOT, 'server/db.js'));
   const captured = [];
   const fakeDb = {
@@ -130,7 +130,7 @@ function loadNoteServiceWithFakeDb() {
       captured.push(String(sql));
       if (/COUNT\(\*\)/.test(sql)) return Promise.resolve([[{ total: 1 }], []]);
       if (/YEAR\(/.test(sql)) return Promise.resolve([[{ year: 2027, count: 1 }], []]);
-      // 故意喂进互动计数字段：若 toDto 仍透传，下面断言就会抓到
+      
       return Promise.resolve([[
         { id: 1, published_at: '2026-12-31 16:30:00', view_count: 5, like_count: 9, comment_count: 8 }
       ], []]);
@@ -168,7 +168,7 @@ async function checkNoteService() {
   if (dto.year === '2027') ok('跨年边界：UTC 2026-12-31 16:30 的说说 year=2027（北京时间 2027-01-01）');
   else bad(`跨年边界 year 错：期望 '2027'，实际 ${JSON.stringify(dto.year)}`);
 
-  // list/stats 都跑真实函数，SQL 被假 db 捕获，确认用的是北京时间表达式
+  
   await service.list({ year: '2027' });
   await service.stats();
   const allSql = captured.join('\n');
@@ -182,7 +182,7 @@ async function checkNoteService() {
   mustNotHave(source, 'YEAR(published_at)', 'noteService.js 源码无残留 YEAR(published_at)');
   mustHave(source, 'INTERVAL 8 HOUR', 'noteService.js 源码含 INTERVAL 8 HOUR');
   mustHave(source, 'beijingParts', 'toDto 的 year 走 beijingParts');
-  // delete 时清理历史 note 评论是数据完整性，不是新互动入口，不能被顺手删掉
+  
   mustHave(source, "DELETE FROM comment WHERE target_type = 'note'", '删除说说仍清理历史 note 评论（数据兼容保留）');
 }
 

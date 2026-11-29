@@ -1,4 +1,4 @@
-/* router.js · History 路由与生命周期 */
+
 import { wait } from './dom.js';
 import MotionKit from './motion.js';
 import * as store from './store.js';

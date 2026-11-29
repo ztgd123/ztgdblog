@@ -17,7 +17,7 @@ function target(req) {
   return { targetType, targetId };
 }
 
-/** 阅读量：同 IP 同目标 30 分钟内只计一次（Map 快路径 + visit_record 留痕） */
+
 router.post('/view', async (req, res, next) => {
   try {
     const { targetType, targetId } = target(req);
@@ -28,7 +28,7 @@ router.post('/view', async (req, res, next) => {
   }
 });
 
-/** 点赞：uk_dedupe 唯一键保证同 IP 永久唯一，进程重启也不重复 */
+
 router.post('/like', async (req, res, next) => {
   try {
     const { targetType, targetId } = target(req);

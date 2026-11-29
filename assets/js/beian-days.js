@@ -1,4 +1,4 @@
-/* beian-days.js · 备案天数与页脚渲染（UMD） */
+
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory();

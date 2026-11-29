@@ -21,6 +21,7 @@
     "marked": "4.3.0",
     "multer": "2.5.0",
     "mysql2": "3.11.5",
+    "nodemailer": "6.9.16",
     "sanitize-html": "2.13.1"
   },
   "license": "UNLICENSED"

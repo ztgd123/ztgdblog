@@ -1,4 +1,4 @@
-/* dom.js · DOM 工具与时间格式化 */
+
 export function qs(selector, root) {
   return (root || document).querySelector(selector);
 }

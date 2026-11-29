@@ -1,4 +1,4 @@
-/* components/toc.js · 文章页右栏：TOC + RELATED + PROGRESS */
+
 import scroll from '../scroll.js';
 import MotionKit from '../motion.js';
 import { escapeHtml } from '../dom.js';
@@ -30,12 +30,12 @@ function cachePositions(prose) {
     const id = link.getAttribute('data-toc-id');
     const target = prose.querySelector(`[data-toc-id="${id}"]`);
     if (!target) return Number.POSITIVE_INFINITY;
-    // 无顶栏后锚点只留 24px 呼吸空间，与 base.css 的 scroll-margin-top 一致
+    
     return target.getBoundingClientRect().top + (window.scrollY || 0) - 24;
   });
 }
 
-/** M08：只切 .is-active/.on 类名，2px 指示条的 scaleY 交给 CSS 动画，不在回调里读布局 */
+
 function setActive(index) {
   if (index === activeIndex) return;
   activeIndex = index;
@@ -70,7 +70,7 @@ function relatedHtml(neighbors) {
   )).join('');
 }
 
-/** progress 可为 Element / 选择器（外部进度宿主），也可为 true/false 控制 PROGRESS widget 是否出现 */
+
 function resolveProgressHost(value) {
   if (!value || value === true) return null;
   if (typeof value === 'string') return document.querySelector(value);
@@ -119,7 +119,7 @@ export function build(options) {
   activeIndex = -1;
   setActive(0);
 
-  // 守卫标记：rails.js 见到 has-toc 会跳过 store 重绘，避免 TOC 被 config 更新冲掉
+  
   document.body.classList.add('has-toc');
 
   const onClick = (event) => {
@@ -150,7 +150,7 @@ export function build(options) {
 
   unsubscribe = scroll.onScroll(({ y, progress }) => {
     setActive(currentIndex(y));
-    // M09：只写 transform，60ms linear；不在 scroll 回调里读 offsetTop
+    
     const ratio = Number(progress) || 0;
     if (progressBar) progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
     if (progressHost) progressHost.style.transform = `scaleX(${ratio.toFixed(4)})`;

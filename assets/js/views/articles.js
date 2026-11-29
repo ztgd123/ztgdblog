@@ -1,4 +1,4 @@
-/* views/articles.js · 文章列表 */
+
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 import MotionKit from '../motion.js';

@@ -1,4 +1,4 @@
-/* views/articleDetail.js · 文章详情 */
+
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
@@ -37,7 +37,7 @@ export default function createArticleDetail(context) {
     const month = params.month || query.month;
     const day = params.day || query.day;
     let slug = params.slug || query.slug || '';
-    try { slug = decodeURIComponent(slug); } catch (err) { /* 保留原值 */ }
+    try { slug = decodeURIComponent(slug); } catch (err) {  }
     state.article = await api.get('/api/articles/by-path', { year, month, day, slug });
   }
 
@@ -80,7 +80,7 @@ export default function createArticleDetail(context) {
       const a = state.article;
       if (!a) return;
 
-      // 浏览量：同 IP 30min 内重复调用不计，UI 只在真正 +1 时更新
+      
       api.post('/api/stats/view', { targetType: 'article', targetId: a.id })
         .then((res) => {
           if (res.counted) {
@@ -106,8 +106,8 @@ export default function createArticleDetail(context) {
         state.cleanups.push(() => likeBtn.removeEventListener('click', onLike));
       }
 
-      // 文章页右栏切 TOC：把上下篇作为 RELATED、把进度开关传给 PROGRESS widget。
-      // 离开时 destroy() 会连同 has-toc 标记一起清掉，右栏恢复为常驻 widget。
+      
+      
       state.toc = TocController.build({
         tocJson: a.tocJson,
         prose: document.getElementById('articleProse'),

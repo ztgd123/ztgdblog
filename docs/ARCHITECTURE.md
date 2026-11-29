@@ -924,7 +924,7 @@ graph TD
 | A1 | 设计稿 `index.html` 空壳把头像栏放**右侧**，DESIGN_SPEC 2.4/3.2 说是**左常驻栏** | 以 DESIGN_SPEC 为准：桌面端**左栏 186px** 常驻，右栏 158px 标语/TOC；空壳的 `.avatar-rail` class 复用但改 `order/grid-column` 到左侧 | 仅 `layout.css` 一处 |
 | A2 | 文章详情路由 `/:year/:month/:day/:slug` 会与 `/category/:slug`、`/tag/:slug`、`/archive` 等前缀路由冲突 | Router 按「静态前缀路由优先，日期正则 `^\/\d{4}\/\d{2}\/\d{2}\/.+$` 兜底」注册顺序匹配；Express 侧 `/api` 与页面路由分离，无冲突 | 路由表顺序微调 |
 | A3 | M01 离开动画时长未定义（设计只给进入 360ms） | 离开定 180ms（`out-quint` 反向），总切换 ≤540ms；可中断由 `navToken` 保证 | `motion.css` 一个变量 |
-| A4 | 评论是否需要邮件通知 / 站点是否需要 sitemap | 本期**不做**邮件通知与 sitemap，仅站内审核；列为 v1.1 | 新增服务，不影响现有结构 |
+| A4 | 评论是否需要邮件通知 / 站点是否需要 sitemap | sitemap 仍列 v1.1；**邮件通知本期已实现**（SMTP 发信 + 前台回复，见 `docs/ARCH-MAIL-NOTIFY.md`）：新评论北京 08:00/20:00 两次汇总，回复免审核直接公开并即时通知 | 新增服务，不影响现有结构 |
 | A5 | 字数统计口径（中文按字 vs 英文按词） | `wordCount = CJK 字符数 + 英文单词数（正则 [A-Za-z0-9]+ 匹配数）`；`readingMinutes = max(1, ceil(wordCount/300))`；统一在 `metaService` 实现，前端不重复计算 | 一个函数 |
 | A6 | WordPress 图片是本地附件还是外链；是否下载到本地 | 默认**保留原 URL 外链**不下载（避免迁移期大量出站请求与 16.9 网络兼容问题）；若需本地化，后续在 importer 增加可选下载步骤（用 `https.get` 自写，不用全局 fetch） | importer 增一个开关 |
 | A7 | 暗色模式 CSS 变量是否本期就要能切 | 只保证变量结构与 `paper/ink/rose` 可覆盖，**不提供切换入口与完整暗色值**，设计稿 2.1 的暗色值写进注释备用 | 加一份 `tokens-dark.css` |

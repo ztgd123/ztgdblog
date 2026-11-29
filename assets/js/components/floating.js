@@ -1,4 +1,4 @@
-/* components/floating.js · 浮动工具栏 */
+
 import scroll from '../scroll.js';
 import MotionKit from '../motion.js';
 import { icon } from '../icons.js';
@@ -12,7 +12,7 @@ function ensureRoot() {
   root.className = 'floating';
   root.id = 'floatingTools';
   root.setAttribute('aria-label', '浮动工具栏');
-  // M09：v1 顶栏进度条已删，这里补一根 scaleX 细条；文字百分比仍是 #floatProgress，id 不变
+  
   root.innerHTML = '<button class="float-btn" type="button" data-float="progress" aria-label="阅读进度">'
     + '<span class="float-progress" id="floatProgress">0%</span>'
     + '<span class="float-bar" aria-hidden="true"><i id="floatProgressBar"></i></span></button>'

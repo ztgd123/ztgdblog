@@ -1,4 +1,4 @@
-/* admin.js · 后台独立引导与守卫 */
+
 import api from './api.js';
 import { Router } from './router.js';
 import * as store from './store.js';
@@ -26,7 +26,7 @@ const MENU = Object.freeze([
 let currentUser = null;
 let booted = false;
 
-/* 样式按需注入 */
+
 
 function injectAdminCss() {
   if (qs('#adminStyles')) return;
@@ -37,7 +37,7 @@ function injectAdminCss() {
   document.head.appendChild(link);
 }
 
-/* 提示条 */
+
 
 function toastHost() {
   let host = qs('#adminToast');
@@ -64,7 +64,7 @@ function showToast(message, type) {
   }, type === 'error' ? 4200 : 2400);
 }
 
-/* 外壳 */
+
 
 function shellHtml(activeKey, bodyHtml, user) {
   const items = MENU.map((item, index) => {
@@ -119,7 +119,7 @@ function wrapView(view, activeKey, user) {
   };
 }
 
-/* 登录守卫 */
+
 
 async function ensureUser(force) {
   if (currentUser && !force) return currentUser;
@@ -145,7 +145,7 @@ function guarded(factory, activeKey) {
   };
 }
 
-/* 路由注册 */
+
 
 function registerAdminRoutes() {
   adminRouter.register('/admin/login', createLogin, 'login');
@@ -166,7 +166,7 @@ function registerAdminRoutes() {
   adminRouter.setFallback((context) => guarded(createDashboard, 'dashboard')(context));
 }
 
-/* 全局事件 */
+
 
 function bindGlobalEvents() {
   document.addEventListener('click', (event) => {
@@ -204,7 +204,7 @@ function bindGlobalEvents() {
   });
 }
 
-/* 启动 */
+
 
 export function bootAdmin() {
   if (booted) return;

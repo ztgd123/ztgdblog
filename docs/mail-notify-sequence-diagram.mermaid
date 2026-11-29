@@ -1,0 +1,107 @@
+%% 邮件通知与回复功能 · 三张时序图（从 docs/ARCH-MAIL-NOTIFY.md 抽取）
+
+%% ===== 图 1：评论提交（顶层 pending / 回复 approved） =====
+sequenceDiagram
+    autonumber
+    participant U as 访客浏览器
+    participant C as CommentsComponent
+    participant R as routes/comments.js
+    participant S as CommentService
+    participant D as DB(config/comment)
+    participant P as ReplyPolicy
+    participant M as MailService
+
+    U->>C: 点击「回复 XXX」/ 填写表单
+    C->>C: 记录 replyTo={id,name}，payload.parentId=id
+    C->>R: POST /api/comments (含 parentId?)
+    R->>R: ratelimit.allowComment(ipHash)
+    R->>S: create(payload, ipHash)
+    S->>S: 校验 targetType/targetId/昵称/正文
+    alt parentId 非空（回复）
+        S->>D: SELECT 父评论(author_name,email,status,target)
+        S->>S: status = 'approved'
+    else 顶层评论
+        S->>S: status = 'pending'
+    end
+    S->>D: INSERT comment (status=?, parent_id=?)
+    S-->>R: {id,status,isReply}
+    R-->>C: 200 {code:0,data:{id,status,isReply}}
+    C->>C: tip = isReply ? '回复已发布' : '已提交，审核通过后显示'
+    C->>R: GET /api/comments（reload，按 parentId 建树）
+    opt 回复且父有效且非 spam
+        S-->>M: fire-and-forget sendReplyNotification(...)（不 await）
+        M->>D: 读 smtp_* 配置
+        alt 配置齐全且开关开
+            M->>P: shouldNotifyReply(parent, reply)
+            alt 信息不一致且父邮箱非空
+                P-->>M: true
+                M->>M: 生成正文(纯文本/北京时间/站点名)
+                M->>M: transporter.sendMail()（失败重试 1 次）
+            else 追评/无邮箱
+                P-->>M: false（跳过发信）
+            end
+        else 未配置/关闭
+            M->>M: debug 日志，静默跳过
+        end
+        M->>M: 异常统一 catch -> logger.warn，绝不外抛
+    end
+
+%% ===== 图 2：定时汇总（北京 08:00 / 20:00） =====
+sequenceDiagram
+    autonumber
+    participant T as setTimer(自调度)
+    participant SCH as MailScheduler
+    participant D as DB(config/comment)
+    participant M as MailService
+    participant B as 博主邮箱
+
+    Note over T,SCH: server.js listen 后 start()：计算下一 UTC 00:00/12:00（=北京 08/20 点）
+    T->>SCH: 到点触发 runSlotOnce()
+    SCH->>SCH: 计算 slotKey=北京YYYY_MM_DD_HH
+    SCH->>D: BEGIN; INSERT config(mail_state_claim_<slotKey>)
+    alt UNIQUE 冲突（已被领取/另一实例）
+        D-->>SCH: ER_DUP_ENTRY
+        SCH->>SCH: ROLLBACK，跳过本次（幂等：绝不重复发）
+    else 领取成功
+        SCH->>D: SELECT value FROM config WHERE key=mail_state_last_id
+        D-->>SCH: lastId
+        SCH->>D: SELECT pending 评论 WHERE id>lastId (JOIN article/note 取标题) ORDER BY id LIMIT 500
+        D-->>SCH: comments[]
+        SCH->>D: UPDATE mail_state_last_id = max(id)（先推进水位，at-most-once）
+        SCH->>D: COMMIT
+        alt comments 非空且开关开且配置齐全且 mail_notify_to 存在
+            SCH->>M: sendDigest(comments)
+            M->>M: digestBody()：北京时间/昵称/目标/纯文本正文
+            M->>B: transporter.sendMail()（失败重试 1 次）
+            B-->>M: 投递结果
+        else 空/关闭/缺配置/缺收件人
+            SCH->>SCH: debug 日志，跳过发信
+        end
+    end
+    SCH->>T: 计算并注册下一个槽位（12h 后）
+
+%% ===== 图 3：回复发信（信息一致判定） =====
+sequenceDiagram
+    autonumber
+    participant M as MailService
+    participant D as DB(config)
+    participant P as ReplyPolicy
+    participant V as 被回复者邮箱
+
+    M->>M: sendReplyNotification({parent, reply, targetTitle})
+    M->>D: 读 smtp_* + mail_reply_notify_enabled
+    alt 未配置 或 开关关闭 或 父评论 spam/不存在
+        M->>M: 静默跳过（debug）
+    else 可发
+        M->>P: shouldNotifyReply(parent, reply)
+        Note over P: 两边都有邮箱：trim+小写相同 且 昵称相同 → 追评(false)<br/>任一边无邮箱：只比昵称<br/>只与直接父评论比较
+        alt 信息不一致（=回复）且 parent.author_email 非空
+            P-->>M: true
+            M->>M: replyBody()：固定文案+站点名+《标题》+纯文本+昵称
+            M->>V: from=smtp_user，to=parent.author_email
+            V-->>M: 结果
+        else 追评 或 父无邮箱
+            P-->>M: false → 跳过
+        end
+    end
+    M->>M: 全程 try/catch，失败仅 logger.warn

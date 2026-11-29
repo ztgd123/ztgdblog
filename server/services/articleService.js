@@ -7,11 +7,11 @@ const markdown = require('../markdown');
 const metaService = require('./metaService');
 const timezone = require('../../assets/js/timezone');
 
-/**
- * 文章只读服务。
- * DB 行 -> API JSON 的映射全部在这里显式完成（snake_case -> camelCase），
- * 不让 Service 以外的地方看到数据库字段，满足 §7.1 命名规范。
- */
+
+
+
+
+
 
 const SUMMARY_FIELDS = `
   a.id, a.title, a.slug, a.url_key, a.published_at, a.summary, a.cover_url,
@@ -20,7 +20,7 @@ const SUMMARY_FIELDS = `
 `;
 const FROM = ' FROM article a LEFT JOIN category c ON c.id = a.category_id ';
 
-/** 转义 LIKE 通配符，防止用户输入里的 % / _ 变成全表匹配 */
+
 function likeLiteral(keyword) {
   return String(keyword || '')
     .replace(/\\/g, '\\\\')
@@ -28,7 +28,7 @@ function likeLiteral(keyword) {
     .replace(/_/g, '\\_');
 }
 
-/** 一次查回这批文章的标签，避免卡片循环里逐条查库（N+1） */
+
 async function loadTags(articleIds) {
   if (!articleIds.length) return new Map();
   const marks = articleIds.map(() => '?').join(',');
@@ -73,7 +73,7 @@ async function fillTags(items) {
   return items.map((row) => toSummary(row, map.get(Number(row.id)) || []));
 }
 
-/** 分页列表；categorySlug / tagSlug / keyword 可叠加 */
+
 async function list(query) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const pageSize = Math.min(50, Math.max(1, Number.parseInt(query.pageSize, 10) || 10));
@@ -85,7 +85,7 @@ async function list(query) {
     params.push(String(query.categorySlug));
   }
   if (query.tagSlug) {
-    // 用 EXISTS 子查询而不是 JOIN，避免同一文章命中多标签时 total 被放大
+    
     where.push('EXISTS (SELECT 1 FROM article_tag at JOIN tag t ON t.id = at.tag_id '
       + 'WHERE at.article_id = a.id AND t.slug = ?)');
     params.push(String(query.tagSlug));
@@ -106,7 +106,7 @@ async function list(query) {
     params.concat([pageSize, (page - 1) * pageSize])
   );
   const items = await fillTags(rows);
-  // Service 只返回裸分页数据，由 Route 统一 response.sendOk 包 {code,data,message}
+  
   return {
     list: items,
     total,
@@ -116,7 +116,7 @@ async function list(query) {
   };
 }
 
-/** 左栏 UPDATE：最近 limit 篇，只给 MM.DD + 标题 + url */
+
 async function recent(limit) {
   const size = Math.min(20, Math.max(1, Number.parseInt(limit, 10) || 5));
   const [rows] = await db.query(
@@ -125,14 +125,14 @@ async function recent(limit) {
     [size]
   );
   return rows.map((row) => ({
-    // 与前端 dom.formatMonthDay 同一口径（北京时间），避免服务端渲染的日期和卡片差一天
+    
     date: timezone.formatMonthDay(db.toIso(row.published_at)),
     title: row.title,
     url: slug.publicUrl(row.url_key)
   }));
 }
 
-/** 详情：中文参数由 query 传入更稳，按规范 url_key 精确命中 */
+
 async function getByPath(year, month, day, articleSlug) {
   const y = String(year || '');
   const m = String(month || '').padStart(2, '0');
@@ -149,7 +149,7 @@ async function getByPath(year, month, day, articleSlug) {
   if (!rows.length) throw errors.notFound('文章不存在');
 
   const tags = await loadTags([Number(rows[0].id)]);
-  // 局部变量名不能叫 neighbors：与同名函数声明冲突会落入 TDZ
+  
   const adjacent = await neighbors(Number(rows[0].id), rows[0].published_at);
   let toc = [];
   try {
@@ -171,7 +171,7 @@ async function getByPath(year, month, day, articleSlug) {
   });
 }
 
-/** 上一篇 = 更早，下一篇 = 更新；按 published_at,id 双键保证同秒也有稳定顺序 */
+
 async function neighbors(id, publishedAt) {
   const articleId = Number(id);
   if (!articleId) return { prev: null, next: null };
@@ -202,7 +202,7 @@ async function neighbors(id, publishedAt) {
   return { prev: pack(prevRows[0]), next: pack(nextRows[0]) };
 }
 
-/** 供 RSS / route-exists 复用：只取必要列，不查标签 */
+
 async function findPublished(urlKey) {
   const [rows] = await db.query(
     'SELECT id, title, url_key, published_at FROM article WHERE url_key = ? AND status = ? LIMIT 1',
@@ -211,11 +211,11 @@ async function findPublished(urlKey) {
   return rows[0] || null;
 }
 
-/* ============================================================
- * 后台写入侧（T05）
- * 后台与前台共用同一套 slug / markdown / meta 逻辑：
- * 字数、阅读时长、TOC 只在这里算一次并落库，前台详情与编辑器预览读同一份结果。
- * ============================================================ */
+
+
+
+
+
 
 const STATUSES = ['draft', 'published'];
 const MAX_TITLE = 200;
@@ -229,11 +229,11 @@ function normalizeStatus(value) {
   return status;
 }
 
-/**
- * 解析发布时间为 MySQL DATETIME 字符串。
- * 无时区后缀的 ISO 串按 UTC 解释，与 DB 的 DATETIME(UTC) 语义一致；
- * 空值取当前 UTC 时间（草稿也要有 published_at，否则 url_key 无法生成）。
- */
+
+
+
+
+
 function parseUtcDateTime(value) {
   if (value === undefined || value === null || value === '') return db.utcNow();
   const raw = String(value).trim().replace(' ', 'T');
@@ -243,7 +243,7 @@ function parseUtcDateTime(value) {
   return date.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, '');
 }
 
-/** 封面只允许本站上传目录或 http(s) 外链，堵住 javascript: / data: 这类可执行 URL */
+
 function normalizeCover(value) {
   const url = String(value === undefined || value === null ? '' : value).trim().slice(0, 500);
   if (!url) return '';
@@ -252,7 +252,7 @@ function normalizeCover(value) {
   throw errors.badRequest('封面地址必须以 /uploads/ 或 http(s):// 开头');
 }
 
-/** 标签入参既接受数组也接受逗号分隔字符串，去重后最多 12 个 */
+
 function normalizeTags(input) {
   let list = [];
   if (Array.isArray(input)) list = input;
@@ -270,7 +270,7 @@ function normalizeTags(input) {
   return result.slice(0, 12);
 }
 
-/** 摘要留空时从正文纯文本截 120 字，避免卡片空白 */
+
 function buildSummary(input, contentHtml) {
   const given = String(input === undefined || input === null ? '' : input).trim();
   if (given) return given.slice(0, MAX_SUMMARY);
@@ -278,10 +278,10 @@ function buildSummary(input, contentHtml) {
   return plain.slice(0, 120);
 }
 
-/**
- * url_key 唯一化。
- * excludeId 用于更新场景：自己占着的 url_key 不算冲突，否则每次保存都会多一个 -2 后缀。
- */
+
+
+
+
 async function uniqueUrlKey(publishedAt, desiredSlug, excludeId) {
   const base = slug.buildUrlKey(publishedAt, desiredSlug);
   return slug.dedupe(base, async (candidate) => {
@@ -291,7 +291,7 @@ async function uniqueUrlKey(publishedAt, desiredSlug, excludeId) {
   });
 }
 
-/** 分类既接受 id 也接受 slug；两者都为空表示未分类 */
+
 async function resolveCategory(categoryId, categorySlug) {
   const id = Number.parseInt(categoryId, 10);
   if (Number.isFinite(id) && id > 0) {
@@ -306,11 +306,11 @@ async function resolveCategory(categoryId, categorySlug) {
   return Number(rows[0].id);
 }
 
-/** 按 slug 或名字找标签，找不到就建一个；slug 冲突时追加 -2、-3 */
+
 async function ensureTag(conn, name) {
   let base = slug.normalizeSlug(name);
   if (!base) {
-    // 全标点之类的名字 normalizeSlug 会清空，用十六进制兜底保证 slug 非空且稳定
+    
     base = `tag-${Buffer.from(name, 'utf8').toString('hex').slice(0, 32)}`;
   }
   const [existing] = await conn.query(
@@ -332,7 +332,7 @@ async function ensureTag(conn, name) {
   return Number(result.insertId);
 }
 
-/** 全量替换文章标签：先清空再写，保证编辑器里删掉的标签真的消失 */
+
 async function syncTags(conn, articleId, names) {
   await conn.query('DELETE FROM article_tag WHERE article_id = ?', [articleId]);
   for (let i = 0; i < names.length; i += 1) {
@@ -344,7 +344,7 @@ async function syncTags(conn, articleId, names) {
   }
 }
 
-/** 统一把入参整理成可落库的一行，create 与 update 共用，避免两处校验漂移 */
+
 async function buildRow(payload, excludeId) {
   const data = payload || {};
   const title = String(data.title === undefined || data.title === null ? '' : data.title).trim().slice(0, MAX_TITLE);
@@ -358,7 +358,7 @@ async function buildRow(payload, excludeId) {
   const rendered = markdown.render(contentMd);
   const meta = metaService.compute(contentMd);
 
-  // slug 优先级：手填 > 标题 > 时间戳兜底；中文标题可直接做 slug（slug.js 保留 Unicode）
+  
   const desiredSlug = slug.normalizeSlug(data.slug)
     || slug.normalizeSlug(title)
     || `post-${Date.now()}`;
@@ -366,7 +366,7 @@ async function buildRow(payload, excludeId) {
 
   return {
     title,
-    // url_key 尾段才是真正的 slug（可能带 -2 后缀），按它回填保证 slug 与 url_key 一致
+    
     slugValue: urlKey.split('/').slice(3).join('/'),
     urlKey,
     publishedAt,
@@ -384,7 +384,7 @@ async function buildRow(payload, excludeId) {
   };
 }
 
-/** 后台列表：与前台 list 的区别是不过滤 status，且能按状态筛选 */
+
 async function adminList(query) {
   const q = query || {};
   const page = Math.max(1, Number.parseInt(q.page, 10) || 1);
@@ -442,7 +442,7 @@ async function adminList(query) {
   };
 }
 
-/** 编辑器回填：必须给 content_md，不能只给渲染后的 HTML */
+
 async function adminGet(id) {
   const articleId = Number(id) || 0;
   if (!articleId) throw errors.badRequest('文章 id 不合法');
@@ -513,8 +513,8 @@ async function update(id, payload) {
   const row = await buildRow(payload, articleId);
 
   await db.withTransaction(async (conn) => {
-    // 刻意不更新 view_count / like_count / comment_count / created_at：
-    // 这些是运行时统计与创建时间，后台保存正文不应把它们清零或改写
+    
+    
     await conn.query(
       'UPDATE article SET title = ?, slug = ?, url_key = ?, published_at = ?, category_id = ?, '
       + 'summary = ?, content_md = ?, content_html = ?, toc_json = ?, word_count = ?, '
@@ -542,7 +542,7 @@ async function update(id, payload) {
 async function remove(id) {
   const articleId = Number(id) || 0;
   if (!articleId) throw errors.badRequest('文章 id 不合法');
-  // article_tag 有 ON DELETE CASCADE，标签关联会跟着清掉；评论没有外键，需要显式删
+  
   const [result] = await db.query('DELETE FROM article WHERE id = ?', [articleId]);
   if (!result.affectedRows) throw errors.notFound('文章不存在');
   await db.query("DELETE FROM comment WHERE target_type = 'article' AND target_id = ?", [articleId]);
@@ -557,7 +557,7 @@ module.exports = {
   findPublished,
   toSummary,
   likeLiteral,
-  // ---- 后台写入侧（T05）----
+  
   adminList,
   adminGet,
   create,

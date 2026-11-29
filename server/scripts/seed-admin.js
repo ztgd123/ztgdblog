@@ -8,10 +8,10 @@ const config = require('../config');
 const db = require('../db');
 const logger = require('../logger');
 
-/**
- * 交互式创建/重置管理员。
- * 宝塔 SSH 场景用交互式；CI/自动化用 --username / --password 或同名环境变量，避免卡在 stdin。
- */
+
+
+
+
 
 function argValue(name) {
   const idx = process.argv.indexOf(`--${name}`);
@@ -52,10 +52,10 @@ async function main() {
   if (!username || username.length > 64) throw new Error('用户名长度必须在 1~64 之间');
   if (!password || password.length < 8) throw new Error('密码长度至少 8 位');
 
-  // bcryptjs 的 saltRounds=10 在 Node 16.9 上约 80ms，个人站足够；再高只会拖慢登录
+  
   const hash = bcrypt.hashSync(password, 10);
 
-  // 用参数占位重写密码，不用 VALUES()：后者在 MySQL 8.4 已被标记为废弃
+  
   const [result] = await db.query(
     'INSERT INTO admin_user (username, password_hash) VALUES (?, ?) '
     + 'ON DUPLICATE KEY UPDATE password_hash = ?, last_login_at = NULL',

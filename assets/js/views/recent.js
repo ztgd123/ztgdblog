@@ -1,12 +1,12 @@
-/* views/recent.js · 最近更新 */
+
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 
-/* ===== PURE-START =====
- * 以下纯函数无 DOM 依赖，scripts/check-menu-cleanup.js 会抽取这段源码用 vm 执行做逻辑回归。
- * 沙箱只注入 escapeHtml；勿在此区块引用 import 之外的模块作用域变量。
- */
+
+
+
+/* ===== PURE-START ===== */
 
 function normalizeUrl(value) {
   const raw = value === null || value === undefined ? '' : String(value);

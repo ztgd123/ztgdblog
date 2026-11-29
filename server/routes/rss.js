@@ -3,10 +3,10 @@
 const config = require('../config');
 const articleService = require('../services/articleService');
 
-/**
- * RSS 2.0 输出（最近 20 篇 published）。
- * 所有文本必须 XML 转义，否则文章标题里的 & / < 会让阅读器解析失败。
- */
+
+
+
+
 function xml(value) {
   return String(value === null || value === undefined ? '' : value)
     .replace(/&/g, '&amp;')
@@ -16,11 +16,11 @@ function xml(value) {
     .replace(/'/g, '&apos;');
 }
 
-/**
- * RFC822 时间必须用 UTC 输出（形如 'Thu, 19 Nov 2026 16:00:00 GMT'）。
- * 阅读器按 GMT 自行换算到本地时区，所以这里与展示层用北京时间没有关系——
- * 若为了"看起来是北京时间"而改成本地时间，订阅端会整体偏移 8 小时。
- */
+
+
+
+
+
 function rfc822(iso) {
   const date = new Date(String(iso || '').replace(' ', 'T'));
   if (Number.isNaN(date.getTime())) return new Date().toUTCString();
@@ -70,6 +70,6 @@ module.exports = async function rss(req, res, next) {
   }
 };
 
-// 暴露给单测
+
 module.exports.xml = xml;
 module.exports.rfc822 = rfc822;

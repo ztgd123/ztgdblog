@@ -1,10 +1,10 @@
 'use strict';
 
-/**
- * 极简分级日志，零依赖。
- * 用 process.stdout/stderr 直接写，避免 console 在各版本 Node 上的差异；
- * 错误走 stderr 便于 PM2 / 宝塔把错误单独收集到 pm2-error.log。
- */
+
+
+
+
+
 
 const LEVELS = Object.freeze({
   debug: 10,
@@ -22,7 +22,7 @@ function resolveLevel() {
 let currentLevel = resolveLevel();
 
 function timestamp() {
-  // toISOString 输出 UTC，与 DB 存 UTC 的约定一致，排查跨时区问题不会错位
+  
   return new Date().toISOString();
 }
 

@@ -1,4 +1,4 @@
-/* icons.js · 内联 SVG 图标 */
+
 const PATHS = Object.freeze({
   search: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5 21 21" stroke-linecap="round"/>',
   close: '<path d="M5 5 19 19M19 5 5 19" stroke-linecap="round"/>',

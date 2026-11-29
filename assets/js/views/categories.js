@@ -1,12 +1,12 @@
-/* views/categories.js · 分类列表 */
+
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 
-/* ===== PURE-START =====
- * 以下纯函数无 DOM 依赖，scripts/check-category-page.js 会抽取这段源码用 vm 执行做逻辑回归。
- * 勿在此区块引用 import 之外的模块作用域变量（沙箱只注入 escapeHtml）。
- */
+
+
+
+/* ===== PURE-START ===== */
 
 function toCount(value) {
   const n = Number(value);

@@ -1,0 +1,110 @@
+%% 邮件通知与回复功能 · 类图（从 docs/ARCH-MAIL-NOTIFY.md 抽取）
+classDiagram
+    class MailConstants {
+        +String MAIL_SITE_NAME
+        +String SMTP_PASS_MASK
+        +Object CONFIG_KEYS
+        +Array SLOT_UTC_HOURS
+        +String STATE_KEY_PREFIX
+    }
+    class MailTemplates {
+        +digestSubject(count) String
+        +digestBody(comments) String
+        +replySubject() String
+        +replyBody(replyName, replyHtml, targetTitle) String
+        +htmlToPlainText(html) String
+        +beijingTime(iso) String
+    }
+    class SmtpConfig {
+        +String host
+        +Number port
+        +Boolean secure
+        +String user
+        +String pass
+        +String fromName
+        +String notifyTo
+        +Boolean commentEnabled
+        +Boolean replyEnabled
+    }
+    class MailService {
+        +loadSmtpConfig() SmtpConfig
+        +isEnabled() Boolean
+        -buildTransport(cfg) Transporter
+        -sendWithRetry(mailOptions) Promise
+        +sendReplyNotification(ctx) Promise
+        +sendDigest(comments) Promise
+        +sendTest(to) Promise~Boolean~
+    }
+    class ReplyPolicy {
+        +isSameAuthor(nameA, emailA, nameB, emailB) Boolean
+        +shouldNotifyReply(parent, reply) Boolean
+        -normName(s) String
+        -normEmail(s) String
+    }
+    class MailScheduler {
+        -Object timer
+        -Boolean running
+        +start() void
+        +stop() void
+        +runSlotOnce() Promise
+        -nextSlotDelayMs(now) Number
+        -claimSlot(slotKey) Boolean
+        -readWatermark() Number
+        -advanceWatermark(maxId) void
+    }
+    class CommentService {
+        +create(payload, ipHash) Object
+        +pendingForDigest(lastId) Array
+        +recount(targetType, targetId) Number
+        +list(targetType, targetId, page) Object
+    }
+    class Comment {
+        +BigInt id
+        +String targetType
+        +BigInt targetId
+        +BigInt parentId
+        +String authorName
+        +String authorEmail
+        +String content
+        +String status
+        +Date createdAt
+    }
+    class ConfigStore {
+        +get(key) String
+        +set(key, value, type) void
+        +insertIfAbsent(key, value) Boolean
+    }
+    class SiteRoute {
+        +PUBLIC_SITE_KEYS Set
+        +buildSite(rows) Object
+        +publicSite(site) Object
+    }
+    class AdminRoute {
+        +getConfig() Object
+        +putConfig(items) Object
+        +mailTest() Object
+        -maskIfSecret(key, row) Object
+    }
+    class CommentsComponent {
+        +mount(options) Object
+        -itemHtml(comment) String
+        -buildTree(list) Array
+        -onReplyClick(id, name) void
+        -onSubmit(event) void
+    }
+
+    MailService --> MailConstants : 读取键名/常量
+    MailService --> MailTemplates : 生成主题与正文
+    MailService --> SmtpConfig : 构建 transporter
+    MailService --> ConfigStore : 读配置
+    MailScheduler --> MailService : 触发发信
+    MailScheduler --> ConfigStore : 槽位占位/水位
+    MailScheduler --> CommentService : pendingForDigest()
+    ReplyPolicy ..> Comment : 比较父子作者信息
+    CommentService --> ReplyPolicy : shouldNotifyReply()
+    CommentService --> MailService : 回复异步通知
+    CommentService --> Comment : 读写
+    SiteRoute --> MailConstants : 敏感键白名单排除
+    AdminRoute --> MailService : sendTest()
+    AdminRoute --> ConfigStore : 脱敏读写
+    CommentsComponent --> Comment : 树渲染 + parentId

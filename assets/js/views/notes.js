@@ -1,11 +1,11 @@
-/* views/notes.js · 说说页 */
+
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 
-/* v2：原来的右栏 NOTES COUNT 改写逻辑已删除。
-   右栏由 rails.js 常驻渲染，任何 view 改写它都会让切页时右栏闪一下，
-   还会与文章页 toc.js 的 has-toc 守卫互相覆盖。 */
+
+
+
 function fmt(iso) {
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
   const parts = lib && typeof lib.beijingParts === 'function' ? lib.beijingParts(iso) : null;
@@ -21,11 +21,11 @@ function fmt(iso) {
   return `${m[1]}.${m[2]}.${m[3]}${m[4] ? ` ${m[4]}:${m[5]}` : ''}`;
 }
 
-/**
- * 说说只是个人碎碎念，不提供点赞/评论入口，meta 也就不显示那两个互动数字，
- * 免得成了没有来源的虚数；阅读数是纯浏览统计，保留。
- * 这样 meta 里只剩「（标签）+ X 阅读」，不会留下空 span 或多余分隔符。
- */
+
+
+
+
+
 function noteCard(note) {
   const images = (note.images || []).map((src) => (
     `<img class="note-image" src="${escapeHtml(src)}" alt="" loading="lazy">`
@@ -72,7 +72,7 @@ export default function createNotes() {
 
   return {
     async render() {
-      // /api/notes/stats 现在由左栏计数聚合统一取，本页不再重复请求
+      
       await fetchPage();
       return '<section class="notes-view">'
         + '<h2 class="page-title">NOTES</h2>'

@@ -3,7 +3,7 @@
 const db = require('../db');
 const errors = require('../errors');
 
-/** 与 link.status 枚举保持一致；后台手动改状态也走这里，杜绝拼 SQL 绕过白名单 */
+
 const STATUSES = ['pending', 'active', 'hidden', 'rejected'];
 
 function normalizeStatus(value) {
@@ -18,11 +18,11 @@ function text(value, max, label, min) {
   return raw;
 }
 
-/**
- * 友链 / Logo / RSS 地址统一归一化。
- * 只收 http(s)，并挡掉本机与内网地址：申请接口是公开的，不能让填写人拿
- * http://127.0.0.1 之类的地址骗过「站点可访问」这一基本门槛。
- */
+
+
+
+
+
 function httpUrl(value, label) {
   const raw = String(value === null || value === undefined ? '' : value).trim();
   if (!/^https?:\/\//i.test(raw)) throw errors.badRequest(`${label}必须以 http(s):// 开头`);
@@ -59,7 +59,7 @@ function toAdminDto(row) {
   };
 }
 
-/** 前台申请：一律落 pending；同名或同网址已显示/待审核时直接拒绝，避免重复占位 */
+
 async function createApplication(payload) {
   const data = payload || {};
   const name = text(data.name, 64, '站名', 2);

@@ -1,10 +1,10 @@
-/* views/about.js · 关于页 */
+
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 
-/* v2：本 view 不再改写右栏 DOM。
-   三个理由：① 右栏必须常驻，任何 view 改写它都会破坏「中栏唯一变化」；
-   ② 与文章页 toc.js 的 has-toc 守卫会互相踩踏；③ 120px 大头像违反「头像全站仅一枚」。 */
+
+
+
 function asArray(value) {
   if (Array.isArray(value)) return value;
   if (typeof value === 'string' && value) {

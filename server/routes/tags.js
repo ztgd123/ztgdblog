@@ -6,7 +6,7 @@ const response = require('../response');
 
 const router = express.Router();
 
-/** 标签云按已发布文章命中数降序，0 篇的标签也保留（后台新建后前台可见） */
+
 router.get('/', async (req, res, next) => {
   try {
     const [rows] = await db.query(

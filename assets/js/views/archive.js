@@ -1,4 +1,4 @@
-/* views/archive.js · 归档页 */
+
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
@@ -14,8 +14,8 @@ export default function createArchive() {
       state.total = state.groups.reduce((sum, year) => sum + year.count, 0);
       const years = state.groups.length;
 
-      // v2：年份跳转从右栏移入中栏顶部。右栏是全站常驻的索引 widget，
-      // 不再由本 view 改写右栏（那会破坏 has-toc 守卫与「中栏唯一变化」）。
+      
+      
       const jumps = state.groups.map((group) => (
         `<a href="#year-${group.year}" data-year="${group.year}">${group.year} · ${group.count}</a>`
       )).join('');

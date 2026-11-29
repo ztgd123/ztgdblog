@@ -1,12 +1,12 @@
-/* tokens.css · 设计变量 */
+
 :root {
-  /* 色彩 */
+
   --paper: url(../img/bg.jpg);
   --paper-deep: #EAE3D5;
   --white: #FBF8F1;
   --ink: #4A3B32;
   --ink-soft: #7A6A5D;
-  /* 对齐 design-v2.html / DESIGN_SPEC.md v2.0 的主色：现值 #9b6d5f 偏暗 */
+
   --rose: #B98A76;
   --rose-deep: #9C6F5C;
   --rose-pale: #D9BEAF;
@@ -31,19 +31,19 @@
   --paper-a70: rgba(243, 239, 230, .7);
   --gold-a45: rgba(198, 162, 98, .45);
 
-  /* 字体 */
+
   --font-zh-title: "Songti SC", "Noto Serif SC", Georgia, serif;
   --font-zh-body: "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-en: Georgia, serif;
   --font-code: Consolas, monospace;
 
-  /* 缓动 */
+
   --ease-standard: cubic-bezier(.2, 0, 0, 1);
   --ease-out-quint: cubic-bezier(.22, 1, .36, 1);
   --ease-in-out-quart: cubic-bezier(.76, 0, .24, 1);
   --ease-out-back: cubic-bezier(.34, 1.56, .64, 1);
 
-  /* 栅格 v2：无顶栏后 --topbar-h 不再参与布局，改用 --frame-top 作 sticky 偏移 */
+
   --rail-left: 196px;
   --rail-right: 208px;
   --canvas-max: 1440px;
@@ -52,7 +52,7 @@
   --canvas-pad-x: 30px;
   --avatar-sm: 38px;
 
-  /* 时长：按 DESIGN_SPEC.md v2.0 第 5.3 节 M01–M13 重新编号 */
+
   --dur-m01: 360ms;
   --dur-leave: 180ms;
   --dur-m02: 480ms;
@@ -60,9 +60,9 @@
   --dur-m04: 280ms;
   --dur-m05: 420ms;
   --dur-m06: 260ms;
-  --dur-m07: 480ms;       /* 列表卡片入场的历史别名，M07 现为竖排标语 7s */
+  --dur-m07: 480ms;
   --dur-m08: 260ms;
-  --dur-m08-out: 160ms;   /* fadeOut 专用，与 M08 指示条无关 */
+  --dur-m08-out: 160ms;
   --dur-m09: 60ms;
   --dur-m10: 180ms;
   --dur-m11: 400ms;
@@ -80,6 +80,6 @@
   --dur-stagger-out: 30ms;
   --dur-loop-slogan: 7s;
 
-  /* 纸纹 */
+
   --grain-opacity: .06;
 }

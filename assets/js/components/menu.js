@@ -1,4 +1,4 @@
-/* components/menu.js · 全屏分栏菜单 */
+
 import MotionKit from '../motion.js';
 import * as store from '../store.js';
 import { resolveUrl } from './siteIdentity.js';
@@ -104,8 +104,8 @@ function close() {
 
 export function initMenu() {
   overlay = document.getElementById('menuOverlay');
-  // v2：触发器从顶栏菱形按钮换成左栏「全部栏目」文字项。
-  // 用 button 而非设计稿的 a href="#"，既不会被 router 的 a[data-link] 拦截，语义也更准。
+  
+  
   trigger = document.getElementById('menuEntry');
   columnsHost = document.getElementById('menuColumns');
   if (!overlay || !trigger) return;

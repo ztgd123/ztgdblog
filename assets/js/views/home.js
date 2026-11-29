@@ -1,82 +1,158 @@
-/* views/home.js · 首页 */
 import api from '../api.js';
+import * as store from '../store.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 import MotionKit from '../motion.js';
 
-function card(post) {
-  const tags = (post.tags || []).map((tag) => `<span class="chip">${escapeHtml(tag.name)}</span>`).join('');
-  return `<article class="post" data-post-id="${post.id}">`
-    + `<div class="post-date">${escapeHtml(formatDotDate(post.publishedAt))}</div>`
-    + `<h3><a href="${escapeHtml(post.url)}" data-link>${escapeHtml(post.title)}</a></h3>`
-    + `<p>${escapeHtml(post.summary || '')}</p>`
-    + '<div class="meta">'
-    + (post.category ? `<span class="chip">${escapeHtml(post.category.name)}</span>` : '')
-    + tags
-    + `<span>${post.wordCount} 字</span><span>${post.readingMinutes} 分钟</span>`
-    + `<span>${post.viewCount} 阅读</span><span>${post.commentCount} 评论</span>`
-    + '</div></article>';
+const DEFAULT_INTRO = '这里存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。';
+
+function toCount(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+}
+
+function countHtml(label, value, unit) {
+  const text = value === null ? '—' : String(value);
+  return '<div class="dash-stat">'
+    + `<span class="dash-stat__label">${escapeHtml(label)}</span>`
+    + `<strong class="dash-stat__value">${escapeHtml(text)}</strong>`
+    + `<span class="dash-stat__unit">${escapeHtml(unit)}</span>`
+    + '</div>';
+}
+
+function recentItemHtml(post) {
+  const item = post && typeof post === 'object' ? post : {};
+  const title = String(item.title === null || item.title === undefined ? '未命名' : item.title);
+  const date = formatDotDate(item.publishedAt);
+  const views = toCount(item.viewCount);
+  const comments = toCount(item.commentCount);
+  const bits = [];
+  if (views !== null) bits.push(`${views} 阅读`);
+  if (comments !== null) bits.push(`${comments} 评论`);
+  const href = escapeHtml(item.url || '/articles');
+  return `<a class="dash-recent__item" href="${href}" data-link>`
+    + `<time class="dash-recent__date">${escapeHtml(date)}</time>`
+    + `<span class="dash-recent__title">${escapeHtml(title)}</span>`
+    + (bits.length ? `<span class="dash-recent__meta">${escapeHtml(bits.join(' · '))}</span>` : '')
+    + '</a>';
+}
+
+function yearHtml(row) {
+  const item = row && typeof row === 'object' ? row : {};
+  const year = Number(item.year);
+  if (!Number.isInteger(year) || year < 1000) return '';
+  const count = toCount(item.count);
+  return `<a class="dash-archive__year" href="/archive" data-link>${escapeHtml(year)}`
+    + (count === null ? '' : `<em>${escapeHtml(count)}</em>`)
+    + '</a>';
+}
+
+function shortcutHtml(href, label, index) {
+  return `<a class="dash-shortcut" href="${escapeHtml(href)}" data-link>`
+    + `<span class="dash-shortcut__num">${escapeHtml(index)}</span>`
+    + `<span class="dash-shortcut__label">${escapeHtml(label)}</span>`
+    + '<span class="dash-shortcut__arrow">→</span>'
+    + '</a>';
+}
+
+function loadConfig() {
+  const cached = store.getState();
+  if (cached && cached.site && Object.keys(cached.site).length > 0
+      && Array.isArray(cached.categories) && Array.isArray(cached.tags)) {
+    return Promise.resolve(cached);
+  }
+  return api.get('/api/site/config').catch(() => null);
+}
+
+function loadArticles() {
+  return api.get('/api/articles', { page: 1, pageSize: 5 }).catch(() => null);
+}
+
+function loadNotes() {
+  return api.get('/api/notes/stats').catch(() => null);
+}
+
+function loadArchive() {
+  return api.get('/api/archive/years').catch(() => null);
 }
 
 export default function createHome() {
-  // v2：分类筛选已常驻在右栏 CATEGORY widget，中栏不再放一份重复入口
-  const state = { page: 1, pageData: null, site: {}, destroyed: false };
+  const state = { destroyed: false };
   let cleanups = [];
-
-  function pager() {
-    const p = state.pageData;
-    if (!p || p.pages <= 1) return '';
-    let html = '<div class="pager">';
-    for (let i = 1; i <= p.pages; i += 1) {
-      html += `<button type="button" class="chip${i === p.page ? ' is-active' : ''}" data-page="${i}">${i}</button>`;
-    }
-    if (p.page < p.pages) html += `<button type="button" class="chip" data-page="${p.page + 1}">›</button>`;
-    return `${html}</div>`;
-  }
-
-  async function fetchPage() {
-    state.pageData = await api.get('/api/articles', { page: state.page, pageSize: 10 });
-  }
-
-  function paint() {
-    const host = document.getElementById('homeList');
-    if (!host || state.destroyed) return;
-    host.innerHTML = state.pageData.list.map(card).join('') || '<p class="muted">还没有文章。</p>';
-    const pagerHost = document.getElementById('homePager');
-    if (pagerHost) pagerHost.innerHTML = pager();
-    MotionKit.observeList(host.querySelectorAll('.post'), { batch: 8, step: 70 });
-  }
 
   return {
     async render() {
-      const config = await api.get('/api/site/config');
-      state.site = config.site || {};
-      await fetchPage();
-      const intro = state.site.introZh
-        || '这里存放一些不成体系的记录：工作、读书、路上，以及偶尔的胡思乱想。';
-      return '<section class="home-view">'
+      const [config, articleData, noteRows, yearRows] = await Promise.all([
+        loadConfig(),
+        loadArticles(),
+        loadNotes(),
+        loadArchive()
+      ]);
+
+      const site = (config && config.site) || {};
+      const categories = config && Array.isArray(config.categories) ? config.categories : [];
+      const tags = config && Array.isArray(config.tags) ? config.tags : [];
+      const intro = site.introZh || DEFAULT_INTRO;
+
+      const articleTotal = articleData ? toCount(articleData.total) : null;
+      const notesTotal = Array.isArray(noteRows)
+        ? noteRows.reduce((sum, row) => sum + (toCount(row && row.count) || 0), 0)
+        : null;
+
+      const recent = articleData && Array.isArray(articleData.list) ? articleData.list.slice(0, 5) : [];
+      const recentHtml = recent.length
+        ? recent.map(recentItemHtml).join('')
+        : '<p class="dash-empty">暂时没有最近文章。</p>';
+
+      const years = Array.isArray(yearRows) ? yearRows.map(yearHtml).filter(Boolean) : [];
+      const yearsHtml = years.length
+        ? years.join('')
+        : '<span class="dash-empty">暂无归档</span>';
+
+      return '<section class="home-view dash-view">'
+        + '<div class="dash-hero">'
         + '<div class="hero-tag en-label">HALLO WORLD</div>'
         + '<h2 class="hero-title">不思議と出逢う、<br>夢を見た。</h2>'
         + `<p class="hero-sub">${escapeHtml(intro)}</p>`
-        + '<div class="post-list" id="homeList"></div>'
-        + '<div id="homePager"></div>'
+        + '</div>'
+        + '<div class="dash-stats">'
+        + countHtml('ARTICLES', articleTotal, '篇')
+        + countHtml('NOTES', notesTotal, '条')
+        + countHtml('CATEGORIES', config ? categories.length : null, '个')
+        + countHtml('TAGS', config ? tags.length : null, '个')
+        + '</div>'
+        + '<section class="dash-panel">'
+        + '<div class="dash-panel__head">'
+        + '<h3 class="dash-panel__title">RECENT</h3>'
+        + '<span class="dash-panel__hint">最近文章</span>'
+        + '</div>'
+        + `<div class="dash-recent__list" id="dashRecent">${recentHtml}</div>`
+        + '</section>'
+        + '<section class="dash-panel">'
+        + '<div class="dash-panel__head">'
+        + '<h3 class="dash-panel__title">ARCHIVE</h3>'
+        + '<a class="dash-panel__link" href="/archive" data-link>全部归档 →</a>'
+        + '</div>'
+        + `<div class="dash-archive__list">${yearsHtml}</div>`
+        + '</section>'
+        + '<section class="dash-panel">'
+        + '<div class="dash-panel__head">'
+        + '<h3 class="dash-panel__title">SHORTCUTS</h3>'
+        + '<span class="dash-panel__hint">快捷入口</span>'
+        + '</div>'
+        + '<nav class="dash-shortcuts" aria-label="快捷入口">'
+        + shortcutHtml('/articles', '文章', '01')
+        + shortcutHtml('/notes', '说说', '02')
+        + shortcutHtml('/archive', '归档', '03')
+        + shortcutHtml('/about', '关于', '04')
+        + '</nav>'
+        + '</section>'
         + '</section>';
     },
     mount() {
-      const pagerHost = document.getElementById('homePager');
-      const onClickPage = (event) => {
-        const btn = event.target.closest ? event.target.closest('[data-page]') : null;
-        if (!btn) return;
-        state.page = Number(btn.getAttribute('data-page')) || 1;
-        fetchPage().then(() => {
-          paint();
-          MotionKit.stagger(document.querySelectorAll('#homeList .post'), { step: 70 });
-        });
-      };
-      if (pagerHost) {
-        pagerHost.addEventListener('click', onClickPage);
-        cleanups.push(() => pagerHost.removeEventListener('click', onClickPage));
-      }
-      paint();
+      const host = document.getElementById('dashRecent');
+      if (!host || state.destroyed) return;
+      const stop = MotionKit.observeList(host.querySelectorAll('.dash-recent__item'), { batch: 5, step: 70 });
+      if (typeof stop === 'function') cleanups.push(stop);
     },
     destroy() {
       state.destroyed = true;

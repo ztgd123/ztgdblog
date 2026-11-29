@@ -1,25 +1,25 @@
 'use strict';
 
-/**
- * scripts/check-observelist.js · observeList 尾部永久隐藏专项验收（零依赖 / Node 16.9 兼容）
- *
- * 用法：node scripts/check-observelist.js
- *   PASS=全部通过 / FAIL=存在硬错误；退出码非 0 表示失败。
- *
- * 背景：原 observeList 的 IntersectionObserver 回调把 intersecting 的 entries
- *   截断到 batchSize 项才放行，第 9 个及以后的元素虽已进入视口却永远拿不到
- *   is-shown（.motion-fade 的 opacity:0 让它们隐藏但仍占位）。根因是 IO 只在
- *   「相交状态变化」时回调，被截掉的项状态没变，回调不会再触发。
- *
- * 校验两层：
- *   1) 源码级：observeList 实现里不再有 slice(0, ...) 之类截断；错峰/降级语义仍在。
- *   2) 逻辑级：用 vm 加载真实 motion.js（ESM 的 export 被就地改写，逻辑一字未动），
- *      注入假 IntersectionObserver + 假 DOM 节点，模拟 12 项同时进入视口、
- *      分批进入、reduced-motion 降级等场景，断言项项都能拿到 is-shown 且延迟错峰。
- *
- * 关键原则：测真实现，不抄一份逻辑到测试里自己玩。
- * 输出格式沿用 verify-node16.js / check-notes.js：PASS/FAIL 计数 + 退出码。
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const fs = require('fs');
 const path = require('path');
@@ -28,7 +28,7 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const MOTION_FILE = path.join(ROOT, 'assets', 'js', 'motion.js');
 
-// observeList 的 9 个调用点：确认这轮改动没碰坏调用契约
+
 const VIEW_FILES = [
   'assets/js/views/links.js',
   'assets/js/views/articles.js',
@@ -62,12 +62,12 @@ function read(file) {
   return fs.readFileSync(file, 'utf8');
 }
 
-/** 去掉注释：避免中文注释里解释旧缺陷时提到 slice，被源码级断言误判 */
+
 function stripComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
 }
 
-/** 取 observeList 的实现切片（不含函数前的 JSDoc），下一个 export function 作结束标记 */
+
 function extractObserveList(src) {
   const startMark = 'export function observeList(';
   const endMark = 'export function fadeIn(';
@@ -80,15 +80,15 @@ function extractObserveList(src) {
   return src.slice(a, b);
 }
 
-/* ---------------------- 1) 源码级 ---------------------- */
+
 function checkSource() {
   section('1) 源码级：observeList 不再截断 intersecting 项');
   const src = read(MOTION_FILE);
   const code = stripComments(extractObserveList(src));
   if (!code) return;
 
-  // Array.prototype.slice.call(nodes || []) 是数组转换，不是截断；
-  // 这里只钉死 slice(0, ...) / slice(0) 这类"只放行前 N 个"的写法。
+  
+  
   if (/\bslice\s*\(\s*0\s*[,)]/.test(code)) {
     bad('observeList 仍有 slice(0, ...) 截断，尾部元素会永久隐藏');
   } else {
@@ -151,9 +151,9 @@ function checkSource() {
   else bad('调用点缺失: ' + missing.join(', '));
 }
 
-/* ---------------------- 假 DOM / 假 IntersectionObserver ---------------------- */
 
-/** 造一个只记录 classList / style 的假节点，足够跑 observeList 真实现 */
+
+
 function makeNode(id) {
   const classes = Object.create(null);
   const styles = Object.create(null);
@@ -180,7 +180,7 @@ function makeNode(id) {
   };
 }
 
-/** 假 IO：记录 observe/unobserve/disconnect，并暴露 emit() 手动投递 entries */
+
 function makeFakeObserverClass() {
   const instances = [];
   function FakeIO(callback, options) {
@@ -198,10 +198,10 @@ function makeFakeObserverClass() {
   return FakeIO;
 }
 
-/**
- * 用 vm 加载真实 motion.js。ESM 的 export 必须就地改写才能在 CJS 上下文里跑，
- * 但函数体一字未动——测的还是线上那份 observeList。
- */
+
+
+
+
 function loadMotionKit(observerClass, reduced) {
   let source = read(MOTION_FILE);
   source = source.replace(/^export\s+default\s+MotionKit\s*;\s*$/m, 'globalThis.__MotionKit = MotionKit;');
@@ -244,7 +244,7 @@ function makeEntries(nodes, intersecting) {
   });
 }
 
-/* ---------------------- 2) 12 项同时进入视口 ---------------------- */
+
 function checkSimultaneous() {
   section('2) 逻辑级：12 项同时进入视口，12 项全部显示');
   const FakeIO = makeFakeObserverClass();
@@ -261,7 +261,7 @@ function checkSimultaneous() {
   if (io.observed.length === 12) ok('12 个节点全部被 observe');
   else bad('observe 节点数=' + io.observed.length + '，期望 12');
 
-  // 一次回调送来全部 12 项且都 intersecting：这正是原实现漏掉尾部的场景
+  
   io.callback(makeEntries(nodes, true));
 
   const shown = nodes.filter(function pick(node) { return node.classList.contains('is-shown'); });
@@ -287,7 +287,7 @@ function checkSimultaneous() {
   if (firstOk) ok('前 8 项错峰延迟仍为 0/70/.../490ms');
   else bad('前 8 项错峰延迟异常: ' + delays.slice(0, 8).join(','));
 
-  // 超出 batchSize 的项沿用最后一档：既错峰又不让长列表越等越久
+  
   const tailOk = delays[8] === '490ms' && delays[9] === '490ms'
     && delays[10] === '490ms' && delays[11] === '490ms';
   if (tailOk) ok('第 9~12 项沿用最后一档 490ms（不再永久隐藏）');
@@ -305,7 +305,7 @@ function checkSimultaneous() {
   }
 }
 
-/* ---------------------- 3) 分批进入 / 视口外不提前显示 ---------------------- */
+
 function checkBatchedEntry() {
   section('3) 逻辑级：视口外不提前显示，后续进入照样淡入');
   const FakeIO = makeFakeObserverClass();
@@ -329,7 +329,7 @@ function checkBatchedEntry() {
     bad('第一波 is-shown 节点数=' + firstWave.length + '，期望仅 a/c');
   }
 
-  // 第二批滚动进入：此前 intersecting=false 的项这时才变 true
+  
   io.callback([
     { target: nodes[1], isIntersecting: true },
     { target: nodes[3], isIntersecting: true }
@@ -346,7 +346,7 @@ function checkBatchedEntry() {
   }
 }
 
-/* ---------------------- 4) 降级路径 ---------------------- */
+
 function checkFallbacks() {
   section('4) 逻辑级：reduced-motion / 无 IO 仍全量显示');
 

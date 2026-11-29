@@ -1,13 +1,13 @@
-/* components/leftnav.js · v2 常驻左栏：计数聚合 + 导航高亮 */
+
 import api from '../api.js';
 import * as store from '../store.js';
 import { qsa } from '../dom.js';
 
 const FALLBACK = '→';
 
-/* HOME 是设计稿的分区序号常量（01），不是业务计数；ABOUT/LINKS 无计数语义，恒为 →。
-   ARTICLES/NOTES/CATEGORY/ARCHIVE 一律先放 →，请求回来再覆盖：
-   首屏不闪假的演示数字，任何一项失败也只降级自己那一项。 */
+
+
+
 const counts = {
   home: '01',
   articles: FALLBACK,
@@ -23,22 +23,22 @@ let navLinks = [];
 function setCount(name, value) {
   if (!navLinks.length) return;
   const host = document.querySelector(`#lnMenu [data-count="${name}"]`);
-  // 同值不写 DOM，避免每次 store 通知都产生一次文本节点变更
+  
   if (host && host.textContent !== value) host.textContent = value;
 }
 
 function renderCounts(state) {
   const categories = (state && state.categories) || [];
-  // CATEGORY 直接取 config.categories：SQL 已 COUNT 且过滤 published，不必再发一个请求
+  
   counts.categories = categories.length ? String(categories.length) : FALLBACK;
   Object.keys(counts).forEach((name) => setCount(name, counts[name]));
 }
 
-/**
- * 导航高亮：沿用 v1 topbar 的判定，选择器换成 #lnMenu a[data-nav]。
- * 允许多个同时命中（如 /category/foo 让 ARTICLES 与 CATEGORY 同亮，
- * /links 让 ABOUT 与 LINKS 同亮）——这是设计稿认可的装饰性高亮。
- */
+
+
+
+
+
 function syncNav(routePath) {
   const path = String(routePath || '/');
   navLinks.forEach((link) => {
@@ -71,18 +71,18 @@ function archiveRange(rows) {
     .map((row) => Number(row && row.year))
     .filter((year) => Number.isFinite(year) && year >= 1000);
   if (!years.length) return null;
-  // 后端按北京时间分组、DESC 返回；这里仍显式取 min/max，避免依赖排序契约
+  
   const min = Math.min.apply(null, years);
   const max = Math.max.apply(null, years);
   return `${String(min).slice(-2)}—${String(max).slice(-2)}`;
 }
 
-/**
- * 一次聚合三个已有只读端点，逐项 .catch 兜底。
- * 为什么这样取而不改后端：articleService.list、noteService.stats、archiveService.years
- * 都已存在且字段齐全；新增后端字段会触碰数据库/配置，违反用户硬约束。
- * 这 3 个请求都是轻量只读查询，个人站规模下开销可忽略。
- */
+
+
+
+
+
+
 function loadNavStats() {
   Promise.all([
     api.get('/api/articles', { pageSize: 1 }).catch(() => null),
@@ -101,7 +101,7 @@ function loadNavStats() {
 
     renderCounts(store.getState());
   }).catch(() => {
-    // Promise.all 本身不该失败（每项已单独 catch）；真出意外也只保留 → 降级值
+    
     renderCounts(store.getState());
   });
 }
@@ -113,7 +113,7 @@ export function initLeftNav() {
 
   store.subscribe((state) => {
     if (state.route && state.route.path) syncNav(state.route.path);
-    // config 到达后补 CATEGORY 计数；只改 [data-count] 的文本，不重建菜单 DOM
+    
     if (state.categories) renderCounts(state);
   });
 

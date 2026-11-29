@@ -1,4 +1,4 @@
-/* views/admin/dashboard.js · 后台仪表盘 */
+
 import api from '../../api.js';
 import { escapeHtml, formatMonthDay } from '../../dom.js';
 

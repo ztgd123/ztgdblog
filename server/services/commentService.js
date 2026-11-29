@@ -4,11 +4,16 @@ const db = require('../db');
 const errors = require('../errors');
 const markdown = require('../markdown');
 const slug = require('../slug');
+const logger = require('../logger');
+const mailConstants = require('./mailConstants');
+const replyPolicy = require('./replyPolicy');
+const mailService = require('./mailService');
 
-/**
- * 评论读写服务（前台部分）。
- * 审核只在后台做（T05），前台提交一律 pending，审核通过后才进 list。
- */
+
+
+
+
+
 const VALID_TYPES = ['article', 'note'];
 
 function tableOf(targetType) {
@@ -17,13 +22,13 @@ function tableOf(targetType) {
   throw errors.badRequest('评论目标类型不合法');
 }
 
-/**
- * 头像地址归一化：只接受 http/https，避免 javascript: 之类的协议
- * 被拼进 <img src> 变成 XSS 入口；非法的统一存空串，前台退回首字母占位。
- * 长度上限与 DB 的 author_avatar VARCHAR(500) 保持一致。
- * @param {*} value 原始输入（可能来自 req.body，类型不可信）
- * @returns {string} 归一化后的 URL，或空串
- */
+
+
+
+
+
+
+
 function normalizeAvatarUrl(value) {
   const raw = value === null || value === undefined ? '' : String(value);
   const trimmed = raw.trim();
@@ -70,7 +75,7 @@ async function list(targetType, targetId, page) {
   };
 }
 
-/** UTC 字符串，供 MySQL DATETIME 直接写入；实现收敛在 db.utcNow，避免多处口径漂移 */
+
 function utcNow() {
   return db.utcNow();
 }
@@ -88,9 +93,38 @@ async function create(payload, ipHash) {
   if (!content) throw errors.badRequest('请填写评论内容');
   if (content.length > 2000) throw errors.badRequest('评论内容过长');
 
-  const [targets] = await db.query(`SELECT id FROM ${table} WHERE id = ? LIMIT 1`, [targetId]);
+  
+  const titleColumn = table === 'article' ? 'title' : 'label';
+  const [targets] = await db.query(`SELECT id, ${titleColumn} AS target_title FROM ${table} WHERE id = ? LIMIT 1`, [targetId]);
   if (!targets.length) throw errors.notFound('评论目标不存在');
+  const targetTitle = table === 'note'
+    ? (String(targets[0].target_title || '').trim() || '说说')
+    : String(targets[0].target_title || '').trim();
 
+  
+
+
+
+  const parentId = data.parentId ? Number(data.parentId) : 0;
+  let parent = null;
+  let status = 'pending';
+  if (parentId) {
+    const [parentRows] = await db.query(
+      'SELECT id, target_type, target_id, author_name, author_email, status FROM comment '
+      + "WHERE id = ? AND status <> 'spam' LIMIT 1",
+      [parentId]
+    );
+    const candidate = parentRows[0];
+    if (candidate && candidate.target_type === targetType && Number(candidate.target_id) === targetId) {
+      parent = candidate;
+      status = 'approved';
+    } else {
+      logger.debug(`父评论 ${parentId} 不存在/已删除/跨目标，本次按顶层评论待审处理`);
+    }
+  }
+
+  const authorEmail = String(data.authorEmail || '').trim().slice(0, 128);
+  const contentHtml = markdown.sanitize(content.replace(/\n/g, '<br>'));
   const [result] = await db.query(
     'INSERT INTO comment (target_type, target_id, parent_id, author_name, author_email, '
     + 'author_url, author_avatar, content, status, ip_hash, created_at) '
@@ -98,29 +132,83 @@ async function create(payload, ipHash) {
     [
       targetType,
       targetId,
-      data.parentId ? Number(data.parentId) : null,
+      parent ? parentId : null,
       authorName,
-      String(data.authorEmail || '').trim().slice(0, 128),
-      // 只接受 http/https，避免 javascript: 变成可点链接
+      authorEmail,
+      
       /^https?:\/\//i.test(String(data.authorUrl || '')) ? String(data.authorUrl).slice(0, 255) : '',
-      // 头像同样只收 http/https，非法值直接存空串，由前台兜底首字母
+      
       normalizeAvatarUrl(data.authorAvatar),
-      // 二次防线：即便前端已转义，入库前仍走白名单清洗
-      markdown.sanitize(content.replace(/\n/g, '<br>')),
-      'pending',
+      
+      contentHtml,
+      status,
       String(ipHash || ''),
       utcNow()
     ]
   );
 
-  return { id: Number(result.insertId), status: 'pending' };
+  const id = Number(result.insertId);
+  const isReply = status === 'approved';
+
+  if (isReply) {
+    
+    try {
+      await recount(targetType, targetId);
+    } catch (err) {
+      logger.warn(`回复 ${id} 已入库但评论数回写失败`, err);
+    }
+
+    const reply = {
+      id,
+      author_name: authorName,
+      author_email: authorEmail,
+      content: contentHtml,
+      status
+    };
+    if (parent && replyPolicy.shouldNotifyReply(parent, reply)) {
+      
+      Promise.resolve(mailService.sendReplyNotification({ parent, reply, targetTitle }))
+        .catch((err) => logger.warn('回复通知异步触发异常（已吞掉）', err));
+    }
+  }
+
+  return { id, status, isReply };
 }
 
-/* ============================================================
- * 后台审核侧（T05）
- * 审核动作必须连带回写 article/note 的 comment_count，
- * 否则前台卡片上的评论数会永远停在 0（计数是冗余列，没有触发器）。
- * ============================================================ */
+
+
+
+
+
+
+
+
+const PENDING_FOR_DIGEST_SQL = 'SELECT c.id, c.author_name, c.content, c.created_at, '
+  + "CASE c.target_type WHEN 'article' THEN a.title "
+  + "WHEN 'note' THEN COALESCE(NULLIF(n.label, ''), '说说') ELSE '说说' END AS target_title "
+  + 'FROM comment c '
+  + "LEFT JOIN article a ON c.target_type = 'article' AND a.id = c.target_id "
+  + "LEFT JOIN note n ON c.target_type = 'note' AND n.id = c.target_id "
+  + "WHERE c.id > ? AND c.status = 'pending' ORDER BY c.id ASC LIMIT ?";
+
+async function pendingForDigest(lastId, queryFn) {
+  const run = typeof queryFn === 'function' ? queryFn : db.query;
+  const from = Math.max(0, Number(lastId) || 0);
+  const [rows] = await run(PENDING_FOR_DIGEST_SQL, [from, mailConstants.DIGEST_LIMIT]);
+  return rows.map((row) => ({
+    id: Number(row.id),
+    authorName: row.author_name || '',
+    content: row.content || '',
+    createdAt: db.toIso(row.created_at),
+    targetTitle: row.target_title || '说说'
+  }));
+}
+
+
+
+
+
+
 
 const STATUSES = ['pending', 'approved', 'spam'];
 
@@ -142,7 +230,7 @@ function adminToDto(row) {
   };
 }
 
-/** 后台评论列表：默认按待审优先、时间倒序，支持按状态与目标类型筛选 */
+
 async function adminList(query) {
   const q = query || {};
   const page = Math.max(1, Number.parseInt(q.page, 10) || 1);
@@ -170,7 +258,7 @@ async function adminList(query) {
   const [countRows] = await db.query(`SELECT COUNT(*) AS total FROM comment c ${clause}`, params);
   const total = Number(countRows[0].total) || 0;
 
-  // 目标标题用两个 LEFT JOIN 取：评论表只存 target_type/target_id，没有多态外键
+  
   const [rows] = await db.query(
     'SELECT c.*, a.title AS article_title, a.url_key AS article_url_key, n.label AS note_label '
     + 'FROM comment c '
@@ -205,11 +293,11 @@ async function adminList(query) {
   };
 }
 
-/**
- * 审核：pending -> approved / spam。
- * 更新后立刻回写目标表的 comment_count（只统计 approved），
- * 这样前台"审核通过后计数 +1"是一次请求内完成的，不需要额外定时任务。
- */
+
+
+
+
+
 async function moderate(id, status) {
   const commentId = Number(id) || 0;
   if (!commentId) throw errors.badRequest('评论 id 不合法');
@@ -236,17 +324,17 @@ async function remove(id) {
   );
   if (!rows.length) throw errors.notFound('评论不存在');
 
-  // 子回复一并删掉，否则会留下 parent_id 指向已删评论的孤儿行
+  
   await db.query('DELETE FROM comment WHERE id = ? OR parent_id = ?', [commentId, commentId]);
   const count = await recount(rows[0].target_type, Number(rows[0].target_id));
   return { id: commentId, commentCount: count };
 }
 
-/**
- * 重算某目标的已审核评论数并写回。
- * 先 COUNT 再 UPDATE，而不是一条 UPDATE ... SET x = (SELECT ...)：
- * MySQL 不允许在 UPDATE 的子查询里引用被更新的同一张表（错误 1093）。
- */
+
+
+
+
+
 async function recount(targetType, targetId) {
   const table = tableOf(targetType);
   const id = Number(targetId) || 0;
@@ -263,6 +351,7 @@ async function recount(targetType, targetId) {
 module.exports = {
   list,
   create,
+  pendingForDigest,
   toDto,
   adminToDto,
   normalizeAvatarUrl,

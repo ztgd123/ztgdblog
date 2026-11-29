@@ -6,7 +6,7 @@ const response = require('../response');
 
 const router = express.Router();
 
-/** 分类计数只算已发布文章，草稿不进前台 chip 数字 */
+
 router.get('/', async (req, res, next) => {
   try {
     const [rows] = await db.query(

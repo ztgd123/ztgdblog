@@ -1,6 +1,6 @@
-/* layout.css · 栅格布局 */
-/* v2：没有独立顶栏，画布直接是左 / 中 / 右三区。
-   .canvas 名称保持，media query 的改动面才不会扩大；#view 的 id/class 不变，router 照常挂载。 */
+
+
+
 .canvas {
   position: relative;
   z-index: 2;
@@ -13,11 +13,11 @@
   align-items: start;
 }
 
-/* 左右栏 sticky：top 用新的 frame-top，不再依赖已删除的顶栏高度。
-   不设 max-height / overflow-y：内容长就自然向下延伸，侧栏内部不出现滚动条；
-   sticky 只把栏顶粘在 frame-top，避免随页面滚动时顶部跑得太远。
-   栏内容若超过视口，也不截断高度——粘性偏移受栅格容器边界约束，
-   超出部分在页面滚到容器末尾时随页面一起露出，底部内容同样可达。 */
+
+
+
+
+
 .leftnav,
 .rightcol {
   position: sticky;
@@ -33,7 +33,7 @@
   outline: none;
 }
 
-/* 页脚 */
+
 .site-footer {
   position: relative;
   z-index: 2;
@@ -45,7 +45,7 @@
   color: var(--ink-soft);
 }
 
-/* 布局切换：后台与登录页无侧栏 */
+
 body[data-layout="admin"] .leftnav,
 body[data-layout="admin"] .rightcol,
 body[data-layout="login"] .leftnav,
@@ -58,20 +58,20 @@ body[data-layout="login"] .canvas {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* 992–1199：右栏收窄，标签云两列 */
+
 @media (max-width: 1199px) {
   :root { --rail-right: 150px; --gap-canvas: 24px; }
   .tagcloud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* 768–991：右栏隐藏，画布两列 */
+
 @media (max-width: 991px) {
   :root { --rail-left: 150px; --gap-canvas: 20px; }
   .rightcol { display: none; }
   .canvas { grid-template-columns: var(--rail-left) minmax(0, 1fr); }
 }
 
-/* <768：左栏折叠为顶部横条；右栏不复制 DOM，用 order 排到中栏之后（内容移到底部） */
+
 @media (max-width: 767px) {
   .canvas {
     display: flex;
@@ -90,7 +90,7 @@ body[data-layout="login"] .canvas {
   .ln-menu { display: flex; overflow-x: auto; gap: 8px; }
   .ln-menu li { flex: 0 0 auto; }
   .view { order: 2; font-size: 16px; line-height: 1.9; }
-  /* 用 .canvas > 提高特异性，避免覆盖后台/登录页的 display:none */
+
   .canvas > .rightcol {
     order: 3;
     display: block;

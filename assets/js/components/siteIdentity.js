@@ -1,4 +1,4 @@
-/* components/siteIdentity.js · 站点设置同步 */
+
 import * as store from '../store.js';
 import { qs, escapeHtml } from '../dom.js';
 
@@ -18,10 +18,10 @@ export function resolveUrl(value, fallback) {
   return fallback;
 }
 
-/**
- * 头像 HTML：v2 起只保留左栏一枚小徽章，虚线光环已随顶栏一起删除。
- * 保留这个导出是为了不破坏既有调用契约；新代码一般直接用 #lnAvatar。
- */
+
+
+
+
 export function avatarHtml(site, extraClass) {
   const url = resolveUrl(site && site.avatarUrl, '');
   const inner = url
@@ -36,7 +36,7 @@ function setText(selector, value, fallback) {
   if (node) node.textContent = value || fallback;
 }
 
-/** 同步一个 <a>：站内资源走浏览器原生请求，站内路由交给 Router，外链新窗口打开 */
+
 function syncAnchor(selector, value, fallback) {
   const node = qs(selector);
   if (!node) return;
@@ -51,7 +51,7 @@ function syncAnchor(selector, value, fallback) {
     return;
   }
   const pathname = href.split(/[?#]/)[0];
-  // 与 menu.js 的资源判定保持一致：根级 xml/rss 等交给浏览器，多级路径仍按 SPA 路由处理
+  
   const isResource = pathname.indexOf('/', 1) === -1
     && /\.(?:xml|json|txt|rss|atom|pdf)$/i.test(pathname);
   if (!isResource) node.setAttribute('data-link', '');
@@ -59,13 +59,13 @@ function syncAnchor(selector, value, fallback) {
 
 function apply(site) {
   const config = site || {};
-  // v2 选择器全部落在左栏：站名 / 副标 / 竖排标语 / 38px 徽章
+  
   setText('.ln-site-jp', config.siteNameJp, FALLBACK.siteNameJp);
   setText('.ln-site-sub', config.siteNameSub, FALLBACK.siteNameSub);
   setText('.ln-vertical', config.verticalSlogan, FALLBACK.verticalSlogan);
 
-  // 头像全站仅一枚（左栏 38px）。右栏 profile 是纯文字，不再渲染第二枚头像与虚线光环，
-  // 因此这里不再更新旧的头像外框与光环节点。
+  
+  
   const avatar = document.getElementById('lnAvatar');
   if (avatar) {
     const url = resolveUrl(config.avatarUrl, '');
@@ -80,7 +80,7 @@ function apply(site) {
 
 export function initSiteIdentity() {
   apply(store.getState().site);
-  // 路由切换也会触发订阅；site 引用没变时不重写 DOM，避免头像动画被重置
+  
   let lastSite = store.getState().site;
   store.subscribe((state) => {
     if (state.site === lastSite) return;

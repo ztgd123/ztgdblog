@@ -10,26 +10,26 @@ const errors = require('../errors');
 const response = require('../response');
 const logger = require('../logger');
 
-/**
- * 登录 / 登出 / 当前用户。
- * 鉴权底座（JWT 签发、Cookie 读写、bcrypt 比较）全部复用 server/auth.js，这里只做编排。
- *
- * 登录口是全站唯一的暴力破解面，所以额外加了一层进程内失败计数：
- * 单实例部署（PM2 instances:1）下这个 Map 就是权威计数，不需要 Redis。
- * 成功登录会清零，避免正常用户被历史失败拖累。
- */
+
+
+
+
+
+
+
+
 const router = express.Router();
 
 const MAX_ATTEMPTS = 5;
 const LOCK_MS = 10 * 60 * 1000;
 
-/** key = ip_hash -> { count, resetAt } */
+
 const attempts = new Map();
 
-/**
- * 用户不存在时也走一次 bcrypt 比较，把响应时间拉平。
- * 否则"账号不存在"比"密码错误"快一个数量级，等于把用户名列表送给攻击者。
- */
+
+
+
+
 const DUMMY_HASH = auth.hashPassword(crypto.randomBytes(16).toString('hex'));
 
 function allowAttempt(key) {
@@ -102,10 +102,10 @@ router.post('/logout', (req, res, next) => {
   }
 });
 
-/**
- * 当前登录态。用 optionalAuth 而不是 requireAuth：
- * 未登录是正常状态（登录页要判断是否已登录），不该返回 401 让前端 console 一片红。
- */
+
+
+
+
 router.get('/me', auth.optionalAuth, (req, res, next) => {
   try {
     response.sendOk(res, { user: req.user || null });

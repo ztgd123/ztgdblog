@@ -1,4 +1,4 @@
-/* views/links.js · 友链页 */
+
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';

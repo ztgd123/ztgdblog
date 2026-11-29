@@ -1,9 +1,9 @@
-/* views/topics.js · 专题占位页 */
+
 import MotionKit from '../motion.js';
 
-/* ===== PURE-START =====
- * 以下纯函数无 DOM 依赖，scripts/check-menu-cleanup.js 会抽取这段源码用 vm 执行做逻辑回归。
- */
+
+
+/* ===== PURE-START ===== */
 
 function topicsBodyHtml() {
   return '<div class="topics-placeholder">'

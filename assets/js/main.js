@@ -1,4 +1,4 @@
-/* main.js · 前台引导入口 */
+
 import api from './api.js';
 import router from './router.js';
 import MotionKit from './motion.js';

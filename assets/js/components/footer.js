@@ -1,4 +1,4 @@
-/* components/footer.js · 页脚文案与备案区 */
+
 import * as store from '../store.js';
 import { escapeHtml } from '../dom.js';
 

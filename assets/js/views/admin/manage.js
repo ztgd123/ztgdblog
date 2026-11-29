@@ -1,10 +1,10 @@
-/* views/admin/manage.js · 后台管理分区 */
+
 import api from '../../api.js';
 import {
   escapeHtml, qs, qsa, formatMonthDay, beijingInputValue, beijingInputToUtcIso
 } from '../../dom.js';
 
-/* 公共工具 */
+
 
 function toast(message, type) {
   document.dispatchEvent(new CustomEvent('admin:toast', { detail: { message, type } }));
@@ -66,7 +66,7 @@ function statusTag(status) {
   return `<span class="tag tag--${pair[1]}">${escapeHtml(pair[0])}</span>`;
 }
 
-/* 各分区数据加载 */
+
 
 async function loadPosts(query) {
   return api.get('/api/admin/articles', {
@@ -231,7 +231,7 @@ function commentsHtml(data, query) {
     + pageNav('/admin/comments', query, data);
 }
 
-/* 分类 / 标签 */
+
 
 async function loadTaxonomy() {
   const [categoryData, tagData] = await Promise.all([
@@ -290,7 +290,7 @@ function taxonomyHtml(data) {
     + '</div>';
 }
 
-/* 友链 */
+
 
 async function loadLinks() {
   return api.get('/api/admin/links');
@@ -374,10 +374,10 @@ function linksHtml(data) {
     + '</table></div>';
 }
 
-/* ------------------------------ 站点设置 ------------------------------ */
 
-/* 每项补 hint / example：博主填表时最需要知道「改了影响哪里」和「照什么格式填」。
- * example 一律存成字符串，JSON 项存可直接复制的合法 JSON，渲染时再统一转义。 */
+
+
+
 const SETTINGS_FIELDS = [
   {
     key: 'siteName', label: '站点名（中文）', type: 'string',
@@ -508,10 +508,56 @@ const SETTINGS_FIELDS = [
     key: 'icpBeianUrl', label: 'ICP 备案查询地址', type: 'string',
     hint: '页脚 ICP 备案号点击后跳转地址。按规定链接工信部 ICP/IP 地址/域名信息备案管理系统；只接受 http(s) 开头的完整网址，非法值会退化为不可点文字。',
     example: 'https://beian.miit.gov.cn/'
+  },
+  
+  {
+    key: 'smtp_host', label: 'SMTP 主机', type: 'string',
+    hint: '发信服务器地址。QQ 邮箱填 smtp.qq.com。四项 SMTP 配置缺任一项，全站邮件会静默跳过，评论照常提交。',
+    example: 'smtp.qq.com'
+  },
+  {
+    key: 'smtp_port', label: 'SMTP 端口', type: 'number',
+    hint: '发信端口。QQ 邮箱推荐 465（配合下方「SSL 加密」勾选）；587 则取消勾选走 STARTTLS。',
+    example: '465'
+  },
+  {
+    key: 'smtp_secure', label: 'SSL 加密（465）', type: 'boolean', defaultOn: true,
+    hint: '勾选表示 SMTP over SSL（465 端口）；不勾选表示 STARTTLS（587 端口）。新站点未保存时默认勾选。',
+    example: '1'
+  },
+  {
+    key: 'smtp_user', label: 'SMTP 账号', type: 'string',
+    hint: '完整邮箱地址，既是登录账号也是默认发件人。QQ 邮箱请填完整地址（含 @qq.com）。',
+    example: 'hello@qq.com'
+  },
+  {
+    key: 'smtp_pass', label: 'SMTP 授权码', type: 'string', password: true,
+    hint: '邮箱的「授权码」，不是登录密码（QQ 邮箱在设置→账户→POP3/SMTP 服务里生成）。后台始终显示为 ******：不修改就保持原样，留空也不会清空已保存的授权码。',
+    example: '16 位授权码'
+  },
+  {
+    key: 'mail_from_name', label: '发件人昵称', type: 'string',
+    hint: '邮件里显示的发件人名字，留空时使用固定文案「ztgd的小窝」。注意邮件站点名写死，不跟随上方「站点名（中文）」。',
+    example: 'ztgd的小窝'
+  },
+  {
+    key: 'mail_notify_to', label: '博主收件邮箱', type: 'string',
+    hint: '新评论汇总的收件邮箱，留空则默认使用 SMTP 账号。只影响每日两次的评论汇总，不影响回复通知。',
+    example: 'hello@qq.com'
+  },
+  {
+    key: 'mail_comment_notify_enabled', label: '新评论汇总开关', type: 'boolean', defaultOn: true,
+    hint: '开启后每天北京时间 08:00 / 20:00 各发一次待审评论汇总；关闭后不汇总，评论仍正常入库。未保存时默认开启。',
+    example: '1'
+  },
+  {
+    key: 'mail_reply_notify_enabled', label: '回复通知开关', type: 'boolean', defaultOn: true,
+    hint: '开启后，访客回复他人评论且信息不一致时，立即给被回复者发信；关闭后不发送，回复照常公开。未保存时默认开启。',
+    example: '1'
   }
 ];
 
-/** 把 config 行转成编辑框里的显示值；json 类型统一美化缩进，方便直接改 */
+
 function displayValue(row, field) {
   const raw = row ? row.value : '';
   if (field.type === 'json') {
@@ -525,11 +571,11 @@ function displayValue(row, field) {
   return raw === null || raw === undefined ? '' : String(raw);
 }
 
-/**
- * 示例展示：短示例内联一眼可见，JSON / 长文本收进 details。
- * 26 个字段若全部展开长示例会把设置页撑得很长，默认收起更利于扫读；
- * 说明（hint）始终可见，避免用户折叠示例后不知道改动会影响哪里。
- */
+
+
+
+
+
 function exampleHtml(field) {
   const raw = field.example || '';
   let text = raw;
@@ -540,7 +586,7 @@ function exampleHtml(field) {
       text = raw;
     }
   }
-  // why: 示例含 <slug>、引号等字符，插入 HTML 前必须转义；示例只读，不参与提交
+  
   const safe = escapeHtml(text);
   if (field.type === 'json' || field.type === 'text' || raw.length > 40) {
     return '<details class="side-field__example">'
@@ -564,9 +610,14 @@ function settingsHtml(data) {
     const id = `cfg-${field.key}`;
     let control;
     if (field.type === 'boolean') {
-      // 外层已有带 for 的 label，这里用 span 避免 label 嵌套导致点击行为未定义
+      
+      const checked = value === '1' || (value === '' && field.defaultOn === true);
+      
       control = `<span class="side-check"><input type="checkbox" id="${id}" `
-        + `${value === '1' ? 'checked' : ''}> 开启</span>`;
+        + `${checked ? 'checked' : ''}> 开启</span>`;
+    } else if (field.password) {
+      
+      control = `<input type="password" id="${id}" value="${escapeHtml(value)}" autocomplete="new-password">`;
     } else if (field.type === 'json' || field.type === 'text') {
       control = `<textarea id="${id}" rows="${field.type === 'json' ? 6 : 3}">`
         + `${escapeHtml(value)}</textarea>`;
@@ -597,7 +648,7 @@ function settingsHtml(data) {
     + `<form class="settings-grid" id="settingsForm">${fields}</form>`;
 }
 
-/* ------------------------------ 媒体与备份 ------------------------------ */
+
 
 async function loadMedia() {
   return api.get('/api/admin/media');
@@ -640,7 +691,7 @@ function mediaHtml(data) {
     + '</section>';
 }
 
-/* ------------------------------ 主视图 ------------------------------ */
+
 
 export default async function createManage(context) {
   const path = String((context && context.path) || '/admin/posts');
@@ -667,7 +718,7 @@ export default async function createManage(context) {
     links: '友链管理', settings: '站点设置', media: '媒体与备份'
   };
 
-  /* ---------------------------- 事件绑定 ---------------------------- */
+  
 
   async function refresh() {
     go(path + (Object.keys(query).length ? `?${Object.keys(query).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(query[k])}`).join('&')}` : ''));
@@ -708,8 +759,8 @@ export default async function createManage(context) {
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const rawDate = String((qs('#noteDate') || {}).value || '').trim();
-        // 输入框按北京时间填写；服务端对无时区后缀的串按 UTC 解释，
-        // 不转成带 Z 的 ISO 就会整体错 8 小时。留空则交给服务端取当前时间
+        
+        
         const payload = {
           content: String((qs('#noteContent') || {}).value || ''),
           label: String((qs('#noteLabel') || {}).value || ''),
@@ -740,7 +791,7 @@ export default async function createManage(context) {
       button.addEventListener('click', async () => {
         const id = button.getAttribute('data-edit-note');
         try {
-          // 列表里没有完整字段（图片数组等），编辑时按 id 回查一次
+          
           const list = await api.get('/api/admin/notes', { page: 1, pageSize: 100 });
           const found = (list.list || []).filter((item) => String(item.id) === String(id))[0];
           if (!found) return;
@@ -748,7 +799,7 @@ export default async function createManage(context) {
           if (qs('#noteContent')) qs('#noteContent').value = found.content || '';
           if (qs('#noteLabel')) qs('#noteLabel').value = found.label || '';
           if (qs('#noteImages')) qs('#noteImages').value = (found.images || []).join(', ');
-          // 回填同样按北京时间，否则编辑一次就会把 UTC 值显示成输入框里的"北京时间"
+          
           if (qs('#noteDate')) qs('#noteDate').value = beijingInputValue(found.publishedAt);
           if (qs('#noteStatus')) qs('#noteStatus').value = found.status || 'published';
           if (qs('#noteFormTitle')) qs('#noteFormTitle').textContent = `编辑说说 #${found.id}`;
@@ -948,7 +999,7 @@ export default async function createManage(context) {
         }
         const raw = String(node.value === undefined ? '' : node.value);
         if (field.type === 'json') {
-          // 先本地校验 JSON：让用户在保存前就看到是哪一段写错了，而不是等后端 500
+          
           try {
             items[field.key] = raw.trim() ? JSON.parse(raw) : null;
           } catch (err) {

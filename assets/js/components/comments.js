@@ -1,4 +1,4 @@
-/* components/comments.js · 评论列表与提交 */
+
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 
@@ -32,6 +32,26 @@ function saveGuest(guest) {
   }
 }
 
+
+
+
+
+
+function buildTree(list) {
+  const nodes = (Array.isArray(list) ? list : []).map((item) => Object.assign({}, item, { children: [] }));
+  const byId = new Map();
+  nodes.forEach((node) => { byId.set(node.id, node); });
+
+  const roots = [];
+  nodes.forEach((node) => {
+    const parentId = Number(node.parentId) || 0;
+    const parent = parentId ? byId.get(parentId) : null;
+    if (parent && parent !== node) parent.children.push(node);
+    else roots.push(node);
+  });
+  return roots;
+}
+
 function avatarHtml(comment) {
   const initial = escapeHtml(String(comment.authorName || '?').slice(0, 1).toUpperCase());
   const url = typeof comment.authorAvatar === 'string' ? comment.authorAvatar.trim() : '';
@@ -44,17 +64,22 @@ function avatarHtml(comment) {
     + '</div>';
 }
 
-function itemHtml(comment) {
+
+function itemHtml(comment, depth) {
+  const level = Math.min(Math.max(Number(depth) || 0, 0), 4);
+  const children = (comment.children || []).map((child) => itemHtml(child, level + 1)).join('');
   const name = comment.authorUrl
     ? `<a href="${escapeHtml(comment.authorUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(comment.authorName)}</a>`
     : escapeHtml(comment.authorName);
-  return '<div class="comment">'
+  const item = '<div class="comment' + (level > 0 ? ' comment--child' : '') + `" data-depth="${level}">`
     + avatarHtml(comment)
     + '<div class="cmt-body">'
-
     + `<b>${name}</b><small>${escapeHtml(formatDotDate(comment.createdAt))}</small>`
     + `<p>${comment.content}</p>`
+    + `<button type="button" class="cmt-reply" data-reply-id="${escapeHtml(comment.id)}" `
+    + `data-reply-name="${escapeHtml(comment.authorName)}">回复</button>`
     + '</div></div>';
+  return item + (children ? `<div class="comment-children">${children}</div>` : '');
 }
 
 export function mount(options) {
@@ -64,13 +89,16 @@ export function mount(options) {
   const base = { targetType: opts.targetType, targetId: opts.targetId };
   let destroyed = false;
   let cleanups = [];
+  let replyTo = null;
 
   host.innerHTML = '<h4 class="comments-title">COMMENTS</h4>'
     + '<div class="comment-list" id="commentList"><p class="muted">评论载入中…</p></div>'
     + '<form class="comment-form" id="commentForm">'
+    + '<div class="comment-replying" id="commentReplying" hidden></div>'
     + '<div class="comment-fields">'
     + '<input name="authorName" placeholder="昵称 *" maxlength="64" required>'
-    + '<input name="authorEmail" type="email" placeholder="邮箱（不公开）" maxlength="128">'
+    
+    + '<input name="authorEmail" type="text" placeholder="邮箱（选填，不公开，用于接收回复）" maxlength="128">'
     + '<input name="authorUrl" placeholder="网站（选填）" maxlength="255">'
     + '<input class="cmt-field-avatar" name="authorAvatar" placeholder="头像地址（选填，http/https）" maxlength="500">'
     + '</div>'
@@ -82,19 +110,53 @@ export function mount(options) {
   const listNode = host.querySelector('#commentList');
   const form = host.querySelector('#commentForm');
   const tip = host.querySelector('#commentTip');
+  const banner = host.querySelector('#commentReplying');
 
   const guest = readGuest();
   GUEST_FIELDS.forEach((key) => {
     if (form.elements[key]) form.elements[key].value = guest[key];
   });
 
+  function updateReplyBanner() {
+    if (!replyTo) {
+      banner.hidden = true;
+      banner.innerHTML = '';
+      return;
+    }
+    banner.hidden = false;
+    banner.innerHTML = `正在回复 <b>${escapeHtml(replyTo.name)}</b> `
+      + '<button type="button" class="cmt-reply-cancel" id="cancelReply">取消回复</button>';
+  }
+
+  
+  function onListClick(event) {
+    const target = event.target;
+    const button = target && target.closest ? target.closest('.cmt-reply') : null;
+    if (!button || !listNode.contains(button)) return;
+    replyTo = {
+      id: Number(button.getAttribute('data-reply-id')) || 0,
+      name: button.getAttribute('data-reply-name') || ''
+    };
+    if (!replyTo.id) return;
+    updateReplyBanner();
+    if (form.elements.content) form.elements.content.focus();
+  }
+
+  function onBannerClick(event) {
+    const target = event.target;
+    if (!target || !target.classList || !target.classList.contains('cmt-reply-cancel')) return;
+    replyTo = null;
+    updateReplyBanner();
+  }
+
   async function load() {
     try {
       const data = await api.get('/api/comments', Object.assign({}, base, { page: 1 }));
       if (destroyed) return;
       host.querySelector('.comments-title').textContent = `COMMENTS (${data.total})`;
-      listNode.innerHTML = data.list.length
-        ? data.list.map(itemHtml).join('')
+      const roots = buildTree(data.list);
+      listNode.innerHTML = roots.length
+        ? roots.map((node) => itemHtml(node, 0)).join('')
         : '<p class="muted">还没有评论，来留下第一条吧。</p>';
     } catch (err) {
       if (!destroyed) listNode.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
@@ -107,6 +169,7 @@ export function mount(options) {
     const payload = {
       targetType: base.targetType,
       targetId: base.targetId,
+      parentId: replyTo ? replyTo.id : null,
       authorName: String(data.get('authorName') || '').trim(),
       authorEmail: String(data.get('authorEmail') || '').trim(),
       authorUrl: String(data.get('authorUrl') || '').trim(),
@@ -114,21 +177,35 @@ export function mount(options) {
       content: String(data.get('content') || '').trim()
     };
     tip.textContent = '提交中…';
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
+
     api.post('/api/comments', payload)
-      .then(() => {
-        if (destroyed) return;
-
+      .then((result) => {
+        if (destroyed) return null;
         saveGuest(payload);
-
         form.elements.content.value = '';
-        tip.textContent = '已提交，审核通过后显示。';
+        replyTo = null;
+        updateReplyBanner();
+        
+        tip.textContent = result && result.isReply
+          ? '回复已发布。'
+          : '已提交，审核通过后显示。';
+        return load();
       })
       .catch((err) => {
         if (!destroyed) tip.textContent = err.message;
+      })
+      .then(() => {
+        if (submitButton) submitButton.disabled = false;
       });
   };
 
+  listNode.addEventListener('click', onListClick);
+  banner.addEventListener('click', onBannerClick);
   form.addEventListener('submit', onSubmit);
+  cleanups.push(() => listNode.removeEventListener('click', onListClick));
+  cleanups.push(() => banner.removeEventListener('click', onBannerClick));
   cleanups.push(() => form.removeEventListener('submit', onSubmit));
   load();
 

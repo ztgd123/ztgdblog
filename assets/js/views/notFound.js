@@ -1,4 +1,4 @@
-/* views/notFound.js · 404 页 */
+
 import MotionKit from '../motion.js';
 
 export default function createNotFound() {

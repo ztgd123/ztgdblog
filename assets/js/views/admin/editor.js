@@ -1,4 +1,4 @@
-/* views/admin/editor.js · 文章编辑器 */
+
 import api from '../../api.js';
 import {
   escapeHtml, qs, qsa, debounce, beijingInputValue, beijingInputToUtcIso
@@ -44,7 +44,7 @@ export default async function createEditor(context) {
     loadError = err.message || '文章加载失败';
   }
 
-  /* 本地草稿暂存 */
+  
 
   function readDraftRaw() {
     try {
@@ -123,7 +123,7 @@ export default async function createEditor(context) {
     document.dispatchEvent(new CustomEvent('admin:toast', { detail: { message: '已恢复本地草稿' } }));
   }
 
-  /* Markdown 工具栏 */
+  
 
   function insertBlock(prefix, placeholder, suffix) {
     const area = qs('#edContent');
@@ -175,7 +175,7 @@ export default async function createEditor(context) {
     }
   }
 
-  /* 预览 */
+  
 
   async function runPreview() {
     const area = qs('#edContent');
@@ -198,7 +198,7 @@ export default async function createEditor(context) {
 
   const schedulePreview = debounce(runPreview, 400);
 
-  /* 封面上传 */
+  
 
   async function uploadCover(file) {
     if (!file) return;
@@ -225,7 +225,7 @@ export default async function createEditor(context) {
       : '<span class="muted">未设置封面</span>';
   }
 
-  /* 保存 */
+  
 
   async function save(status) {
     if (saving) return;
@@ -289,7 +289,7 @@ export default async function createEditor(context) {
     }
   }
 
-  /* 渲染 */
+  
 
   function sidePanelHtml() {
     const current = article || {};

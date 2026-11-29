@@ -1,28 +1,28 @@
 'use strict';
 
-/**
- * Node 16.9 交付验收门。
- *
- *  1) 静态扫描服务端代码里的 Node 18+ API
- *  2) 全量语法检查（双模式：服务端 CJS 用 --check，前端 ESM 用 --input-type=module --check）
- *  3) 依赖树 engines.node 检查：按 16.9.0 做完整版本比较，任何下限高于它的依赖一律 FAIL
- *     —— 生产基线就是 16.9.0，不留例外；历史 lru-cache@8 的 WARN 口子已随 mysql2 3.11.5 关闭
- *  4) 打印 process.version 并（在 --full/--strict-node 下）断言 16.9.x
- *  5) 用真实账号连 MySQL 8.4.4，验证 caching_sha2_password 认证
- *  6) 冒烟请求 /api/health
- *  7) 检查分阶段交付的静态资源清单
- *  8) 后台鉴权探针（未登录必须 401）
- *
- * 默认模式在本机 Node 22 / 无 DB 环境下只对"能静态验证的部分"判定成败，
- * 环境相关项标 [SKIP] 而不失败；CI 或交付机上用 `node scripts/verify-node16.js --full`
- * 让全部项变成硬断言。这样开发期随时能跑，交付期不会放水。
- *
- * 第 2 项为什么要双模式：前端 assets/js 是 ESM，用 `node --check` 校验会因为
- * import/export 直接报 SyntaxError（假阴性），只能靠 --input-type=module 走模块解析。
- * 这个盲区曾漏掉 editor.js 里一个未闭合的字符串字面量，务必保留。
- *
- * 注意：本文件是 CJS，绝不能使用顶层 await —— 所有异步逻辑包在 async IIFE 里。
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const fs = require('fs');
 const path = require('path');
@@ -35,7 +35,7 @@ const STRICT_NODE = FULL || process.argv.indexOf('--strict-node') >= 0;
 const SKIP_DB = process.argv.indexOf('--skip-db') >= 0 || process.env.SKIP_DB_CHECK === '1';
 const SKIP_HEALTH = process.argv.indexOf('--skip-health') >= 0 || process.env.SKIP_HEALTH_CHECK === '1';
 
-/** 交付目标版本。依赖的 engines.node 必须真的允许它，而不是"主版本不是 18 就行" */
+
 const TARGET = [16, 9, 0];
 const TARGET_TEXT = '16.9.0';
 
@@ -49,7 +49,7 @@ function bad(message) { failed += 1; console.error(`  [FAIL] ${message}`); }
 function info(message) { console.log(`  [INFO] ${message}`); }
 function section(title) { console.log(`\n=== ${title} ===`); }
 
-/** 禁用 API 表。用字符串拼正则，避免本文件的模式定义被自己的扫描命中 */
+
 const BANNED_PATTERNS = [
   { name: '全局 fetch 调用', build: () => new RegExp('(^|[^\\w.$])fetch\\s*\\(', 'g'), hint: '服务端改用 https.get' },
   { name: '全局 FormData', build: () => new RegExp('(^|[^\\w.$])new\\s+FormData\\s*\\(', 'g'), hint: '只读本地上传文件' },
@@ -59,12 +59,12 @@ const BANNED_PATTERNS = [
   { name: 'crypto.randomUUID', build: () => new RegExp('\\brandomUUID\\s*\\(', 'g'), hint: 'randomBytes(16).toString("hex")' },
   { name: 'Array.prototype.at', build: () => new RegExp('\\.at\\s*\\(\\s*-?\\d+\\s*\\)', 'g'), hint: 'arr[arr.length - 1]' },
   { name: 'Object.hasOwn', build: () => new RegExp('\\bObject\\s*\\.\\s*hasOwn\\s*\\(', 'g'), hint: 'Object.prototype.hasOwnProperty.call' },
-  // 这里刻意拆成两段拼接：否则规则名与正则字面量会被自己的扫描规则命中
+  
   { name: 'node test 模块', build: () => new RegExp('node' + ':' + 'test', 'g'), hint: 'QA 用 assert + 自建脚本' },
   { name: 'Array.prototype.findLast', build: () => new RegExp('\\.(?:findLast|findLastIndex)\\s*\\(', 'g'), hint: 'reverse().find() 或手写循环' }
 ];
 
-/** 只扫描服务端代码；前端 assets/js 运行在浏览器里，与 Node 版本无关 */
+
 function collectServerFiles(dir, out) {
   let entries;
   try {
@@ -103,7 +103,7 @@ function scanSource() {
     const lines = text.split(/\r?\n/);
     for (const rule of BANNED_PATTERNS) {
       for (let i = 0; i < lines.length; i += 1) {
-        // 跳过纯注释行：中文说明里出现这些词是正常的，不能误报
+        
         const trimmed = lines[i].trim();
         if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) continue;
         rule.build().lastIndex = 0;
@@ -113,7 +113,7 @@ function scanSource() {
         }
       }
     }
-    // CJS 顶层 await：行首直接 await（缩进的 await 在 async 函数里是合法的）
+    
     for (let i = 0; i < lines.length; i += 1) {
       if (/^await\s/.test(lines[i])) {
         bad(`${path.relative(ROOT, file)}:${i + 1} 出现 CJS 顶层 await`);
@@ -125,7 +125,7 @@ function scanSource() {
   return issues === 0;
 }
 
-/** 收集 node_modules 下所有包（含作用域包的子目录） */
+
 function collectPackages(dir, out, depth) {
   if (depth > 4) return out;
   let entries;
@@ -151,7 +151,7 @@ function collectPackages(dir, out, depth) {
           engine: json.engines && json.engines.node
         });
       } catch (err) {
-        // 坏掉的 package.json 不算 18+ 依赖，跳过
+        
       }
       collectPackages(path.join(full, 'node_modules'), out, depth + 1);
     }
@@ -159,20 +159,20 @@ function collectPackages(dir, out, depth) {
   return out;
 }
 
-/* ---------------------- engines.node 区间解析与比较 ---------------------- */
 
-/**
- * 把 engines.node 表达式压成一个"最低可接受版本" {major, minor, patch}。
- *
- * 为什么不能只看主版本：'>=16.14' 只取主版本会得到 16，于是">=18 才算不合格"这条判断
- * 永远不会命中 —— 这正是"脚本 PASS 但真实 npm ci FAIL"的根因（lru-cache@8 要求 >=16.14）。
- *
- * 语义：
- *  - 只取下限；'<17' / '<=16' 这类纯上界 token 跳过（上界不构成最低要求）
- *  - 同一分支内多个下限取**最大值**（`>=16.14 >=16.20` 的真实门槛是 16.20）
- *  - '||' 多分支取**最小值**（满足任意一支即可安装，最宽松那支才代表真实门槛）
- *  - 解析不出任何下限（'*'、'lts/*'）返回 null，视为不构成限制
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
 function minVersion(engine) {
   if (!engine || typeof engine !== 'string') return null;
 
@@ -183,7 +183,7 @@ function minVersion(engine) {
 
   let lowest = null;
   for (const group of engine.split('||')) {
-    // '>= 16.14' 操作符与版本之间有空格，先归一化再按空白切分
+    
     const tokens = group.trim().replace(/(>=|<=|>|<|=|\^|~)\s+/g, '$1').split(/\s+/).filter(Boolean);
     let groupMin = null;
     for (const token of tokens) {
@@ -198,7 +198,7 @@ function minVersion(engine) {
   return lowest;
 }
 
-/** 逐级比较 major -> minor -> patch；a<b 返回 -1，相等 0，a>b 返回 1 */
+
 function cmpVersion(a, b) {
   const keys = ['major', 'minor', 'patch'];
   for (const key of keys) {
@@ -226,9 +226,9 @@ function scanDependencies() {
   for (const pkg of packages) {
     const min = minVersion(pkg.engine);
     if (!min) continue;
-    // 生产基线就是 16.9.0：任何依赖声明的最低版本高于它，一律 FAIL，不留例外。
-    // 曾经对 16.10–17.x 放行过 WARN，那是为 lru-cache@8 留的口子；
-    // 该包已随 mysql2 3.11.5 移出依赖树，口子随之关闭。
+    
+    
+    
     if (cmpVersion(min, TARGET_VERSION) > 0) blocked.push({ pkg, min });
   }
 
@@ -246,9 +246,9 @@ function scanDependencies() {
   return true;
 }
 
-/* ---------------------- 全量语法检查（双模式） ---------------------- */
 
-/** 收集前端 ESM 产物；这些文件在浏览器里跑，必须按 module 解析 */
+
+
 function collectFrontendFiles(dir, out) {
   let entries;
   try {
@@ -267,11 +267,11 @@ function collectFrontendFiles(dir, out) {
   return out;
 }
 
-/**
- * 服务端 CJS 用 `node --check <file>`；
- * 前端 ESM 必须用 `node --input-type=module --check` 从 stdin 读入。
- * 用 --check 而不是真的执行：只做语法解析，不触发副作用（前端文件引用 document，执行会崩）。
- */
+
+
+
+
+
 function checkSyntax() {
   section('2) 全量语法检查（服务端 CJS + 前端 ESM 双模式）');
 
@@ -345,7 +345,7 @@ async function checkDatabase() {
     return true;
   }
   try {
-    // 复用项目配置，保证验收门与线上用同一份连接参数
+    
     const config = require('../server/config');
     const mysql = require('mysql2/promise');
     const conn = await mysql.createConnection({
@@ -357,7 +357,7 @@ async function checkDatabase() {
       connectTimeout: 5000
     });
     const [rows] = await conn.query('SELECT 1 AS one, VERSION() AS ver');
-    // CURRENT_USER 在 MySQL 8.x 是保留关键字，不能直接用作出名别名（ERROR 1064）
+    
     const [authRows] = await conn.query('SELECT CURRENT_USER() AS db_user');
     await conn.end();
     ok(`连库成功 (${rows[0].ver})，认证账号 ${authRows[0].db_user}`);
@@ -400,7 +400,7 @@ async function checkHealth() {
   const port = Number.parseInt(process.env.PORT || '3000', 10);
   const result = await probeHealth(port);
 
-  // 必须校验我方 payload 特征，否则同端口上别的 {code:0} 服务会造成假阳性
+  
   const data = result.json && result.json.data;
   const isOurs = Boolean(result.status === 200 && result.json && result.json.code === 0
     && data && data.ok === true && data.version && data.node);
@@ -409,7 +409,7 @@ async function checkHealth() {
     return true;
   }
 
-  // 连不上、或连上了但不是本站：交付期硬失败，开发期标 SKIP
+  
   const why = result.error || `端口 ${port} 上的服务不是本站（health payload 不匹配）`;
   if (FULL) {
     bad(`健康检查失败: ${why}`);
@@ -419,10 +419,10 @@ async function checkHealth() {
   return true;
 }
 
-/**
- * 静态资源清单（终版）：前台 + 后台全部产物。
- * admin.css 由 admin.js 在后台路由按需注入，index.html 不引用——但文件必须存在。
- */
+
+
+
+
 const EXPECTED_ASSETS = [
   'assets/css/tokens.css',
   'assets/css/base.css',
@@ -436,8 +436,8 @@ const EXPECTED_ASSETS = [
   'assets/js/motion.js',
   'assets/js/api.js',
   'assets/js/dom.js',
-  'assets/js/beian-days.js', // 页脚备案区 UMD：天数/白名单/渲染，index.html 先于 module 加载
-  'assets/js/timezone.js', // 北京时间换算 UMD：展示层与后台录入共用，前后端唯一实现
+  'assets/js/beian-days.js', 
+  'assets/js/timezone.js', 
   'assets/js/store.js',
   'assets/js/scroll.js',
   'assets/js/icons.js',
@@ -487,9 +487,9 @@ function checkAssets() {
   return true;
 }
 
-/* ------------------------------ 后台鉴权探针 ------------------------------ */
 
-/** 发一个 GET 并解析 JSON；用于验证「未登录必须 401」这条硬约束 */
+
+
 function probeJson(port, requestPath, cookie) {
   return new Promise((resolve) => {
     const headers = { Accept: 'application/json' };
@@ -532,7 +532,7 @@ async function checkAdminGuards() {
     return true;
   }
 
-  // 未带 Cookie 访问后台接口必须 401 + 40100；返回 200 说明 requireAuth 漏挂
+  
   const guarded = await probeJson(port, '/api/admin/stats');
   const blocked = Boolean(guarded.status === 401 && guarded.json && guarded.json.code === 40100);
   if (!blocked) {
@@ -541,7 +541,7 @@ async function checkAdminGuards() {
   }
   ok('未登录访问 /api/admin/stats 被 401 拦截');
 
-  // /api/auth/me 未登录是正常状态：必须 200 + user:null，而不是 401
+  
   const me = await probeJson(port, '/api/auth/me');
   const meOk = Boolean(me.status === 200 && me.json && me.json.code === 0
     && me.json.data && me.json.data.user === null);

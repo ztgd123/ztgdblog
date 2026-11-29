@@ -4,12 +4,13 @@ const express = require('express');
 const db = require('../db');
 const response = require('../response');
 const articleService = require('../services/articleService');
+const mailConstants = require('../services/mailConstants');
 
-/**
- * 站点配置 + 首屏聚合。
- * seed.sql 用的是 camelCase 键，但 A9 假设里出现过 snake_case（now_reading / special_links），
- * 所以这里同时产出别名，后台将来两种写法都能读。
- */
+
+
+
+
+
 const router = express.Router();
 
 const DEFAULTS = Object.freeze({
@@ -30,7 +31,7 @@ const DEFAULTS = Object.freeze({
   rssUrl: '/rss.xml',
   githubUrl: 'https://github.com/',
   footerText: '与不可思议相逢，做了一个梦',
-  // 页脚备案区：新增字段走 config 表 KV，无需 ALTER TABLE；缺省值开箱即用
+  
   sinceDate: '2024-05-07',
   copyrightLine: '© 2009-2019 Aliyun.com 版权所有',
   policeBeian: '苏公网安备32068202000631号',
@@ -67,7 +68,25 @@ function buildSite(rows) {
   return Object.assign({}, DEFAULTS, parsed);
 }
 
-/** GET /api/site/config：首屏一次拿全，减少瀑布请求 */
+
+
+
+
+
+
+
+const PUBLIC_SITE_KEYS = Object.freeze(new Set(Object.keys(DEFAULTS)));
+
+function publicSite(site) {
+  const out = Object.assign({}, DEFAULTS);
+  PUBLIC_SITE_KEYS.forEach((key) => {
+    if (mailConstants.isSensitiveKey(key)) return;
+    if (Object.prototype.hasOwnProperty.call(site, key)) out[key] = site[key];
+  });
+  return out;
+}
+
+
 router.get('/config', async (req, res, next) => {
   try {
     const [configRows, categoryRows, tagRows, recent] = await Promise.all([
@@ -86,8 +105,8 @@ router.get('/config', async (req, res, next) => {
       articleService.recent(5)
     ]);
 
-    const site = buildSite(configRows[0]);
-    // siteUrl 由部署环境变量决定，不进 config 表；RSS 生成绝对链接要用
+    const site = publicSite(buildSite(configRows[0]));
+    
     site.siteUrl = process.env.SITE_URL || 'http://localhost:3000';
 
     response.sendOk(res, {
@@ -105,10 +124,10 @@ router.get('/config', async (req, res, next) => {
   }
 });
 
-/**
- * GET /api/site/route-exists?path=...
- * 服务端 fallback 已用轻量查询给出真实 404 状态；这个接口保留给前端做二次确认与旧逻辑兼容。
- */
+
+
+
+
 router.get('/route-exists', async (req, res, next) => {
   try {
     const pathname = String(req.query.path || '').split('?')[0];
@@ -120,4 +139,7 @@ router.get('/route-exists', async (req, res, next) => {
   }
 });
 
+
 module.exports = router;
+module.exports.publicSite = publicSite;
+module.exports.PUBLIC_SITE_KEYS = PUBLIC_SITE_KEYS;

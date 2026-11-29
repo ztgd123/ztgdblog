@@ -1,4 +1,4 @@
-/* timezone.js · 北京时间换算（UMD） */
+
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory();

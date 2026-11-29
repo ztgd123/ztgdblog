@@ -1,25 +1,25 @@
 'use strict';
 
-/**
- * Sophie2 网站内自定义光标验收脚本（零依赖 / Node 16.9 兼容）
- *
- * 用法：node scripts/check-cursor.js
- *   PASS=全部通过 / FAIL=存在硬错误；退出码非 0 表示失败。
- *
- * 校验六件事：
- *   1) 13 个 APNG 的二进制结构：PNG 签名、IHDR、acTL 帧数、fcTL/fdAT 数量、
- *      IEND、每帧 zlib 可解压、首帧非全透明（防止 Chrome 只显示首帧时变隐形光标）
- *   2) manifest.json：13 项齐全、文件名/尺寸/帧数/delay 与 APNG 实际内容一致、
- *      热点在 [0,width) x [0,height) 内
- *   3) cursors.css：13 个图标全部被引用、每条 cursor 声明都带 url + 热点 + 关键字兜底
- *   4) CSS 引入链：index.html 引用了 cursors.css
- *   5) 源 ANI 未被改动：对比每个源文件的大小与 mtime（注册表引用绝对路径，
- *      改了/移走会导致系统光标失效，所以这里做硬校验）
- *   6) 帧播放顺序：独立从源 ANI 读 seq 块、独立解码 APNG 每一帧，逐像素比对
- *      APNG 帧序是否符合 seq（回摆动画 default 曾因块 id 'seq ' 判等失败而丢帧序，
- *      此项为回归防护）。刻意不复用 ani-to-apng.js 的解析函数，避免同一 bug
- *      让生产脚本与验收脚本一起 PASS。
- */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 const fs = require('fs');
 const path = require('path');
@@ -29,7 +29,7 @@ const ROOT = path.resolve(__dirname, '..');
 const CURSORS_DIR = path.join(ROOT, 'assets', 'cursors');
 const CSS_FILE = path.join(ROOT, 'assets', 'css', 'cursors.css');
 const INDEX_FILE = path.join(ROOT, 'index.html');
-// Windows 版 Node 不认 Git Bash 的 /a/ 挂载写法；用盘符绝对路径
+
 const SOURCE_DIR = 'A:/004OtherFiles/sophie2_cursor';
 
 const EXPECTED_NAMES = [
@@ -37,8 +37,8 @@ const EXPECTED_NAMES = [
   'x', 'y', 'plus', 'minus', 'background'
 ];
 
-// 交付时实测的源文件基线（大小 + mtime 毫秒），用于第 5 项校验。
-// 这些文件受 Windows 系统注册表引用，绝不能移动/修改，因此取样后固化。
+
+
 const SOURCE_BASELINE = {
   'sophie2_background.ani': { size: 11354, mtime: 1665685616000 },
   'sophie2_cross.ani': { size: 2364, mtime: 1665731492000 },
@@ -74,14 +74,14 @@ function section(title) {
   console.log('\n=== ' + title + ' ===');
 }
 
-/**
- * 解析 PNG 的所有块，返回 {type, data, crc, crcOk} 列表。
- * 块格式：length(4 BE) + type(4 ASCII) + data(length) + crc(4 BE)
- * CRC 覆盖 type + data。
- */
+
+
+
+
+
 function parsePngChunks(buf) {
   const chunks = [];
-  let offset = 8; // 跳过签名
+  let offset = 8; 
   while (offset + 12 <= buf.length) {
     const length = buf.readUInt32BE(offset);
     const type = buf.toString('ascii', offset + 4, offset + 8);
@@ -99,7 +99,7 @@ function parsePngChunks(buf) {
   return chunks;
 }
 
-/** CRC-32 查表，校验 PNG 块完整性 */
+
 function verifyCrc(type, data, expected) {
   const table = verifyCrc.table || (function build() {
     const t = new Int32Array(256);
@@ -128,10 +128,10 @@ function updateCrc(crc, buf, table) {
   return c;
 }
 
-/**
- * 判断一张 APNG 的二进制结构是否合法，并返回诊断信息。
- * 输出：{acTL, frameCount, fcTL, fdAT, idatInflatable, firstFrameOpaque, errors}
- */
+
+
+
+
 function inspectApng(buf) {
   const result = {
     acTL: 0, frameCount: 0, fcTL: 0, fdAT: 0,
@@ -178,14 +178,14 @@ function inspectApng(buf) {
     result.errors.push('IEND 数量=' + iend.length + '（应为 1）');
   }
 
-  // 首帧 fcTL 必须在 IDAT 之前，否则 APNG 解码器不认
+  
   const firstFctlIndex = chunks.findIndex(function pick(chunk) { return chunk.type === 'fcTL'; });
   const idatIndex = chunks.findIndex(function pick(chunk) { return chunk.type === 'IDAT'; });
   if (firstFctlIndex < 0 || idatIndex < 0 || firstFctlIndex > idatIndex) {
     result.errors.push('首帧 fcTL 未在 IDAT 之前');
   }
 
-  // 解压首帧像素：每行 = 1 字节 filter + width*4 字节 RGBA
+  
   if (idat.length === 1 && ihdr.length === 1) {
     const width = ihdr[0].data.readUInt32BE(0);
     const height = ihdr[0].data.readUInt32BE(4);
@@ -196,7 +196,7 @@ function inspectApng(buf) {
       if (raw.length !== (stride + 1) * height) {
         result.errors.push('首帧解压长度=' + raw.length + '，期望=' + ((stride + 1) * height));
       } else {
-        // 检查 alpha 是否至少有一个非 0 像素：全透明首帧在 Chrome 下等于隐形光标
+        
         for (let row = 0; row < height && !result.firstFrameOpaque; row += 1) {
           const base = row * (stride + 1) + 1;
           for (let i = 3; i < stride; i += 4) {
@@ -218,12 +218,12 @@ function inspectApng(buf) {
   return result;
 }
 
-/* ---------- 第 6 项：帧播放顺序独立校验（刻意不复用 ani-to-apng.js） ---------- */
 
-/**
- * 独立遍历 RIFF 块序列。
- * @param {Function} visit (id, size, bodyOffset) => void
- */
+
+
+
+
+
 function eachRiffChunk(buf, start, end, visit) {
   let offset = start;
   while (offset + 8 <= end) {
@@ -238,16 +238,16 @@ function eachRiffChunk(buf, start, end, visit) {
   }
 }
 
-/**
- * 独立解析 ANI：取出 seq 播放序列（块 id 是定长 4 字节的 'seq '，必须 trim 后比较）
- * 和唯一帧的 RGBA（本方案源文件均为 8bpp 调色板 + AND 掩码）。
- * @returns {{seq: Array<number>|null, uniqueFrames: Array<Buffer>}}
- */
+
+
+
+
+
 function readAniFrames(buf) {
   let seq = null;
   const uniqueFrames = [];
   eachRiffChunk(buf, 12, buf.length, function visit(id, size, body) {
-    // RIFF 块 id 定长 4 字节，'seq' 存成 'seq '，严格相等会漏判
+    
     if (id.trim() === 'seq') {
       seq = [];
       for (let i = 0; i + 4 <= size; i += 4) {
@@ -272,16 +272,16 @@ function readAniFrames(buf) {
   return { seq: seq, uniqueFrames: uniqueFrames };
 }
 
-/**
- * 独立解码 8bpp/24bpp/32bpp DIB 为自上而下的 RGBA（与生产脚本各自实现）。
- * @returns {Buffer} RGBA 字节
- */
+
+
+
+
 function decodeDibLite(dib) {
   const headerSize = dib.readUInt32LE(0);
   const width = dib.readInt32LE(4);
   const totalHeight = dib.readInt32LE(8);
   const bpp = dib.readUInt16LE(14);
-  const height = totalHeight / 2; // CUR/ICO: biHeight = XOR + AND
+  const height = totalHeight / 2; 
   let paletteEntries = 0;
   if (bpp <= 8) {
     const used = dib.readUInt32LE(32);
@@ -329,12 +329,12 @@ function decodeDibLite(dib) {
   return rgba;
 }
 
-/**
- * 独立解码 APNG 的每一帧为 RGBA。
- * 首帧像素在 IDAT，后续帧在 fdAT（前 4 字节是 sequence_number，需跳过）。
- * PNG 扫描行带 filter 字节，逐行反滤波还原。
- * @returns {Array<Buffer>} 每帧 RGBA
- */
+
+
+
+
+
+
 function decodeApngFrames(buf, width, height) {
   const chunks = parsePngChunks(buf);
   const stride = width * 4;
@@ -345,7 +345,7 @@ function decodeApngFrames(buf, width, height) {
     if (chunk.type === 'IDAT') {
       compressed = chunk.data;
     } else if (chunk.type === 'fdAT') {
-      compressed = chunk.data.slice(4); // 跳过 sequence_number
+      compressed = chunk.data.slice(4); 
     }
     if (compressed === null) {
       continue;
@@ -373,7 +373,7 @@ function decodeApngFrames(buf, width, height) {
         } else if (filter === 3) {
           value = x + ((a + b) >> 1);
         } else if (filter === 4) {
-          // Paeth 预测
+          
           const p = a + b - c;
           const pa = Math.abs(p - a);
           const pb = Math.abs(p - b);
@@ -391,7 +391,7 @@ function decodeApngFrames(buf, width, height) {
   return frames;
 }
 
-/** 第 6 项主校验：逐帧比对 APNG 帧序与 ANI 的 seq 指定顺序 */
+
 function checkFrameOrder(manifest) {
   section('6) 帧播放顺序（独立解码，seq 回摆回归防护）');
   if (!manifest) {
@@ -414,7 +414,7 @@ function checkFrameOrder(manifest) {
         bad(entry.file + ' 解码帧数=' + apngFrames.length + '，manifest=' + entry.frameCount);
         continue;
       }
-      // 没有 seq 时用朴素顺序；有 seq 时按 seq[i % seq.length] 取帧（与生成脚本一致）
+      
       const orderLabel = ani.seq ? ('seq=[' + ani.seq.join(',') + ']') : '朴素顺序';
       let mismatch = -1;
       for (let step = 0; step < apngFrames.length; step += 1) {
@@ -439,10 +439,10 @@ function checkFrameOrder(manifest) {
   }
 }
 
-/** 从 CSS 文本里收集所有 cursor 声明，返回 [{url, hx, hy, keyword}] */
+
 function collectCursorDeclarations(css) {
   const declarations = [];
-  // 匹配 cursor: url('...') HX HY, keyword;  —— url 可能用单引号/双引号/无引号
+  
   const regex = /cursor\s*:\s*url\((['"]?)([^'")]+)\1\)\s+(-?\d+)\s+(-?\d+)\s*,\s*([a-zA-Z-]+)/g;
   let match = regex.exec(css);
   while (match !== null) {
@@ -538,7 +538,7 @@ function checkApngFiles(manifest) {
       bad(entry.file + ': ' + info.errors.join('; '));
       continue;
     }
-    // fcTL 数应等于帧数；fdAT 数 = 帧数 - 1（首帧走 IDAT）
+    
     if (info.frameCount !== entry.frameCount) {
       bad(entry.file + ' acTL 帧数=' + info.frameCount + '，manifest=' + entry.frameCount);
       continue;

@@ -1,4 +1,4 @@
-/* views/search.js · 搜索结果页 */
+
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 import MotionKit from '../motion.js';
