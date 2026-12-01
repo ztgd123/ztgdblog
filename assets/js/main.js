@@ -18,6 +18,7 @@ import createCategories from './views/categories.js';
 import createRecent from './views/recent.js';
 import createNotice from './views/notice.js';
 import createTopics from './views/topics.js';
+import createGameTopics from './views/gameTopics.js';
 import createArticleDetail from './views/articleDetail.js';
 import createArchive from './views/archive.js';
 import createNotes from './views/notes.js';
@@ -37,6 +38,7 @@ function registerViews() {
   router.register('/recent', createRecent, 'site');
   router.register('/notice', createNotice, 'site');
   router.register('/topics', createTopics, 'site');
+  router.register('/topics/game', createGameTopics, 'site');
   router.register('/category', createCategories, 'site');
   router.register(/^\/category\/(?<slug>[^/]+)$/, createArticles, 'site');
   router.register(/^\/tag\/(?<slug>[^/]+)$/, createArticles, 'site');

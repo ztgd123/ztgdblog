@@ -97,6 +97,18 @@ a, .chip, .card, .btn-primary, .menu-close {
 
 .note-content.is-expanded { animation: noteExpand var(--dur-m12) var(--ease-standard) both; }
 
+.game-popup__card { animation: gamePopupIn var(--dur-m12) var(--ease-out-quint) both; }
+@keyframes gamePopupIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.game-popup__leader-path,
+.game-popup__leader-dot { animation: gameLineIn var(--dur-m12) var(--ease-standard) both; }
+@keyframes gameLineIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
 
 .nf-badge.is-shaking { animation: nfShake var(--dur-m13) var(--ease-out-back) 200ms both; }
 
@@ -136,4 +148,7 @@ a, .chip, .card, .btn-primary, .menu-close {
   .motion-image { transform: none !important; }
   .toc-item.is-active::before, .toc-item.on::before { animation: none !important; transform: none !important; }
   .note-content.is-expanded, .nf-badge.is-shaking { animation: none !important; transform: none !important; }
+  .game-popup__card, .game-popup__leader-path, .game-popup__leader-dot {
+    animation: none !important; transform: none !important; opacity: 1 !important;
+  }
 }

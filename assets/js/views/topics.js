@@ -6,16 +6,26 @@ import MotionKit from '../motion.js';
 /* ===== PURE-START ===== */
 
 function topicsBodyHtml() {
-  return '<div class="topics-placeholder">'
-    + '<p class="topics-intro">专题整理中，游戏库 / 影视库正在筹备。</p>'
-    + '<p class="topics-hint">这里会按专题收录文章；条目和关联关系整理好后再开放浏览。</p>'
+  return '<div class="topics-grid">'
+    + '<a class="topic-card" href="/topics/game" data-link>'
+    + '<span class="topic-card__en">GAME</span>'
+    + '<b class="topic-card__name">游戏</b>'
+    + '<span class="topic-card__desc">游戏记录 · 海报墙</span>'
+    + '<span class="topic-card__arrow">→</span>'
+    + '</a>'
+    + '<div class="topic-card is-disabled" aria-disabled="true">'
+    + '<span class="topic-card__en">MOVIE</span>'
+    + '<b class="topic-card__name">影视库</b>'
+    + '<span class="topic-card__desc">筹备中</span>'
+    + '<span class="topic-card__arrow">···</span>'
+    + '</div>'
     + '</div>';
 }
 
 function topicsHtml() {
   return '<section class="topics-view">'
     + '<h2 class="page-title">SPECIAL</h2>'
-    + '<p class="page-sub">专题收纳 · 整理中</p>'
+    + '<p class="page-sub">专题收纳 · 一点一点整理</p>'
     + topicsBodyHtml()
     + '</section>';
 }
@@ -29,7 +39,7 @@ export default function createTopics() {
       return topicsHtml();
     },
     mount() {
-      disposeObserve = MotionKit.observeList(document.querySelectorAll('.topics-placeholder'), { batch: 4, step: 70 });
+      disposeObserve = MotionKit.observeList(document.querySelectorAll('.topic-card'), { batch: 4, step: 70 });
     },
     destroy() {
       if (disposeObserve) disposeObserve();

@@ -1,6 +1,6 @@
 -- ============================================================
 -- ZTGD 的小窝 · 数据库结构 (MySQL 8.4.4)
--- 10 张物理表 = 9 个实体 + 1 张文章标签关联表
+-- 11 张物理表 = 10 个实体 + 1 张文章标签关联表
 -- 统一 utf8mb4 / utf8mb4_0900_ai_ci：中文 slug 必须 4 字节字符集
 -- 所有 DATETIME 按 UTC 存储；接口层转成 ISO 8601 带 Z 输出
 -- ============================================================
@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS tag (
   UNIQUE KEY uk_slug   (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 3b. 文章-标签关联（第 10 张物理表；唯一使用真外键的地方）
+-- 3b. 文章-标签关联（第 11 张物理表；唯一使用真外键的地方）
 CREATE TABLE IF NOT EXISTS article_tag (
   article_id BIGINT UNSIGNED NOT NULL,
   tag_id     BIGINT UNSIGNED NOT NULL,
@@ -128,7 +128,24 @@ CREATE TABLE IF NOT EXISTS link (
   KEY idx_sort_status (sort_order, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 7. 站点配置（cfg_key 避开 MySQL 保留字 key）
+-- 7. 游戏记录
+CREATE TABLE IF NOT EXISTS game_record (
+  id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name          VARCHAR(200)  NOT NULL COMMENT '游戏名称',
+  platforms     JSON          NULL COMMENT '平台数组，枚举 PC/Switch/PS5/PS4/Xbox/手机/GBA/其他',
+  cover_url     VARCHAR(500)  NOT NULL DEFAULT '' COMMENT '封面，走 /api/admin/upload/image',
+  cover_width   SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '封面原始宽，前台占位用（内部字段）',
+  cover_height  SMALLINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '封面原始高，前台占位用（内部字段）',
+  review        VARCHAR(500)  NOT NULL DEFAULT '' COMMENT '短评，入库前纯文本化',
+  link_url      VARCHAR(500)  NOT NULL DEFAULT '' COMMENT '外链，http(s)',
+  sort_order    SMALLINT      NOT NULL DEFAULT 0 COMMENT '内部排序权重，UI 不暴露',
+  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'UTC',
+  updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sort (sort_order, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 8. 站点配置（cfg_key 避开 MySQL 保留字 key）
 CREATE TABLE IF NOT EXISTS config (
   id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   cfg_key    VARCHAR(64)  NOT NULL,
@@ -139,7 +156,7 @@ CREATE TABLE IF NOT EXISTS config (
   UNIQUE KEY uk_cfg_key (cfg_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 8. 管理员
+-- 9. 管理员
 CREATE TABLE IF NOT EXISTS admin_user (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   username      VARCHAR(64)  NOT NULL,
@@ -151,7 +168,7 @@ CREATE TABLE IF NOT EXISTS admin_user (
   UNIQUE KEY uk_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 9. 防刷访问记录（kind=view|like；评论限流复用 comment.idx_ip_time）
+-- 10. 防刷访问记录（kind=view|like；评论限流复用 comment.idx_ip_time）
 CREATE TABLE IF NOT EXISTS visit_record (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   ip_hash     VARCHAR(64)  NOT NULL,

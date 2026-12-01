@@ -1,6 +1,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+* ::-webkit-scrollbar {
+    width: 0;
+}
+
 html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;

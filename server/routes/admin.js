@@ -20,6 +20,7 @@ const articleService = require('../services/articleService');
 const noteService = require('../services/noteService');
 const commentService = require('../services/commentService');
 const linkService = require('../services/linkService');
+const gameService = require('../services/gameService');
 const mailService = require('../services/mailService');
 
 
@@ -417,6 +418,38 @@ router.delete('/links/:id', async (req, res, next) => {
 
 
 
+
+router.get('/games', async (req, res, next) => {
+  try {
+    response.sendOk(res, { list: await gameService.list(true) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/games', async (req, res, next) => {
+  try {
+    response.sendOk(res, await gameService.create(req.body || {}), 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/games/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await gameService.update(req.params.id, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/games/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await gameService.remove(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
 
 function encodeConfigValue(input) {
   if (input === null || input === undefined) return { value: '', type: 'string' };

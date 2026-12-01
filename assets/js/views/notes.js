@@ -38,7 +38,7 @@ function noteCard(note) {
     + (images ? `<div class="note-images">${images}</div>` : '')
     + '<div class="meta">'
     + (note.label ? `<span>${escapeHtml(note.label)}</span>` : '')
-    + `<span>${note.viewCount} 阅读</span>`
+    // + `<span>${note.viewCount} 阅读</span>`
     + '</div>'
     + '<span class="corner-star" aria-hidden="true">✦</span>'
     + '</article>';
