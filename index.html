@@ -1,146 +1,150 @@
 <!-- index.html · 页面骨架与脚本入口 -->
 <!DOCTYPE html>
 <html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ZTGD 的小窝 · 炼金术士的笔记</title>
-<meta name="description" content="ZTGD 的小窝 —— 关于生活、读书、前端与偶尔的胡思乱想。">
 
-<link rel="stylesheet" href="/assets/css/tokens.css">
-<link rel="stylesheet" href="/assets/css/base.css">
-<link rel="stylesheet" href="/assets/css/layout.css">
-<link rel="stylesheet" href="/assets/css/components.css">
-<link rel="stylesheet" href="/assets/css/cursors.css">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZTGD 的小窝 · 炼金术士的笔记</title>
+  <meta name="description" content="ZTGD 的小窝 —— 关于生活、读书、前端与偶尔的胡思乱想。">
+
+  <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/layout.css">
+  <link rel="stylesheet" href="/assets/css/components.css">
+  <link rel="stylesheet" href="/assets/css/cursors.css">
 </head>
 
 <body data-layout="site">
 
-<div class="paper-grain" aria-hidden="true">
-  <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
-    <filter id="paper-noise">
-      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/>
-    </filter>
-    <rect width="100%" height="100%" filter="url(#paper-noise)"></rect>
-  </svg>
-</div>
-
-<!-- v2 三区框架：取消独立顶栏，导航并入左栏，区域从 4 个降到 3 个。
-     #view 的 id/class 与 router 的挂载契约不变，切页只替换它的 innerHTML。 -->
-<div class="canvas">
-
-  <!-- ① 左栏：全站常驻。7 项导航静态写在 HTML，JS 只更新计数与高亮，
-       避免请求回来时重绘整块导致焦点丢失与闪烁。 -->
-  <aside class="leftnav" id="railLeft" aria-label="站点标识与常驻导航">
-    <a class="ln-brand" href="/" data-link aria-label="返回首页">
-      <span class="avatar-sm" id="lnAvatar"><span class="avatar-glyph">錬</span></span>
-      <span class="ln-brand-text">
-        <b class="ln-site-jp">ZTGD の小窝</b>
-        <small class="ln-site-sub">錬金術士のノート</small>
-      </span>
-    </a>
-
-    <div class="ln-vertical">不思議と出逢う、夢を見た。</div>
-
-    <ul class="ln-menu" id="lnMenu" aria-label="主导航">
-      <li><a href="/"          data-nav="home"       data-link class="is-active">HOME     <em data-count="home">01</em></a></li>
-      <li><a href="/articles"  data-nav="articles"   data-link>ARTICLES <em data-count="articles">→</em></a></li>
-      <li><a href="/notes"     data-nav="notes"      data-link>NOTES    <em data-count="notes">→</em></a></li>
-      <li><a href="/category"  data-nav="categories" data-link>CATEGORY <em data-count="categories">→</em></a></li>
-      <li><a href="/archive"   data-nav="archive"    data-link>ARCHIVE  <em data-count="archive">→</em></a></li>
-      <li><a href="/about"     data-nav="about"      data-link>ABOUT    <em>→</em></a></li>
-      <li><a href="/links"     data-nav="links"      data-link>LINKS    <em>→</em></a></li>
-    </ul>
-
-    <!-- 用 button 而不是 a：不会被 router 的 a[data-link] 拦截，也不依赖 # 锚点 -->
-    <button class="menu-entry" id="menuEntry" type="button"
-            aria-expanded="false" aria-controls="menuOverlay">全部栏目 <em>MENU</em></button>
-
-    <div class="ln-bottom">
-      <button class="ln-ico" id="searchTrigger" type="button" aria-label="搜索">⌕</button>
-      <a href="https://www.travellings.cn/go.html" target="_blank" rel="noopener" class="ln-ico" title="开往-友链接力">
-        <img src="https://www.travellings.cn/assets/travelling-light.png" alt="开往-友链接力" width="120">
-      </a>
-      <a href="https://www.boyouquan.com/planet-shuttle" target="_blank" rel="noopener" class="ln-ico" title="开往-友链接力">
-        <img src="https://www.boyouquan.com/assets/images/sites/logo/logo-small.svg" alt="开往-友链接力" width="120">
-      </a>
-      <a class="ln-ico" href="/rss.xml" data-rail="rss" aria-label="RSS">RSS</a>
-    </div>
-  </aside>
-
-  <!-- ② 中栏：唯一变化区，router 只改这里 -->
-  <main id="view" class="view" tabindex="-1"></main>
-
-  <!-- ③ 右栏：常规页常驻；文章页整块切为 TOC / RELATED / PROGRESS -->
-  <aside class="rightcol" id="railRight" aria-label="常驻次要信息">
-    <div class="widget profile" id="railProfile"></div>
-    <div class="widget">
-      <h4 class="en-label">TAG CLOUD</h4>
-      <div class="tagcloud" id="railCloud"></div>
-    </div>
-    <div class="widget">
-      <h4 class="en-label">CATEGORY</h4>
-      <ul class="cat-list" id="railCats"></ul>
-    </div>
-    <div class="rail-badge" id="railNow"></div>
-  </aside>
-</div>
-
-<!-- 全屏分栏菜单：结构/id 全部保持，只把触发器换到左栏「全部栏目」 -->
-<div class="menu-overlay" id="menuOverlay" aria-hidden="true" role="dialog" aria-label="全屏菜单" aria-modal="true">
-  <button class="menu-close" id="menuClose" type="button" aria-label="关闭菜单">
-    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4">
-      <path d="M5 5 19 19M19 5 5 19" stroke-linecap="round"/>
+  <div class="paper-grain" aria-hidden="true">
+    <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+      <filter id="paper-noise">
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+      </filter>
+      <rect width="100%" height="100%" filter="url(#paper-noise)"></rect>
     </svg>
-  </button>
-  <div class="menu-columns" id="menuColumns" data-motion="stagger" data-motion-group="menu"></div>
-  <div class="menu-footer">
-    <span>© <span id="menuYear"></span> <span id="menuFooterSite">ZTGD 的小窝</span></span>
-    <span class="menu-footer-sep">✦</span>
-    <span id="menuFooterText">与不可思议相逢，做了一个梦</span>
   </div>
-</div>
 
-<!-- 搜索面板：id 全部保持，searchPanel.js 零改动 -->
-<div class="search-panel" id="searchPanel" aria-hidden="true" role="dialog" aria-label="搜索" aria-modal="true">
-  <div class="search-inner">
-    <button class="search-close" id="searchClose" type="button" aria-label="关闭搜索">×</button>
-    <div class="search-label">SEARCH THE ATELIER</div>
-    <input type="search" id="searchInput" placeholder="搜索文章、标签、说说…" autocomplete="off">
-    <div class="search-hint">输入关键词即时检索 · ESC 关闭</div>
-    <div class="search-results" id="searchResults"></div>
+  <!-- v2 三区框架：取消独立顶栏，导航并入左栏，区域从 4 个降到 3 个。
+     #view 的 id/class 与 router 的挂载契约不变，切页只替换它的 innerHTML。 -->
+  <div class="canvas">
+
+    <!-- ① 左栏：全站常驻。7 项导航静态写在 HTML，JS 只更新计数与高亮，
+       避免请求回来时重绘整块导致焦点丢失与闪烁。 -->
+    <aside class="leftnav" id="railLeft" aria-label="站点标识与常驻导航">
+      <a class="ln-brand" href="/" data-link aria-label="返回首页">
+        <span class="avatar-sm" id="lnAvatar"><span class="avatar-glyph">錬</span></span>
+        <span class="ln-brand-text">
+          <b class="ln-site-jp">ZTGD の小窝</b>
+          <small class="ln-site-sub">錬金術士のノート</small>
+        </span>
+      </a>
+
+      <div class="ln-vertical">不思議と出逢う、夢を見た。</div>
+
+      <ul class="ln-menu" id="lnMenu" aria-label="主导航">
+        <li><a href="/" data-nav="home" data-link class="is-active">HOME <em data-count="home">01</em></a></li>
+        <li><a href="/articles" data-nav="articles" data-link>ARTICLES <em data-count="articles">→</em></a></li>
+        <li><a href="/notes" data-nav="notes" data-link>NOTES <em data-count="notes">→</em></a></li>
+        <li><a href="/category" data-nav="categories" data-link>CATEGORY <em data-count="categories">→</em></a></li>
+        <li><a href="/archive" data-nav="archive" data-link>ARCHIVE <em data-count="archive">→</em></a></li>
+        <li><a href="/about" data-nav="about" data-link>ABOUT <em>→</em></a></li>
+        <li><a href="/links" data-nav="links" data-link>LINKS <em>→</em></a></li>
+      </ul>
+
+      <!-- 用 button 而不是 a：不会被 router 的 a[data-link] 拦截，也不依赖 # 锚点 -->
+      <button class="menu-entry" id="menuEntry" type="button" aria-expanded="false" aria-controls="menuOverlay">全部栏目
+        <em>MENU</em></button>
+
+      <div class="ln-bottom">
+        <button class="ln-ico" id="searchTrigger" type="button" aria-label="搜索">⌕</button>
+        <a href="https://www.travellings.cn/go.html" target="_blank" rel="noopener" class="ln-ico" title="开往-友链接力">
+          <img src="https://www.travellings.cn/assets/travelling-light.png" alt="开往-友链接力" width="120">
+        </a>
+        <a href="https://www.boyouquan.com/planet-shuttle" target="_blank" rel="noopener" class="ln-ico"
+          title="开往-友链接力">
+          <img src="https://www.boyouquan.com/assets/images/sites/logo/logo-small.svg" alt="开往-友链接力" width="120">
+        </a>
+        <a class="ln-ico" href="/rss.xml" data-rail="rss" aria-label="RSS">RSS</a>
+      </div>
+    </aside>
+
+    <!-- ② 中栏：唯一变化区，router 只改这里 -->
+    <main id="view" class="view" tabindex="-1"></main>
+
+    <!-- ③ 右栏：常规页常驻；文章页整块切为 TOC / RELATED / PROGRESS -->
+    <aside class="rightcol" id="railRight" aria-label="常驻次要信息">
+      <div class="widget profile" id="railProfile"></div>
+      <div class="widget">
+        <h4 class="en-label">TAG CLOUD</h4>
+        <div class="tagcloud" id="railCloud"></div>
+      </div>
+      <div class="widget">
+        <h4 class="en-label">CATEGORY</h4>
+        <ul class="cat-list" id="railCats"></ul>
+      </div>
+      <div class="rail-badge" id="railNow"></div>
+    </aside>
   </div>
-</div>
 
-<!-- 页脚：完全保持 -->
-<footer class="site-footer">
-  <div class="footer-crest">ZT</div>
-  <p class="footer-title">ZTGD 的小窝</p>
-  <p class="footer-desc">这里存放一些不成体系的记录：<br>工作、读书、路上，以及偶尔的胡思乱想。</p>
-  <div class="footer-links">
-    <a href="/articles" data-link>文章</a><span>·</span>
-    <a href="/notes" data-link>说说</a><span>·</span>
-    <a href="/archive" data-link>归档</a><span>·</span>
-    <a href="/about" data-link>关于</a>
+  <!-- 全屏分栏菜单：结构/id 全部保持，只把触发器换到左栏「全部栏目」 -->
+  <div class="menu-overlay" id="menuOverlay" aria-hidden="true" role="dialog" aria-label="全屏菜单" aria-modal="true">
+    <button class="menu-close" id="menuClose" type="button" aria-label="关闭菜单">
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.4">
+        <path d="M5 5 19 19M19 5 5 19" stroke-linecap="round" />
+      </svg>
+    </button>
+    <div class="menu-columns" id="menuColumns" data-motion="stagger" data-motion-group="menu"></div>
+    <div class="menu-footer">
+      <span>© <span id="menuYear"></span> <span id="menuFooterSite">ZTGD 的小窝</span></span>
+      <span class="menu-footer-sep">✦</span>
+      <span id="menuFooterText">与不可思议相逢，做了一个梦</span>
+    </div>
   </div>
-  <p class="footer-copy">© <span id="footerYear"></span> ZTGD · 纸与墨的炼金工房</p>
 
-  <div class="footer-beian" id="footerBeian"></div>
-</footer>
+  <!-- 搜索面板：id 全部保持，searchPanel.js 零改动 -->
+  <div class="search-panel" id="searchPanel" aria-hidden="true" role="dialog" aria-label="搜索" aria-modal="true">
+    <div class="search-inner">
+      <button class="search-close" id="searchClose" type="button" aria-label="关闭搜索">×</button>
+      <div class="search-label">SEARCH THE ATELIER</div>
+      <input type="search" id="searchInput" placeholder="搜索文章、标签、说说…" autocomplete="off">
+      <div class="search-hint">输入关键词即时检索 · ESC 关闭</div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+  </div>
 
-<script src="/assets/js/beian-days.js"></script>
-<script src="/assets/js/timezone.js"></script>
-<script type="module" src="/assets/js/main.js"></script>
-<script>
+  <!-- 页脚：完全保持 -->
+  <footer class="site-footer">
+    <div class="footer-crest">ZT</div>
+    <p class="footer-title">ZTGD 的小窝</p>
+    <p class="footer-desc">这里存放一些不成体系的记录：<br>工作、读书、路上，以及偶尔的胡思乱想。</p>
+    <div class="footer-links">
+      <a href="/articles" data-link>文章</a><span>·</span>
+      <a href="/notes" data-link>说说</a><span>·</span>
+      <a href="/archive" data-link>归档</a><span>·</span>
+      <a href="/about" data-link>关于</a>
+    </div>
+    <p class="footer-copy">© <span id="footerYear"></span> ZTGD · 纸与墨的炼金工房</p>
+    <a href="https://www.foreverblog.cn/" target="_blank" title="十年之约成员博客" style="display: flex; align-items: center; justify-content: center;"><img
+        src="https://www.foreverblog.cn/assets/logo/logo_v2_black.png" alt="十年之约" style="width:auto;height:32px;"></a>
+    <div class="footer-beian" id="footerBeian"></div>
+  </footer>
 
-  (function deferStyles() {
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = '/assets/css/motion.css';
-    link.media = 'print';
-    link.onload = function () { this.media = 'all'; };
-    document.head.appendChild(link);
-  }());
-</script>
+  <script src="/assets/js/beian-days.js"></script>
+  <script src="/assets/js/timezone.js"></script>
+  <script type="module" src="/assets/js/main.js"></script>
+  <script>
+
+    (function deferStyles() {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = '/assets/css/motion.css';
+      link.media = 'print';
+      link.onload = function () { this.media = 'all'; };
+      document.head.appendChild(link);
+    }());
+  </script>
 </body>
+
 </html>
