@@ -24,6 +24,8 @@ import createArchive from './views/archive.js';
 import createNotes from './views/notes.js';
 import createAbout from './views/about.js';
 import createLinks from './views/links.js';
+import createFriends from './views/friends.js';
+import createFootprints from './views/footprints.js';
 import createSearch from './views/search.js';
 import createNotFound from './views/notFound.js';
 
@@ -47,6 +49,8 @@ function registerViews() {
   router.register('/notes', createNotes, 'site');
   router.register('/about', createAbout, 'site');
   router.register('/links', createLinks, 'site');
+  router.register('/friends', createFriends, 'site');
+  router.register('/footprints', createFootprints, 'site');
   router.register('/search', createSearch, 'site');
 
   router.setFallback(() => createNotFound());

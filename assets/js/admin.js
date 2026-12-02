@@ -20,6 +20,7 @@ const MENU = Object.freeze([
   { key: 'taxonomy', label: '分类标签', en: 'TAXONOMY', href: '/admin/taxonomy' },
   { key: 'links', label: '友链管理', en: 'LINKS', href: '/admin/links' },
   { key: 'games', label: '游戏管理', en: 'GAMES', href: '/admin/games' },
+  { key: 'footprints', label: '足迹管理', en: 'FOOTPRINTS', href: '/admin/footprints' },
   { key: 'settings', label: '站点设置', en: 'SETTINGS', href: '/admin/settings' },
   { key: 'media', label: '媒体与备份', en: 'MEDIA', href: '/admin/media' }
 ]);
@@ -161,6 +162,7 @@ function registerAdminRoutes() {
   adminRouter.register('/admin/taxonomy', guarded(createManage, 'taxonomy'), 'admin');
   adminRouter.register('/admin/links', guarded(createManage, 'links'), 'admin');
   adminRouter.register('/admin/games', guarded(createManage, 'games'), 'admin');
+  adminRouter.register('/admin/footprints', guarded(createManage, 'footprints'), 'admin');
   adminRouter.register('/admin/settings', guarded(createManage, 'settings'), 'admin');
   adminRouter.register('/admin/media', guarded(createManage, 'media'), 'admin');
   adminRouter.register('/admin/backup', guarded(createManage, 'media'), 'admin');

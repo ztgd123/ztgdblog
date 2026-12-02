@@ -45,6 +45,16 @@ function httpUrl(value, label) {
   return raw.slice(0, 500);
 }
 
+function maxPosts(value) {
+  if (value === undefined || value === null || value === '') return 5;
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return 5;
+  const floored = Math.floor(numeric);
+  if (floored < 0) return 0;
+  if (floored > 50) return 50;
+  return floored;
+}
+
 function toAdminDto(row) {
   return {
     id: Number(row.id),
@@ -54,6 +64,7 @@ function toAdminDto(row) {
     logoText: row.logo_text || '',
     logoUrl: row.logo_url || '',
     rssUrl: row.rss_url || '',
+    maxPosts: maxPosts(row.max_posts),
     sortOrder: Number(row.sort_order) || 0,
     status: row.status
   };
@@ -82,4 +93,4 @@ async function createApplication(payload) {
   return { id: Number(result.insertId), status: 'pending' };
 }
 
-module.exports = { STATUSES, normalizeStatus, httpUrl, text, toAdminDto, createApplication };
+module.exports = { STATUSES, normalizeStatus, httpUrl, text, maxPosts, toAdminDto, createApplication };

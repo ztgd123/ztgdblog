@@ -894,3 +894,10 @@ body[data-layout="login"] .view {
   .tax-slug { display: none; }
   .login-card { padding: 32px 22px 24px; }
 }
+
+.footprint-photo-row { display: inline-flex; align-items: center; gap: 10px; }
+.footprint-photo-preview { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 14px; }
+.footprint-photo-item { position: relative; display: inline-block; }
+.footprint-photo-item img { width: 76px; height: 76px; object-fit: cover; border: 1px solid var(--line); display: block; }
+.footprint-photo-item button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); background: var(--white); color: var(--ink); cursor: pointer; line-height: 1; }
+.footprint-photo-thumb { width: 44px; height: 44px; object-fit: cover; border: 1px solid var(--line); display: block; }

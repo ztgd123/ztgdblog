@@ -21,6 +21,7 @@ const noteService = require('../services/noteService');
 const commentService = require('../services/commentService');
 const linkService = require('../services/linkService');
 const gameService = require('../services/gameService');
+const footprintService = require('../services/footprintService');
 const mailService = require('../services/mailService');
 
 
@@ -326,7 +327,7 @@ function normalizeLinkUrl(value) {
 router.get('/links', async (req, res, next) => {
   try {
     const [rows] = await db.query(
-      'SELECT id, name, url, description, logo_text, logo_url, rss_url, sort_order, status '
+      'SELECT id, name, url, description, logo_text, logo_url, rss_url, max_posts, sort_order, status '
       + "FROM link ORDER BY (status = 'pending') DESC, sort_order ASC, id ASC"
     );
     response.sendOk(res, { list: rows.map(linkService.toAdminDto) });
@@ -340,8 +341,8 @@ router.post('/links', async (req, res, next) => {
     const body = req.body || {};
     const name = linkService.text(body.name, 64, '友链名称', 1);
     const [result] = await db.query(
-      'INSERT INTO link (name, url, description, logo_text, logo_url, rss_url, sort_order, status) '
-      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO link (name, url, description, logo_text, logo_url, rss_url, max_posts, sort_order, status) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         name,
         normalizeLinkUrl(body.url),
@@ -349,6 +350,7 @@ router.post('/links', async (req, res, next) => {
         String(body.logoText || '').slice(0, 8),
         String(body.logoUrl || '').slice(0, 500),
         String(body.rssUrl || '').slice(0, 500),
+        linkService.maxPosts(body.maxPosts),
         Number(body.sortOrder) || 0,
         linkService.normalizeStatus(body.status || 'active')
       ]
@@ -367,7 +369,7 @@ router.put('/links/:id', async (req, res, next) => {
     const name = linkService.text(body.name, 64, '友链名称', 1);
     const [result] = await db.query(
       'UPDATE link SET name = ?, url = ?, description = ?, logo_text = ?, logo_url = ?, '
-      + 'rss_url = ?, sort_order = ?, status = ? WHERE id = ?',
+      + 'rss_url = ?, max_posts = ?, sort_order = ?, status = ? WHERE id = ?',
       [
         name,
         normalizeLinkUrl(body.url),
@@ -375,6 +377,7 @@ router.put('/links/:id', async (req, res, next) => {
         String(body.logoText || '').slice(0, 8),
         String(body.logoUrl || '').slice(0, 500),
         String(body.rssUrl || '').slice(0, 500),
+        linkService.maxPosts(body.maxPosts),
         Number(body.sortOrder) || 0,
         linkService.normalizeStatus(body.status || 'active'),
         id
@@ -446,6 +449,46 @@ router.put('/games/:id', async (req, res, next) => {
 router.delete('/games/:id', async (req, res, next) => {
   try {
     response.sendOk(res, await gameService.remove(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/footprints', async (req, res, next) => {
+  try {
+    response.sendOk(res, await footprintService.adminList());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/footprints/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, { item: await footprintService.getById(req.params.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/footprints', async (req, res, next) => {
+  try {
+    response.sendOk(res, await footprintService.create(req.body || {}), 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/footprints/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await footprintService.update(req.params.id, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/footprints/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await footprintService.remove(req.params.id));
   } catch (err) {
     next(err);
   }
@@ -621,7 +664,7 @@ router.get('/media', (req, res, next) => {
 
 
 
-const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config'];
+const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint'];
 
 router.get('/backup', async (req, res, next) => {
   try {

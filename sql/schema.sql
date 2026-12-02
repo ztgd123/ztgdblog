@@ -120,12 +120,27 @@ CREATE TABLE IF NOT EXISTS link (
   logo_text   VARCHAR(8)   NOT NULL DEFAULT '',
   logo_url    VARCHAR(500) NOT NULL DEFAULT '',
   rss_url     VARCHAR(500) NOT NULL DEFAULT '',
+  max_posts   SMALLINT UNSIGNED NOT NULL DEFAULT 5,
   sort_order  SMALLINT     NOT NULL DEFAULT 0,
   status      ENUM('pending','active','hidden','rejected') NOT NULL DEFAULT 'active',
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_sort_status (sort_order, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE IF NOT EXISTS friend_post (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  link_id      BIGINT UNSIGNED NOT NULL,
+  title        VARCHAR(300) NOT NULL,
+  url          VARCHAR(500) NOT NULL,
+  summary      VARCHAR(500) NOT NULL DEFAULT '',
+  published_at DATETIME NOT NULL,
+  fetched_at   DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_link_url (link_id, url),
+  KEY idx_pub (published_at DESC),
+  KEY idx_link_pub (link_id, published_at DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 7. 游戏记录
@@ -143,6 +158,24 @@ CREATE TABLE IF NOT EXISTS game_record (
   updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   KEY idx_sort (sort_order, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 足迹
+CREATE TABLE IF NOT EXISTS footprint (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  place_name  VARCHAR(200)  NOT NULL,
+  visit_date  DATE          NOT NULL,
+  city        VARCHAR(100)  NOT NULL DEFAULT '',
+  category    VARCHAR(50)   NOT NULL DEFAULT '',
+  photos      TEXT          NULL,
+  reason      TEXT          NULL,
+  latitude    DECIMAL(10,7) NOT NULL,
+  longitude   DECIMAL(10,7) NOT NULL,
+  sort_order  INT           NOT NULL DEFAULT 0,
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sort_date (sort_order, visit_date DESC, id DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 8. 站点配置（cfg_key 避开 MySQL 保留字 key）

@@ -1,0 +1,73 @@
+sequenceDiagram
+    actor V as 访客
+    participant R as main.js/Router
+    participant FV as footprints.js
+    participant ST as store.js
+    participant SR as /api/site/config
+    participant PR as /api/footprints/list
+    participant FS as footprintService
+    participant DB as MySQL
+    participant SDK as 天地图 CDN (T)
+    actor A as 管理员
+    participant AR as /api/admin/*
+    participant UP as /api/admin/upload/image
+
+    Note over V,DB: 公开浏览
+    V->>R: 点击菜单「足迹」或直访 /footprints
+    R->>FV: render()
+    FV->>ST: getState().site.tiandituTk
+    alt store 中尚无 site
+        FV->>SR: GET /api/site/config
+        SR->>DB: SELECT cfg_key/value/type FROM config
+        SR-->>FV: data.site.tiandituTk（白名单字段）
+    end
+    FV->>PR: GET /api/footprints/list
+    PR->>FS: listPublic()
+    FS->>DB: SELECT ... WHERE 坐标合法 ORDER BY sort_order, visit_date DESC
+    FS-->>PR: FootprintDto[]
+    PR-->>FV: {code:0,data:{list}}
+    FV-->>R: HTML（标题 + 地图容器 + 初始占位）
+    R->>FV: mount()
+
+    alt tk 为空
+        FV->>V: 占位「地图尚未配置，请在后台『站点设置』中填写天地图密钥（tk）并配置域名白名单」
+    else tk 存在
+        alt window.T 已就绪
+            FV->>SDK: 复用全局 T，不注入 script
+        else 首次加载
+            FV->>SDK: 动态注入 script(api?v=4.0&tk=<tk>)，启动 8s timer
+            SDK-->>FV: onload → 校验 T.Map/Marker/InfoWindow/LngLat
+        end
+        alt SDK 失败 / 超时 / T 未就绪
+            FV->>V: 占位「地图脚本加载失败，请稍后重试」
+        else SDK 就绪
+            FV->>SDK: new T.Map(容器), centerAndZoom(西安, zoom 4)
+            loop 每条坐标合法的足迹
+                FV->>SDK: new T.Marker(new T.LngLat(lng, lat)) + addOverLay
+                FV->>SDK: marker.addEventListener('click', handler)
+            end
+            alt list 为空
+                FV->>V: 轻提示「暂无足迹记录」
+            end
+            V->>SDK: 点击标记
+            SDK->>FV: click handler
+            FV->>FV: infoHtml(item)：全字段 escapeHtml，照片仅 http(s)
+            FV->>SDK: marker.openInfoWindow(new T.InfoWindow(html))
+        end
+    end
+
+    Note over V,DB: 路由离开
+    R->>FV: destroy()
+    FV->>SDK: removeOverLay(marker) + removeEventListener + closeInfoWindow
+    FV->>FV: clearTimeout(timer) + 移除 script 节点 + 重置 sdkPromise
+
+    Note over A,DB: 后台录入与配置
+    A->>AR: 进入 /admin/footprints
+    AR->>FS: adminList() / categories()
+    A->>UP: POST 图片（multipart 字段 file，dir=footprints）
+    UP-->>A: {code:0,data:{url:"/uploads/footprints/xxx.webp"}}
+    A->>AR: POST/PUT /api/admin/footprints（含经纬度与照片数组）
+    AR->>FS: normalize() 校验坐标/日期/分类/URL
+    FS->>DB: INSERT / UPDATE footprint
+    A->>AR: PUT /api/admin/config（tiandituTk、footprintCategories）
+    AR->>DB: UPSERT config

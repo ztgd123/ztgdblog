@@ -22,6 +22,7 @@ function sectionOf(path) {
   if (path.indexOf('/admin/taxonomy') === 0) return 'taxonomy';
   if (path.indexOf('/admin/links') === 0) return 'links';
   if (path.indexOf('/admin/games') === 0) return 'games';
+  if (path.indexOf('/admin/footprints') === 0) return 'footprints';
   if (path.indexOf('/admin/settings') === 0) return 'settings';
   if (path.indexOf('/admin/media') === 0 || path.indexOf('/admin/backup') === 0) return 'media';
   return 'posts';
@@ -117,8 +118,6 @@ function postsHtml(data, query) {
     + pageNav('/admin/posts', query, data);
 }
 
-/* ------------------------------ 说说 ------------------------------ */
-
 async function loadNotes(query) {
   return api.get('/api/admin/notes', {
     status: query.status || '',
@@ -178,8 +177,6 @@ function notesHtml(data) {
     + '</table></div>'
     + pageNav('/admin/notes', {}, data);
 }
-
-/* ------------------------------ 评论 ------------------------------ */
 
 async function loadComments(query) {
   return api.get('/api/admin/comments', {
@@ -328,6 +325,7 @@ function linksHtml(data) {
       + `data-url="${escapeHtml(item.url)}" data-description="${escapeHtml(item.description || '')}" `
       + `data-logo-text="${escapeHtml(item.logoText || '')}" data-logo-url="${escapeHtml(item.logoUrl || '')}" `
       + `data-rss-url="${escapeHtml(item.rssUrl || '')}" `
+      + `data-max-posts="${item.maxPosts === undefined ? 5 : item.maxPosts}" `
       + `data-sort="${item.sortOrder || 0}" data-status="${item.status}">改</button>`
       + `<button class="op op--danger" type="button" data-del-link="${item.id}">删</button>`
       + '</td>'
@@ -360,6 +358,10 @@ function linksHtml(data) {
     + '</div>'
     + '<div class="inline-form__row">'
     + '<label class="side-field"><span>排序</span><input type="number" id="linkSort" value="0"></label>'
+    + '<label class="side-field"><span>朋友圈条数（0–50）</span><input type="number" id="linkMaxPosts" '
+    + 'min="0" max="50" step="1" value="5"></label>'
+    + '</div>'
+    + '<div class="inline-form__row">'
     + '<label class="side-field"><span>状态</span><select id="linkStatus">'
     + '<option value="active">显示</option><option value="pending">待审核</option>'
     + '<option value="hidden">隐藏</option><option value="rejected">拒绝</option></select></label>'
@@ -382,6 +384,82 @@ function linksHtml(data) {
 
 async function loadGames() {
   return api.get('/api/admin/games');
+}
+
+async function loadFootprints() {
+  return api.get('/api/admin/footprints');
+}
+
+function footprintsHtml(data) {
+  const list = (data && data.list) || [];
+  const cats = Array.isArray(data && data.categories) ? data.categories : [];
+  const rows = list.map((item) => {
+    const photos = Array.isArray(item.photos) ? item.photos : [];
+    const thumb = photos.length
+      ? `<img class="footprint-photo-thumb" src="${escapeHtml(photos[0])}" alt="" loading="lazy">`
+      : '—';
+    return '<tr>'
+      + `<td><b>${escapeHtml(item.placeName)}</b></td>`
+      + `<td>${escapeHtml(item.visitMonth || item.visitDate)}</td>`
+      + `<td>${escapeHtml(item.city || '—')}</td>`
+      + `<td>${escapeHtml(item.category || '—')}</td>`
+      + `<td>${thumb}</td>`
+      + '<td class="ops">'
+      + `<button class="op" type="button" data-edit-footprint="${item.id}">改</button>`
+      + `<button class="op op--danger" type="button" data-del-footprint="${item.id}">删</button>`
+      + '</td>'
+      + '</tr>';
+  }).join('');
+  const options = ['<option value="">未分类</option>'].concat(cats.map((cat) => (
+    `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`
+  ))).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">FOOTPRINTS</div><h1 class="admin-h1">足迹管理</h1></div>'
+    + '</div>'
+    + '<p class="panel__desc">足迹用于地图打点展示。经纬度请填天地图或 WGS84 坐标，不要用高德/腾讯的 GCJ-02 坐标，否则点位会偏移。</p>'
+    + '<section class="panel">'
+    + '<div class="panel__head"><h2 class="panel__title" id="footprintFormTitle">新增足迹</h2></div>'
+    + '<form class="inline-form" id="footprintForm">'
+    + '<input type="hidden" id="footprintId" value="">'
+    + '<input type="hidden" id="footprintPhotos" value="">'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>地点名</span>'
+    + '<input type="text" id="footprintPlace" maxlength="200" required placeholder="例：西安城墙"></label>'
+    + '<label class="side-field"><span>时间</span>'
+    + '<input type="date" id="footprintDate" required></label>'
+    + '</div>'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>城市</span>'
+    + '<input type="text" id="footprintCity" maxlength="100" placeholder="例：西安"></label>'
+    + '<label class="side-field"><span>分类</span>'
+    + `<select id="footprintCategory">${options}</select></label>`
+    + '</div>'
+    + '<div class="side-field"><span>照片（最多 12 张）</span><span class="footprint-photo-row">'
+    + '<input type="file" id="footprintFile" class="file-hidden" accept=".jpg,.jpeg,.png,.webp,.gif" multiple>'
+    + '<button class="btn-ghost" type="button" id="footprintUpload">上传照片</button>'
+    + '</span></div>'
+    + '<div class="footprint-photo-preview" id="footprintPreview"></div>'
+    + '<label class="side-field"><span>去的原因</span>'
+    + '<textarea id="footprintReason" rows="3" maxlength="2000" placeholder="当时为什么去这里"></textarea></label>'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>纬度（-90~90）</span>'
+    + '<input type="number" id="footprintLat" step="0.0000001" min="-90" max="90" required></label>'
+    + '<label class="side-field"><span>经度（-180~180）</span>'
+    + '<input type="number" id="footprintLng" step="0.0000001" min="-180" max="180" required></label>'
+    + '</div>'
+    + '<label class="side-field"><span>排序（小在前）</span>'
+    + '<input type="number" id="footprintOrder" value="0" min="-9999" max="9999"></label>'
+    + '<div class="inline-form__actions">'
+    + '<button class="btn-primary" type="submit">保存足迹</button>'
+    + '<button class="btn-ghost" type="button" id="footprintReset">清空</button>'
+    + '</div>'
+    + '</form>'
+    + '</section>'
+    + '<div class="table-wrap"><table class="admin-table">'
+    + '<thead><tr><th>地点名</th><th>时间</th><th>城市</th><th>分类</th><th>照片</th><th>操作</th></tr></thead>'
+    + `<tbody>${rows || emptyRow(6, '还没有足迹记录')}</tbody>`
+    + '</table></div>';
 }
 
 function gamesHtml(data) {
@@ -541,6 +619,16 @@ const SETTINGS_FIELDS = [
     key: 'githubUrl', label: 'GitHub 地址', type: 'string',
     hint: 'GitHub 地址。左栏 GITHUB 入口会用它；站内路径以 / 开头，完整 http(s) 外链新窗口打开，非法值回退到默认地址。',
     example: 'https://github.com/'
+  },
+  {
+    key: 'tiandituTk', label: '天地图密钥（tk）', type: 'string',
+    hint: '足迹页地图密钥。到 https://console.tianditu.gov.cn/ 注册并创建应用获取 tk，粘贴到这里保存即可生效；必须在该应用的域名白名单里填入博客正式域名，否则地图加载会被拒绝。tk 是浏览器端公开密钥，靠域名白名单防盗用，代码里不保存任何可用密钥。留空时足迹页只显示未配置提示。',
+    example: ''
+  },
+  {
+    key: 'footprintCategories', label: '足迹分类（JSON 数组）', type: 'json',
+    hint: '足迹管理的分类下拉项。必须是字符串数组；清空后表单改为自由输入。',
+    example: '["旅行","城市漫步","展览","读书","摄影"]'
   },
   {
     key: 'footerText', label: '页脚文案', type: 'string',
@@ -791,6 +879,7 @@ export default async function createManage(context) {
     else if (section === 'taxonomy') data = await loadTaxonomy();
     else if (section === 'links') data = await loadLinks();
     else if (section === 'games') data = await loadGames();
+    else if (section === 'footprints') data = await loadFootprints();
     else if (section === 'settings') data = await loadSettings();
     else data = await loadMedia();
   } catch (err) {
@@ -799,7 +888,7 @@ export default async function createManage(context) {
 
   const titles = {
     posts: '文章管理', notes: '说说管理', comments: '评论管理', taxonomy: '分类与标签',
-    links: '友链管理', games: '游戏管理', settings: '站点设置', media: '媒体与备份'
+    links: '友链管理', games: '游戏管理', footprints: '足迹管理', settings: '站点设置', media: '媒体与备份'
   };
 
   
@@ -1009,6 +1098,7 @@ export default async function createManage(context) {
           logoText: String((qs('#linkLogoText') || {}).value || ''),
           logoUrl: String((qs('#linkLogoUrl') || {}).value || ''),
           rssUrl: String((qs('#linkRssUrl') || {}).value || ''),
+          maxPosts: String((qs('#linkMaxPosts') || {}).value || ''),
           sortOrder: Number((qs('#linkSort') || {}).value || 0),
           status: String((qs('#linkStatus') || {}).value || 'active')
         };
@@ -1036,6 +1126,7 @@ export default async function createManage(context) {
         if (qs('#linkLogoText')) qs('#linkLogoText').value = button.getAttribute('data-logo-text');
         if (qs('#linkLogoUrl')) qs('#linkLogoUrl').value = button.getAttribute('data-logo-url');
         if (qs('#linkRssUrl')) qs('#linkRssUrl').value = button.getAttribute('data-rss-url');
+        if (qs('#linkMaxPosts')) qs('#linkMaxPosts').value = button.getAttribute('data-max-posts') || '5';
         if (qs('#linkSort')) qs('#linkSort').value = button.getAttribute('data-sort');
         if (qs('#linkStatus')) qs('#linkStatus').value = button.getAttribute('data-status');
         if (qs('#linkFormTitle')) qs('#linkFormTitle').textContent = '编辑友链';
@@ -1193,6 +1284,144 @@ export default async function createManage(context) {
     });
   }
 
+  function setFootprintPhotos(urls) {
+    const hidden = qs('#footprintPhotos');
+    const preview = qs('#footprintPreview');
+    const photos = Array.isArray(urls) ? urls.filter((url) => typeof url === 'string' && url) : [];
+    if (hidden) hidden.value = JSON.stringify(photos);
+    if (preview) {
+      preview.innerHTML = photos.map((url, index) => (
+        `<span class="footprint-photo-item"><img src="${escapeHtml(url)}" alt="">`
+        + `<button type="button" data-remove-footprint-photo="${index}">×</button></span>`
+      )).join('');
+    }
+  }
+
+  function bindFootprints() {
+    const form = qs('#footprintForm');
+    if (form) {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        let photos = [];
+        try {
+          photos = JSON.parse(String((qs('#footprintPhotos') || {}).value || '[]'));
+        } catch (err) {
+          photos = [];
+        }
+        const payload = {
+          placeName: String((qs('#footprintPlace') || {}).value || ''),
+          visitDate: String((qs('#footprintDate') || {}).value || ''),
+          city: String((qs('#footprintCity') || {}).value || ''),
+          category: String((qs('#footprintCategory') || {}).value || ''),
+          photos,
+          reason: String((qs('#footprintReason') || {}).value || ''),
+          latitude: String((qs('#footprintLat') || {}).value || ''),
+          longitude: String((qs('#footprintLng') || {}).value || ''),
+          sortOrder: Number((qs('#footprintOrder') || {}).value || 0)
+        };
+        const id = String((qs('#footprintId') || {}).value || '');
+        try {
+          if (id) await api.put(`/api/admin/footprints/${id}`, payload);
+          else await api.post('/api/admin/footprints', payload);
+          toast('足迹已保存');
+          refresh();
+        } catch (err) {
+          toast(err.message || '保存失败', 'error');
+        }
+      });
+    }
+
+    const uploadBtn = qs('#footprintUpload');
+    const fileInput = qs('#footprintFile');
+    if (uploadBtn && fileInput) {
+      uploadBtn.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', async () => {
+        const files = Array.from(fileInput.files || []);
+        if (!files.length) return;
+        let current = [];
+        try {
+          current = JSON.parse(String((qs('#footprintPhotos') || {}).value || '[]'));
+        } catch (err) {
+          current = [];
+        }
+        if (current.length + files.length > 12) {
+          toast('照片最多 12 张', 'error');
+          fileInput.value = '';
+          return;
+        }
+        uploadBtn.disabled = true;
+        try {
+          for (const file of files) {
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('dir', 'footprints');
+            const saved = await api.request('/api/admin/upload/image', { method: 'POST', body: formData });
+            if (saved && saved.url) current.push(saved.url);
+          }
+          setFootprintPhotos(current);
+          toast('照片已上传');
+        } catch (err) {
+          toast(err.message || '上传失败', 'error');
+        } finally {
+          uploadBtn.disabled = false;
+          fileInput.value = '';
+        }
+      });
+    }
+
+    qsa('[data-remove-footprint-photo]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const index = Number(button.getAttribute('data-remove-footprint-photo'));
+        let current = [];
+        try {
+          current = JSON.parse(String((qs('#footprintPhotos') || {}).value || '[]'));
+        } catch (err) {
+          current = [];
+        }
+        current.splice(index, 1);
+        setFootprintPhotos(current);
+      });
+    });
+
+    const reset = qs('#footprintReset');
+    if (reset) {
+      reset.addEventListener('click', () => {
+        if (form) form.reset();
+        if (qs('#footprintId')) qs('#footprintId').value = '';
+        setFootprintPhotos([]);
+        if (qs('#footprintFormTitle')) qs('#footprintFormTitle').textContent = '新增足迹';
+      });
+    }
+
+    qsa('[data-edit-footprint]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-edit-footprint');
+        const found = ((data && data.list) || []).filter((item) => String(item.id) === String(id))[0];
+        if (!found) return;
+        if (qs('#footprintId')) qs('#footprintId').value = String(found.id);
+        if (qs('#footprintPlace')) qs('#footprintPlace').value = found.placeName || '';
+        if (qs('#footprintDate')) qs('#footprintDate').value = found.visitDate || '';
+        if (qs('#footprintCity')) qs('#footprintCity').value = found.city || '';
+        if (qs('#footprintCategory')) qs('#footprintCategory').value = found.category || '';
+        if (qs('#footprintReason')) qs('#footprintReason').value = found.reason || '';
+        if (qs('#footprintLat')) qs('#footprintLat').value = String(found.latitude || '');
+        if (qs('#footprintLng')) qs('#footprintLng').value = String(found.longitude || '');
+        if (qs('#footprintOrder')) qs('#footprintOrder').value = String(found.sortOrder || 0);
+        setFootprintPhotos(Array.isArray(found.photos) ? found.photos : []);
+        if (qs('#footprintFormTitle')) qs('#footprintFormTitle').textContent = `编辑足迹 #${found.id}`;
+        const target = qs('#footprintForm');
+        if (target) target.scrollIntoView({ block: 'center' });
+      });
+    });
+
+    qsa('[data-del-footprint]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-del-footprint');
+        withConfirm('删除后无法恢复，确认删除？', () => api.del(`/api/admin/footprints/${id}`));
+      });
+    });
+  }
+
   function bindSettings() {
     const button = qs('#settingsSave');
     if (!button) return;
@@ -1295,6 +1524,7 @@ export default async function createManage(context) {
       if (section === 'taxonomy') return taxonomyHtml(data);
       if (section === 'links') return linksHtml(data);
       if (section === 'games') return gamesHtml(data);
+      if (section === 'footprints') return footprintsHtml(data);
       if (section === 'settings') return settingsHtml(data);
       return mediaHtml(data);
     },
@@ -1307,6 +1537,7 @@ export default async function createManage(context) {
       else if (section === 'taxonomy') bindTaxonomy();
       else if (section === 'links') bindLinks();
       else if (section === 'games') bindGames();
+      else if (section === 'footprints') bindFootprints();
       else if (section === 'settings') bindSettings();
       else bindMedia();
     },

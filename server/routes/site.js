@@ -28,6 +28,7 @@ const DEFAULTS = Object.freeze({
   nowReading: { title: '等待新的一本书', author: '——', cover: '' },
   specialLinks: [],
   notice: '',
+  tiandituTk: '',
   rssUrl: '/rss.xml',
   githubUrl: 'https://github.com/',
   footerText: '与不可思议相逢，做了一个梦',

@@ -1,0 +1,106 @@
+classDiagram
+    class FootprintRow {
+        +BigInt id
+        +String placeName
+        +String visitDate
+        +String city
+        +String category
+        +String photosJson
+        +String reason
+        +Decimal latitude
+        +Decimal longitude
+        +Int sortOrder
+        +String createdAt
+        +String updatedAt
+    }
+    class FootprintDto {
+        +Number id
+        +String placeName
+        +String visitDate
+        +String visitMonth
+        +String city
+        +String category
+        +String[] photos
+        +String reason
+        +Number latitude
+        +Number longitude
+        +Number sortOrder
+    }
+    class FootprintService {
+        +String LIST_SQL
+        +Number MAX_PHOTOS
+        +listPublic() Promise~Object~
+        +adminList() Promise~Object~
+        +getById(id) Promise~Object~
+        +create(body) Promise~Object~
+        +update(id, body) Promise~Object~
+        +remove(id) Promise~Object~
+        +normalize(body) Object
+        +toDto(row) FootprintDto
+        +validLat(value) Boolean
+        +validLng(value) Boolean
+        +validDate(value) Boolean
+        +parsePhotos(raw) String[]
+        +normalizePhotoUrl(raw, base) String
+        +categories() Promise~String[]~
+    }
+    class FootprintsPublicRoute {
+        +getList(req, res, next) Promise
+    }
+    class AdminRoute {
+        +getFootprints(req, res, next) Promise
+        +getFootprint(req, res, next) Promise
+        +postFootprint(req, res, next) Promise
+        +putFootprint(req, res, next) Promise
+        +deleteFootprint(req, res, next) Promise
+        +putConfig(req, res, next) Promise
+    }
+    class SiteRoute {
+        +getConfig(req, res, next) Promise
+        +publicSite(site) Object
+        +PUBLIC_SITE_KEYS Set
+    }
+    class Config {
+        +String tiandituTk
+        +String footprintCategories
+    }
+    class FootprintsView {
+        -String[] list
+        -Object map
+        -Array markers
+        -Object infoWindow
+        -String tk
+        -Boolean destroyed
+        -Element script
+        -Number timer
+        +render() Promise~String~
+        +mount() void
+        +destroy() void
+        -ensureSite() Promise~Object~
+        -loadSdk(tk) Promise~Object~
+        -initMap() void
+        -bindMarkers() void
+        -infoHtml(item) String
+        -setPlaceholder(text) void
+    }
+    class AdminManageView {
+        +sectionOf(path) String
+        +footprintsHtml(data) String
+        +bindFootprints() void
+        +bindSettings() void
+    }
+    class UploadRoute {
+        +postImage(req, res, next) void
+    }
+
+    FootprintService ..> FootprintRow : SQL CRUD
+    FootprintService ..> FootprintDto : maps
+    FootprintService ..> Config : reads enum
+    FootprintsPublicRoute --> FootprintService : listPublic
+    AdminRoute --> FootprintService : CRUD
+    SiteRoute --> Config : public whitelist
+    FootprintsView ..> FootprintsPublicRoute : GET /api/footprints/list
+    FootprintsView ..> SiteRoute : GET /api/site/config
+    FootprintsView ..> Config : T and tk
+    AdminManageView ..> AdminRoute : CRUD and config
+    AdminManageView ..> UploadRoute : photos

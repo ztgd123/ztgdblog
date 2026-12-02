@@ -92,6 +92,7 @@ export default function createLinks() {
       return '<section class="links-view">'
         + '<h2 class="page-title">LINKS</h2>'
         + '<p class="page-sub">一些值得常去的地方</p>'
+        + '<p class="friends-entry">看看朋友们都<a href="/friends" data-link class="friends-entry__link">更新</a>了些什么吧</p>'
         + `<div class="link-grid">${cards}`
         + '<button class="link-card link-apply" type="button" id="linkApplyOpen">'
         + '<div class="lg">+</div><b>申请友链</b><small>填写信息吧~</small></button>'

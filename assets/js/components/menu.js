@@ -71,6 +71,8 @@ function buildColumns(state) {
     column('ABOUT', [
       { label: '关于我', url: '/about' },
       { label: '友链', url: '/links' },
+      { label: '朋友圈', url: '/friends' },
+      { label: '足迹', url: '/footprints' },
       { label: '联系', url: '/about#contact' },
       { label: 'RSS', url: rssUrl, isNew: true }
     ])

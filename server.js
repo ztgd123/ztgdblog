@@ -23,6 +23,7 @@ const app = require('./server/app');
 const db = require('./server/db');
 const ratelimit = require('./server/ratelimit');
 const mailScheduler = require('./server/services/mailScheduler');
+const friendsService = require('./server/services/friendsService');
 
 const server = app.listen(config.port, () => {
   logger.info(`服务已启动: http://0.0.0.0:${config.port} (${config.env}, Node ${process.version})`);
@@ -30,6 +31,7 @@ const server = app.listen(config.port, () => {
   ratelimit.startJanitor();
   
   mailScheduler.start();
+  friendsService.start();
 });
 
 server.on('error', (err) => {
@@ -41,6 +43,7 @@ server.on('error', (err) => {
 async function shutdown(signal) {
   logger.info(`收到 ${signal}，开始优雅退出`);
   ratelimit.stopJanitor();
+  friendsService.stop();
   mailScheduler.stop();
   server.close(() => logger.info('HTTP 服务已关闭'));
   try {

@@ -33,7 +33,9 @@ INSERT IGNORE INTO config (cfg_key, value, type) VALUES
   ('icpBeian',        '苏ICP备2024141506号-1',                                   'string'),
   ('icpBeianUrl',     'https://beian.miit.gov.cn/',                              'string'),
   -- 旧链映射：middleware/legacy.js 读取后生成 301。占位符由中间件解释，不是真实 URL
-  ('legacy_redirects','{"/feed/":"/rss.xml","/category/<slug>/feed":"/rss.xml","/shuoshuo":"/notes","/posts":"/articles","/categories":"/articles"}', 'json');
+  ('legacy_redirects','{"/feed/":"/rss.xml","/category/<slug>/feed":"/rss.xml","/shuoshuo":"/notes","/posts":"/articles","/categories":"/articles"}', 'json'),
+  ('tiandituTk',       '',                                                     'string'),
+  ('footprintCategories', '["旅行","城市漫步","展览","读书","摄影"]',                'json');
 
 -- 占位分类（设计稿"5 个分类"）。uk_slug 保证幂等：重复执行不会新增副本
 INSERT IGNORE INTO category (name, slug, description, sort_order) VALUES
