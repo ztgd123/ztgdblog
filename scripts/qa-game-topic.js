@@ -497,10 +497,9 @@ async function captureReject(fn) {
   return '';
 }
 
-// 独立参考实现：常量直接写死，不引用源码函数，避免"用被测代码验证被测代码"
+// 独立参考实现：常量直接写死，不引用源码函数，避免“用被测代码验证被测代码”
 function refDisplayWidth(ratio, width) {
-  const value = ratio > 0 ? ratio : 4 / 3;
-  return Math.min(width, 240, 240 / value);
+  return width;
 }
 
 function refDisplayHeight(ratio, width) {
@@ -509,29 +508,27 @@ function refDisplayHeight(ratio, width) {
 }
 
 function refColumnsFor(width) {
-  if (!width || width <= 0) return 3;
-  if (width < 480) return 1;
-  if (width < 760) return 2;
-  if (width < 1040) return 3;
-  return 4;
+  return 6;
 }
 
 function refFrameSize(item, laneWidth) {
   const naturalWidth = Number(item.coverWidth) || 0;
   const naturalHeight = Number(item.coverHeight) || 0;
   const ratio = naturalWidth > 0 && naturalHeight > 0 ? naturalHeight / naturalWidth : 4 / 3;
-  const availableWidth = naturalWidth > 0 ? Math.min(laneWidth, naturalWidth) : laneWidth;
-  if (availableWidth <= 0) return { width: 0, height: 0 };
+  const width = Math.max(0, Math.round(refDisplayWidth(ratio, laneWidth)));
+  if (width <= 0) return { width: 0, height: 0 };
   return {
-    width: Math.max(1, Math.round(refDisplayWidth(ratio, availableWidth))),
-    height: Math.max(1, Math.round(refDisplayHeight(ratio, availableWidth)))
+    width,
+    height: Math.max(1, Math.round(refDisplayHeight(ratio, laneWidth)))
   };
 }
 
 function referencePacking(items, count, width) {
-  const laneWidth = Math.max(0, (width - (count - 1) * 14) / count);
+  const laneWidth = Math.max(0, Math.floor((width - (count - 1) * 10) / count));
   const cursor = new Array(count).fill(0);
-  const lanes = Array.from({ length: count }, () => ({ left: 0, width: 0, height: 0 }));
+  const lanes = Array.from({ length: count }, (unused, index) => ({
+    left: index * (laneWidth + 10), width: laneWidth, height: 0
+  }));
   const placements = [];
   items.forEach((item) => {
     let shortest = 0;
@@ -542,24 +539,15 @@ function referencePacking(items, count, width) {
     placements.push({
       id: Number(item.id),
       lane: shortest,
-      left: 0,
+      left: lanes[shortest].left,
       top: cursor[shortest],
       width: size.width,
       height: size.height
     });
-    cursor[shortest] += size.height + 14;
+    cursor[shortest] += size.height + 10;
   });
-  let left = 0;
-  lanes.forEach((lane, index) => {
-    lane.width = placements.reduce((max, item) => (item.lane === index ? Math.max(max, item.width) : max), 0);
-    lane.height = Math.max(0, cursor[index] - 14);
-    if (lane.width > 0) {
-      lane.left = left;
-      left += lane.width + 14;
-    }
-  });
-  placements.forEach((placement) => { placement.left = lanes[placement.lane].left; });
-  const contentHeight = cursor.reduce((max, value) => Math.max(max, Math.max(0, value - 14)), 0);
+  lanes.forEach((lane, index) => { lane.height = Math.max(0, cursor[index] - 10); });
+  const contentHeight = cursor.reduce((max, value) => Math.max(max, Math.max(0, value - 10)), 0);
   return { laneWidth, lanes, placements, contentHeight };
 }
 
@@ -703,21 +691,21 @@ function framePlacements(host) {
 async function main() {
   section('R3/R5/R6/R7/R8/G1-G3 瀑布流 + 覆盖弹窗（真实 masonry.js + DOM stub）');
 
-  const breakpoints = [[400, 1], [600, 2], [900, 3], [1200, 4]];
-  for (const pair of breakpoints) {
-    await check('容器宽 ' + pair[0] + 'px → ' + pair[1] + ' 列且按最短列紧密装箱（原比例，上限 240）', () => {
+  const widths = [400, 600, 900, 1200];
+  for (const width of widths) {
+    await check('容器宽 ' + width + 'px → 固定 6 列且按最短列紧密装箱（列内等宽，原比例）', () => {
       const items = makeItems();
-      const built = buildEngine(pair[0], items);
+      const built = buildEngine(width, items);
       try {
         assert.strictEqual(columnNodes(built.host).length, 0, '不得存在等宽列容器');
-        const expected = referencePacking(items, pair[1], pair[0]);
+        const expected = referencePacking(items, 6, width);
         const expectedMap = expected.placements.map((placement) => ({
           id: placement.id, left: placement.left, top: placement.top,
           width: placement.width, height: placement.height
         }));
         assert.deepStrictEqual(cardPlacements(built.host), expectedMap);
         assert.strictEqual(parseInt(built.host.style.height, 10), Math.round(expected.contentHeight));
-        return '最大列数=' + pair[1] + '，laneWidth=' + expected.laneWidth.toFixed(2);
+        return '列数=6，laneWidth=' + expected.laneWidth.toFixed(2);
       } finally {
         built.engine.destroy();
       }
@@ -810,16 +798,16 @@ async function main() {
     const relayoutBefore = built.counters.relayout;
     built.observer.trigger(600);
     assert.strictEqual(built.counters.relayout, relayoutBefore + 1);
-    assert.strictEqual(parseInt(built.host.style.height, 10), Math.round(referencePacking(items, 2, 600).contentHeight));
+    assert.strictEqual(parseInt(built.host.style.height, 10), Math.round(referencePacking(items, 6, 600).contentHeight));
     assert.strictEqual(popup.hidden, true, '重排应关闭弹窗避免锚点错位');
     built.observer.trigger(1200);
-    assert.strictEqual(parseInt(built.host.style.height, 10), Math.round(referencePacking(items, 4, 1200).contentHeight));
+    assert.strictEqual(parseInt(built.host.style.height, 10), Math.round(referencePacking(items, 6, 1200).contentHeight));
     assert.strictEqual(built.host.querySelector('.game-card[data-id="4"]'), card);
     cardNodes(built.host).forEach((node, index) => assert.strictEqual(node, refsBefore[index], '断点变化不得重建卡片'));
     assert.strictEqual(popup.hidden, true);
     assert.strictEqual(built.counters.openDetail, 1, '重排不得改变打开计数');
     built.engine.destroy();
-    return '最大列数 3→2→4，节点引用保持，弹窗关闭';
+    return '固定 6 列，900→600→1200 节点引用保持，弹窗关闭';
   });
 
   await check('R9：缺尺寸图偏差 >2% 才触发一次 relayout，Set 防重复 + 120ms 节流', () => {
@@ -891,48 +879,48 @@ async function main() {
 
   section('新行为：原比例小海报 / 覆盖弹窗 / 引申线（真实源码 + DOM stub）');
 
-  await check('P1：displayHeight 上限 240 且 displayWidth 保持原比例', () => {
+  await check('P1：displayWidth 严格等于列宽且 displayHeight 按原图比例', () => {
     let cases = 0;
     [0.25, 3, 4 / 3].forEach((ratio) => {
       [200, 300, 500].forEach((colWidth) => {
         const height = pure.displayHeight(ratio, colWidth);
         const width = pure.displayWidth(ratio, colWidth);
-        assert.ok(height > 0 && height <= 240, 'ratio=' + ratio + ' colWidth=' + colWidth + ' height=' + height);
-        assert.ok(width > 0 && width <= 240, 'ratio=' + ratio + ' colWidth=' + colWidth + ' width=' + width);
+        assert.strictEqual(width, colWidth, '固定列宽不得被任何上限压缩');
         assert.ok(Math.abs(height / width - ratio) < 1e-6, '宽高比被破坏：' + width + '/' + height);
-        assert.ok(width <= colWidth + 1e-6, '宽度不得超过列宽');
         cases += 1;
       });
     });
-    assert.strictEqual(pure.displayHeight(pure.DEFAULT_RATIO, 300), 240);
-    assert.strictEqual(pure.displayWidth(0.5, 1000), 240);
-    assert.strictEqual(pure.displayHeight(0.5, 1000), 120);
-    return cases + ' 组组合宽高均≤240 且宽高比一致';
+    assert.strictEqual(pure.displayHeight(pure.DEFAULT_RATIO, 300), 400);
+    assert.strictEqual(pure.displayWidth(0.5, 1000), 1000);
+    assert.strictEqual(pure.displayHeight(0.5, 1000), 500);
+    return cases + ' 组组合宽度严格等于列宽且宽高比一致';
   });
 
   await check('P2：限幅常量与 CSS / token / 动效标记一致', () => {
-    assert.strictEqual(pure.POSTER_MAX_WIDTH, 240);
-    assert.strictEqual(pure.POSTER_MAX_HEIGHT, 240);
+    assert.strictEqual(pure.POSTER_MAX_WIDTH, 0);
+    assert.strictEqual(pure.POSTER_MAX_HEIGHT, 0);
     assert.strictEqual(pure.POPUP_WIDTH, 288);
     assert.strictEqual(pure.POPUP_MAX_HEIGHT, 260);
-    assert.strictEqual(pure.GAP, 14);
+    assert.strictEqual(pure.GAP, 10);
     const css = read('assets/css/components.css');
-    assert.ok(css.includes('--game-poster-max, 240px'));
+    assert.ok(css.includes('max-width: 100%'));
+    assert.ok(css.includes('object-fit: contain'));
     assert.ok(css.includes('--game-popup-width, 288px'));
     assert.ok(css.includes('.game-popup__card'));
     assert.ok(css.includes('.game-popup__leader-path'));
     assert.ok(read('assets/css/tokens.css').includes('--game-gap: 14px'));
     assert.ok(read('assets/css/motion.css').includes('gamePopupIn'));
     assert.ok(read('assets/css/motion.css').includes('gameLineIn'));
-    return 'JS 240/288/260/14 与 CSS、动效一致';
+    return 'JS 0/0/288/260/10 + 固定 6 列与 CSS、动效一致';
   });
 
-  await check('P3：装箱估算与帧尺寸同源，frame 宽高保持原比例且封顶 240', () => {
+  await check('P3：装箱估算与帧尺寸同源，frame 固定列宽且保持原比例', () => {
     const source = loadInstrumentedMasonry().source;
-    const size = functionBody(source, 'frameSize');
+    const size = functionBody(source, 'frameSize').split('\n}')[0];
     const frames = functionBody(source, 'applyFrameHeights');
     const flow = functionBody(source, 'relayout');
-    assert.ok(/displayWidth\s*\(/.test(size) && /displayHeight\s*\(/.test(size), 'frameSize 必须同时设置宽高');
+    assert.ok(/displayWidth\s*\(/.test(size) && /displayHeight\s*\(/.test(size)
+      && !/POSTER_MAX_HEIGHT|rawHeight/.test(size), 'frameSize 必须按列宽计算且不限高压缩');
     assert.ok(/applyStyles\s*\(/.test(frames) && /syncGeometry\s*\(/.test(frames));
     assert.ok(/packItems\s*\(/.test(flow) && /applyStyles\s*\(/.test(flow));
     assert.strictEqual((source.match(/function displayHeight\s*\(/g) || []).length, 1);
@@ -944,12 +932,12 @@ async function main() {
     ];
     const built = buildModernEngine(900, items);
     try {
-      const expected = referencePacking(items, 3, 900);
+      const expected = referencePacking(items, 6, 900);
       assert.deepStrictEqual(framePlacements(built.host), expected.placements.map((placement) => ({
         id: placement.id, width: placement.width, height: placement.height, aspectRatio: undefined
       })));
-      assert.ok(expected.placements[1].width < expected.placements[0].width, '竖图必须比横图窄');
-      assert.strictEqual(expected.placements[1].height, 240, '竖图高度应封顶 240');
+      assert.strictEqual(expected.placements[1].width, expected.placements[0].width, '竖图与横图应等宽');
+      assert.ok(expected.placements[1].height > expected.placements[0].height, '竖图高度应按比例更高');
       return '横图/竖图宽高均与独立参考实现一致';
     } finally {
       built.engine.destroy();
@@ -962,21 +950,21 @@ async function main() {
     try {
       const card = built.host.querySelector('.game-card[data-id="3"]');
       const frame = card.querySelector('.game-poster__frame');
-      assert.strictEqual(frame.style.height, '200px', '校正前按原图尺寸，不超过 240');
+      assert.strictEqual(frame.style.height, '282px', '校正前按固定列宽等比缩放');
       const img = card.querySelector('img[data-cover]');
       const before = built.counters.relayout;
       img.naturalWidth = 200;
       img.naturalHeight = 100;
       img.dispatchEvent('load', { target: img });
-      assert.strictEqual(frame.style.height, '100px', '尺寸修正后高度应立即更新');
-      assert.strictEqual(frame.style.width, '200px', '尺寸修正后宽度应按原比例更新');
+      assert.strictEqual(frame.style.height, '71px', '尺寸修正后高度应立即更新');
+      assert.strictEqual(frame.style.width, '141px', '尺寸修正后宽度仍为固定列宽');
       assert.strictEqual(built.counters.relayout, before, '节流期内不得重排');
       browser.clock.tick(120);
       assert.strictEqual(built.counters.relayout, before + 1);
       img.dispatchEvent('load', { target: img });
       browser.clock.tick(300);
       assert.strictEqual(built.counters.relayout, before + 1, 'Set 去重仍有效');
-      return '240px → 100px，节流/去重未破坏';
+      return '282px → 71px，节流/去重未破坏';
     } finally {
       built.engine.destroy();
     }
@@ -1162,7 +1150,7 @@ async function main() {
 
   section('紧凑瀑布流：独立参考装箱 / 原比例宽度 / 等宽列回归防护');
 
-  await check('T1：竖图窄横图宽，海报按实际宽度左对齐，无列内居中留白', () => {
+  await check('T1：固定 6 列列内海报等宽且按原图比例变高，无列内居中留白', () => {
     const items = [
       { id: 1, name: 'tall', platforms: ['PC'], coverUrl: '/t.jpg', coverWidth: 100, coverHeight: 300, review: '', linkUrl: '' },
       { id: 2, name: 'wide', platforms: ['PC'], coverUrl: '/w.jpg', coverWidth: 400, coverHeight: 100, review: '', linkUrl: '' },
@@ -1171,26 +1159,28 @@ async function main() {
     const built = buildModernEngine(900, items);
     try {
       const actual = cardPlacements(built.host);
-      const expected = referencePacking(items, 3, 900).placements;
+      const expected = referencePacking(items, 6, 900).placements;
       assert.deepStrictEqual(actual.map((entry) => [entry.id, entry.left, entry.top, entry.width, entry.height]),
         expected.map((entry) => [entry.id, entry.left, entry.top, entry.width, entry.height]));
-      assert.ok(actual[0].width < actual[2].width && actual[2].width < actual[1].width,
-        '竖图必须窄于方图，方图必须窄于横图');
+      assert.ok(actual[0].width === actual[1].width && actual[1].width === actual[2].width,
+        '同一列内所有海报必须等宽');
+      assert.ok(actual[0].height > actual[2].height && actual[2].height > actual[1].height,
+        '竖图/方图/横图高度应按原图比例递减');
       const frames = framePlacements(built.host);
       frames.forEach((frame) => {
         assert.strictEqual(frame.aspectRatio, undefined, 'frame 不得保留 inline aspect-ratio');
-        assert.ok(frame.width <= 240 && frame.height <= 240, '双向封顶 240 必须生效');
+        assert.strictEqual(frame.width, 141, '海报宽度必须等于固定 6 列列宽');
       });
       const css = read('assets/css/components.css');
       const posterCss = /\.game-poster\s*\{([^}]*)\}/.exec(css);
       assert.ok(posterCss && !/justify-content\s*:\s*center/.test(posterCss[1]), '海报按钮不得列内居中');
-      return 'width ' + actual.map((entry) => entry.width).join('<') + '，几何与参考实现一致';
+      return 'width ' + actual.map((entry) => entry.width).join('=') + '，几何与参考实现一致';
     } finally {
       built.engine.destroy();
     }
   });
 
-  await check('T2：所有断点下相邻列仅留 14px 间距，右侧不溢出容器', () => {
+  await check('T2：所有宽度均固定 6 列、相邻列仅留 10px 间距且不溢出', () => {
     const widths = [400, 600, 900, 1200, 1500];
     let checked = 0;
     widths.forEach((width) => {
@@ -1205,12 +1195,13 @@ async function main() {
           width: placement.width, height: placement.height
         })), 'width=' + width);
         const active = expected.lanes.filter((lane) => lane.width > 0);
+        assert.strictEqual(active.length, 6, 'width=' + width + ' 必须固定 6 列');
         assert.ok(active.length <= count, 'width=' + width + ' 列数超限');
         active.forEach((lane) => assert.ok(lane.left + lane.width <= width, 'width=' + width + ' 右侧溢出'));
         for (let index = 1; index < active.length; index += 1) {
           const previous = active[index - 1];
-          assert.strictEqual(active[index].left - (previous.left + previous.width), 14,
-            'width=' + width + ' 相邻列间距必须为 14px');
+          assert.strictEqual(active[index].left - (previous.left + previous.width), 10,
+            'width=' + width + ' 相邻列间距必须为 10px');
         }
         checked += 1;
       } finally {
@@ -1220,7 +1211,7 @@ async function main() {
     return checked + ' 个宽度下均紧密排布且不溢出';
   });
 
-  await check('T5：1 列/4 列下 ratio 0.25/0.5/1/3 宽高双向硬封顶且比例精确', () => {
+  await check('T5：400/1200 下固定 6 列、ratio 0.25/0.5/1/3 比例精确且无高度压缩', () => {
     const ratios = [0.25, 0.5, 1, 3];
     const widths = [400, 1200];
     let checked = 0;
@@ -1246,10 +1237,13 @@ async function main() {
         })), '容器宽=' + containerWidth);
         actual.forEach((frame, index) => {
           const ratio = ratios[index];
-          assert.ok(frame.width <= 240 && frame.height <= 240,
-            '容器宽=' + containerWidth + ' ratio=' + ratio + ' 出现超过 240px 的边：'
-              + frame.width + 'x' + frame.height);
-          assert.ok(Math.abs(frame.height / frame.width - ratio) < 1e-6,
+          assert.strictEqual(frame.width, refFrameSize(items[index], expected.laneWidth).width,
+            '容器宽=' + containerWidth + ' ratio=' + ratio + ' 宽度不符限高口径：' + frame.width);
+          assert.strictEqual(frame.width, expected.laneWidth,
+            '容器宽=' + containerWidth + ' ratio=' + ratio + ' 宽度必须等于固定 6 列列宽');
+          assert.strictEqual(frame.height, Math.round(refDisplayHeight(ratio, expected.laneWidth)),
+            '容器宽=' + containerWidth + ' ratio=' + ratio + ' 高度不得被上限压缩');
+          assert.ok(Math.abs(frame.height / frame.width - ratio) < 0.01,
             '容器宽=' + containerWidth + ' ratio=' + ratio + ' 比例被破坏：'
               + frame.height + '/' + frame.width);
         });
@@ -1259,16 +1253,14 @@ async function main() {
       }
     });
     const source = read('assets/js/components/masonry.js');
-    const widthFunction = functionBody(source, 'displayWidth');
-    assert.ok(/POSTER_MAX_WIDTH/.test(widthFunction), 'displayWidth 必须显式 min 240 宽度上限');
-    assert.ok(/POSTER_MAX_HEIGHT\s*\/\s*value/.test(widthFunction), 'displayWidth 必须按高度上限换算宽度');
-    assert.ok(!/240\s*\/\s*ratio/.test(widthFunction), '不得把 240/ratio 直接当作宽度上限');
-    assert.ok(!/Math\.min\(\s*width\s*,\s*POSTER_MAX_HEIGHT\s*\/\s*value\s*\)/.test(widthFunction),
-      '高度换算宽度不得脱离 POSTER_MAX_WIDTH');
-    return checked + ' 组断点 × 4 组比例全部双向封顶且比例精确';
+    const widthFunction = functionBody(source, 'displayWidth').split('\n}')[0];
+    assert.ok(!/POSTER_MAX_WIDTH|POSTER_MAX_HEIGHT/.test(widthFunction), 'displayWidth 不得做宽度或高度封顶');
+    assert.ok(/COLUMN_COUNT\s*=\s*6/.test(source), '必须固定 6 列');
+    assert.ok(!/function columnCountFor/.test(source), '不得保留响应式列数判断');
+    return checked + ' 组宽度 × 4 组比例均固定 6 列且无高度压缩';
   });
 
-  await check('T4：横图宽不超 240，竖图高不超 240，且缩放后仍等于原图宽高比', () => {
+  await check('T4：横图/竖图/小图列内等宽，且缩放后仍等于原图宽高比', () => {
     const items = [
       { id: 1, name: '超宽', platforms: ['PC'], coverUrl: '/wide.jpg', coverWidth: 1200, coverHeight: 200, review: '', linkUrl: '' },
       { id: 2, name: '超高', platforms: ['PC'], coverUrl: '/tall.jpg', coverWidth: 200, coverHeight: 1200, review: '', linkUrl: '' },
@@ -1278,18 +1270,20 @@ async function main() {
     try {
       const frames = framePlacements(built.host);
       const actual = frames.map((frame) => ({ id: frame.id, width: frame.width, height: frame.height }));
-      const expected = referencePacking(items, 4, 1400).placements.map((placement) => ({
+      const expected = referencePacking(items, 6, 1400).placements.map((placement) => ({
         id: placement.id, width: placement.width, height: placement.height
       }));
       assert.deepStrictEqual(actual, expected);
-      assert.strictEqual(actual[0].width, 240, '横图宽度必须封顶 240');
-      assert.ok(actual[0].height < 240, '横图高度按原比例缩小');
-      assert.strictEqual(actual[1].height, 240, '竖图高度必须封顶 240');
-      assert.ok(actual[1].width < 240, '竖图宽度按原比例缩小');
-      assert.deepStrictEqual(actual[2], { id: 3, width: 60, height: 40 }, '小图不得被放大');
+      assert.strictEqual(actual[0].width, 225, '横图宽度应填满固定 6 列列宽');
+      assert.ok(actual[0].height < actual[0].width, '横图高度按原比例缩小');
+      assert.strictEqual(actual[1].width, 225, '极端竖图宽度仍固定为列宽');
+      assert.strictEqual(actual[1].height, 1350, '极端竖图高度按原比例放大且不封顶');
+      assert.ok(actual[1].height > actual[1].width, '竖图高度大于宽度');
+      assert.deepStrictEqual(actual[2], { id: 3, width: 225, height: 150 }, '小图按列宽放大且保持比例');
       actual.forEach((entry, index) => {
         const original = items[index];
-        assert.ok(Math.abs(entry.width / entry.height - original.coverWidth / original.coverHeight) < 0.02,
+        const sourceRatio = original.coverWidth / original.coverHeight;
+        assert.ok(Math.abs(entry.width / entry.height - sourceRatio) / sourceRatio < 0.02,
           'id=' + entry.id + ' 宽高比被破坏');
       });
       assert.ok(parseInt(built.host.style.height, 10) > 0);
@@ -1298,6 +1292,45 @@ async function main() {
         + ', small=' + actual[2].width + 'x' + actual[2].height;
     } finally {
       built.engine.destroy();
+    }
+  });
+
+  await check('T6：固定 6 列下极端 ratio6/10 不封顶不缩窄，比例守恒', () => {
+    const items = [
+      { id: 1, name: 'r6', platforms: ['PC'], coverUrl: '/6.jpg', coverWidth: 100, coverHeight: 600, review: '', linkUrl: '' },
+      { id: 2, name: 'r10', platforms: ['PC'], coverUrl: '/10.jpg', coverWidth: 100, coverHeight: 1000, review: '', linkUrl: '' },
+      { id: 3, name: 'r3', platforms: ['PC'], coverUrl: '/3.jpg', coverWidth: 100, coverHeight: 300, review: '', linkUrl: '' }
+    ];
+    const built = buildModernEngine(900, items);
+    try {
+      const actual = cardPlacements(built.host);
+      const byId = (id) => actual.filter((entry) => entry.id === id)[0];
+      const expected = referencePacking(items, 6, 900).placements;
+      assert.deepStrictEqual(actual.map((entry) => [entry.id, entry.left, entry.top, entry.width, entry.height]),
+        expected.map((entry) => [entry.id, entry.left, entry.top, entry.width, entry.height]));
+      assert.strictEqual(byId(1).height, 846);
+      assert.strictEqual(byId(2).height, 1410);
+      assert.strictEqual(byId(3).height, 423);
+      [1, 2, 3].forEach((id) => {
+        assert.strictEqual(byId(id).width, 141, '所有图片宽度必须固定为 6 列列宽');
+      });
+      assert.ok(Math.abs(byId(1).width / byId(1).height - 1 / 6) < 0.01);
+      assert.ok(Math.abs(byId(2).width / byId(2).height - 1 / 10) < 0.01);
+      assert.strictEqual(byId(1).left, 0, '不得恢复列内居中偏移');
+      assert.strictEqual(byId(2).left, 151, '不得恢复列内居中偏移');
+      assert.strictEqual(byId(3).left, 302, '不得恢复列内居中偏移');
+      assert.strictEqual(parseInt(built.host.style.height, 10), 1410);
+    } finally {
+      built.engine.destroy();
+    }
+
+    const narrow = buildModernEngine(400, [items[0]]);
+    try {
+      const card = cardPlacements(narrow.host)[0];
+      assert.deepStrictEqual([card.width, card.height, card.left], [58, 348, 0]);
+      return '900px: r6=141x846 r10=141x1410 r3=141x423；400px: r6=58x348';
+    } finally {
+      narrow.engine.destroy();
     }
   });
 
@@ -1310,15 +1343,17 @@ async function main() {
     const posterCss = /\.game-poster\s*\{([^}]*)\}/.exec(css);
     assert.ok(posterCss && !/justify-content\s*:\s*center/.test(posterCss[1]), '不得在列内居中海报');
     assert.ok(/\.game-card\s*\{[^}]*position:\s*absolute/.test(css), '卡片必须绝对定位');
-    assert.ok(/POSTER_MAX_WIDTH\s*=\s*240/.test(js), '必须声明双向封顶常量');
-    assert.ok(/\.game-poster__frame\s*\{[^}]*max-width:\s*var\(--game-poster-max-width/.test(css),
-      'CSS 必须同步双向封顶');
-    return 'JS/CSS 等宽列痕迹清零，双向封顶常量齐全';
+    assert.ok(/COLUMN_COUNT\s*=\s*6/.test(js), '必须固定 6 列');
+    assert.ok(!/function columnCountFor/.test(js), '不得保留响应式列数判断');
+    assert.ok(!/centering|lane\.width\s*-\s*placement\.width/.test(js), '不得恢复列内居中偏移');
+    assert.ok(/\.game-poster__frame\s*\{[^}]*max-width:\s*100%/.test(css), 'CSS 不得二次限宽');
+    assert.ok(/\.game-poster__frame img\s*\{[^}]*object-fit:\s*contain/.test(css), '图片必须不裁切');
+    return 'JS/CSS 等宽列痕迹清零，统一宽度上限齐全';
   });
 
   section('独立 QA 补强（超出工程师自测范围）');
 
-  await check('QA-E1：横图 ratio 0.25/0.5 在 400/1200 容器下宽高双向硬封顶且比例精确', () => {
+  await check('QA-E1：横图 ratio 0.25/0.5 在 400/1200 容器下列内等宽且比例精确', () => {
     let checked = 0;
     [400, 1200].forEach((containerWidth) => {
       [0.25, 0.5].forEach((ratio) => {
@@ -1329,16 +1364,15 @@ async function main() {
         const built = buildModernEngine(containerWidth, items);
         try {
           const count = refColumnsFor(containerWidth);
-          const laneWidth = (containerWidth - (count - 1) * 14) / count;
-          const expectedWidth = Math.min(laneWidth, 240, 240 / ratio);
+          const laneWidth = Math.max(0, Math.floor((containerWidth - (count - 1) * 10) / count));
+          const expectedWidth = refDisplayWidth(ratio, laneWidth);
           const frame = framePlacements(built.host)[0];
           assert.strictEqual(frame.width, Math.round(expectedWidth),
-            '容器=' + containerWidth + ' ratio=' + ratio + ' 宽度不符原比例缩放');
-          assert.strictEqual(frame.height, Math.round(expectedWidth * ratio),
+            '容器=' + containerWidth + ' ratio=' + ratio + ' 列宽不一致');
+          assert.strictEqual(frame.height, Math.round(refDisplayHeight(ratio, laneWidth)),
             '容器=' + containerWidth + ' ratio=' + ratio + ' 高度不符原比例缩放');
-          assert.ok(frame.width <= 240 && frame.height <= 240,
-            '容器=' + containerWidth + ' ratio=' + ratio + ' 出现超过 240 的边');
-          assert.ok(Math.abs(frame.height / frame.width - ratio) < 1e-9,
+          assert.strictEqual(frame.width, laneWidth, '容器=' + containerWidth + ' ratio=' + ratio + ' 宽度必须为 6 列列宽');
+          assert.ok(Math.abs(frame.height / frame.width - ratio) < 0.01,
             '容器=' + containerWidth + ' ratio=' + ratio + ' 比例被破坏');
           checked += 1;
         } finally {
@@ -1346,10 +1380,10 @@ async function main() {
         }
       });
     });
-    return checked + ' 组横图在 1 列/4 列下均精确封顶';
+    return checked + ' 组横图在 400/1200 下均固定 6 列等宽';
   });
 
-  await check('QA-E2：小图 60x40 / 40x60 在 1 列与 4 列下均不被放大', () => {
+  await check('QA-E2：小图 60x40 / 40x60 在 400/1200 下按固定 6 列列宽等比放大', () => {
     let checked = 0;
     [400, 1200].forEach((containerWidth) => {
       const items = [
@@ -1359,17 +1393,19 @@ async function main() {
       const built = buildModernEngine(containerWidth, items);
       try {
         const frames = framePlacements(built.host);
-        assert.deepStrictEqual(frames.map((frame) => [frame.id, frame.width, frame.height]),
-          [[1, 60, 40], [2, 40, 60]], '容器=' + containerWidth + ' 小图被放大或比例错误');
+        const expected = referencePacking(items, refColumnsFor(containerWidth), containerWidth).placements
+          .map((placement) => [placement.id, placement.width, placement.height]);
+        assert.deepStrictEqual(frames.map((frame) => [frame.id, frame.width, frame.height]), expected,
+          '容器=' + containerWidth + ' 小图未与列内等宽或比例错误');
         checked += 1;
       } finally {
         built.engine.destroy();
       }
     });
-    return checked + ' 组小图保持原尺寸';
+    return checked + ' 组小图按列宽等比放大';
   });
 
-  await check('QA-E3：不同比例图片形成不同列宽，相邻列间距严格 14px', () => {
+  await check('QA-E3：不同尺寸图片仍形成等宽列，相邻列间距严格 10px', () => {
     const items = [
       { id: 1, name: 'n80', platforms: ['PC'], coverUrl: '/a.jpg', coverWidth: 80, coverHeight: 80, review: '', linkUrl: '' },
       { id: 2, name: 'n120', platforms: ['PC'], coverUrl: '/b.jpg', coverWidth: 120, coverHeight: 120, review: '', linkUrl: '' },
@@ -1385,14 +1421,15 @@ async function main() {
       });
       const lanes = Array.from(laneMap.entries()).sort((a, b) => a[0] - b[0]);
       assert.strictEqual(lanes.length, 3, '应形成 3 条不同列');
-      assert.deepStrictEqual(lanes.map((lane) => lane[1]), [80, 120, 200], '列宽应随卡片实际宽度不同而不同');
+      const laneWidth = referencePacking(items, 6, 900).laneWidth;
+      assert.deepStrictEqual(lanes.map((lane) => lane[1]), [laneWidth, laneWidth, laneWidth], '列内宽度必须一致');
       for (let index = 1; index < lanes.length; index += 1) {
-        assert.strictEqual(lanes[index][0] - (lanes[index - 1][0] + lanes[index - 1][1]), 14,
-          '相邻列间距必须为 14px');
+        assert.strictEqual(lanes[index][0] - (lanes[index - 1][0] + lanes[index - 1][1]), 10,
+          '相邻列间距必须为 10px');
       }
       const rightMost = Math.max.apply(null, cards.map((card) => card.left + card.width));
       assert.ok(rightMost <= 900, '最右卡不得溢出容器');
-      return '列宽 80<120<200，间距均 14px，right=' + rightMost;
+      return '列宽均为 ' + laneWidth + '，间距均 10px，right=' + rightMost;
     } finally {
       built.engine.destroy();
     }
@@ -1410,7 +1447,7 @@ async function main() {
       try {
         const rightMost = Math.max.apply(null, cardPlacements(built.host).map((card) => card.left + card.width));
         if (rightMost > containerWidth) {
-          hits.push(containerWidth + 'px/' + count + '列 laneWidth=' + ((containerWidth - (count - 1) * 14) / count) + ' right=' + rightMost);
+          hits.push(containerWidth + 'px/' + count + '列 laneWidth=' + (Math.floor((containerWidth - (count - 1) * 10) / count)) + ' right=' + rightMost);
         }
       } finally {
         built.engine.destroy();
@@ -1446,8 +1483,8 @@ async function main() {
       const geometryBefore = cardPlacements(host);
       built.engine.openDetail(2);
       assert.deepStrictEqual(cardPlacements(host), geometryBefore, '开弹窗不得改变任何卡片几何');
-      assert.strictEqual(left, 54, '用例前置：卡片应位于第 2 列');
-      assert.strictEqual(width, 80);
+      assert.strictEqual(left, 151, '用例前置：卡片应位于第 2 列');
+      assert.strictEqual(width, 141);
       assert.strictEqual(popup.getAttribute('data-side'), 'right');
       const dot = popup.querySelector('[data-popup-dot]');
       const line = popup.querySelector('[data-popup-path]');
@@ -1507,13 +1544,13 @@ async function main() {
       });
       const maxBottom = Math.max.apply(null, cardPlacements(built.host).map((card) => card.top + card.height));
       assert.strictEqual(parseInt(built.host.style.height, 10), maxBottom, 'host 高度应等于最底卡片底边');
-      assert.strictEqual(framePlacements(built.host).filter((entry) => entry.id === 2)[0].width, 60, '小图跨断点后仍不得放大');
+      assert.strictEqual(framePlacements(built.host).filter((entry) => entry.id === 2)[0].width, 58, '小图跨断点后仍按 6 列列宽等宽');
       built.observer.trigger(1200);
       assert.strictEqual(popup.hidden, true);
       cardNodes(built.host).forEach((node, index) => assert.strictEqual(node, refs[index]));
       const maxBottom2 = Math.max.apply(null, cardPlacements(built.host).map((card) => card.top + card.height));
       assert.strictEqual(parseInt(built.host.style.height, 10), maxBottom2);
-      return '3 列→1 列→4 列，几何同步且小图未被放大';
+      return '固定 6 列，900→400→1200 几何同步且小图按列宽放大';
     } finally {
       built.engine.destroy();
     }
@@ -1531,15 +1568,15 @@ async function main() {
       img.naturalHeight = 40;
       img.dispatchEvent('load', { target: img });
       const frame = framePlacements(built.host)[0];
-      assert.deepStrictEqual([frame.width, frame.height], [60, 40], '尺寸修正后应立即按原比例缩为 60x40');
-      assert.strictEqual(parseInt(card.style.width, 10), 60);
-      assert.strictEqual(parseInt(card.style.height, 10), 40);
+      assert.deepStrictEqual([frame.width, frame.height], [141, 94], '尺寸修正后应立即按固定列宽等比缩放');
+      assert.strictEqual(parseInt(card.style.width, 10), 141);
+      assert.strictEqual(parseInt(card.style.height, 10), 94);
       assert.strictEqual(built.counters.relayout, before, '节流期内不得重排');
       browser.clock.tick(120);
       assert.strictEqual(built.counters.relayout, before + 1);
-      assert.deepStrictEqual([cardPlacements(built.host)[0].width, cardPlacements(built.host)[0].height], [60, 40],
-        '重新装箱后小图仍不得放大');
-      return 'onload 后 60x40，节流 120ms 一次重排';
+      assert.deepStrictEqual([cardPlacements(built.host)[0].width, cardPlacements(built.host)[0].height], [141, 94],
+        '重新装箱后仍按固定列宽等宽');
+      return 'onload 后 141x94，节流 120ms 一次重排';
     } finally {
       built.engine.destroy();
     }
@@ -2023,8 +2060,8 @@ async function main() {
         'displayHeight', 'displayWidth', 'positionPopup', 'openDetail', 'closeDetail', 'data-popup-leader'],
       'assets/js/views/gameTopics.js': ['class="game-card"', 'data-poster', 'aria-expanded="false"',
         'class="game-poster__frame"'],
-      'assets/css/components.css': ['--game-poster-max', '--game-popup-width', '.game-popup__card',
-        '.game-popup__leader-path', '.game-popup__close'],
+      'assets/css/components.css': ['max-width: 100%', 'object-fit: contain', '--game-popup-width',
+        '.game-popup__card', '.game-popup__leader-path', '.game-popup__close'],
       'assets/css/motion.css': ['gamePopupIn', 'gameLineIn', 'prefers-reduced-motion']
     };
     Object.keys(markers).forEach((file) => {

@@ -486,7 +486,7 @@
 .article-title { font-family: var(--font-zh-title); font-size: 26px; line-height: 1.5; margin: 0 0 12px; }
 .article-meta { display: flex; flex-wrap: wrap; gap: 12px; font-family: var(--font-en); font-size: 10px; letter-spacing: .06em; color: var(--ink-soft); padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
 .cover {overflow: hidden;background: var(--paper-deep);border: 1px solid var(--line);margin-bottom: 22px;}
-.cover img {width: 100%;height: 100%;object-fit: contain;max-height: 300px;}
+.cover img {width: 100%;height: 100%;object-fit: cover;max-height: 300px;}
 .article-actions { margin: 22px 0; }
 .article-nav {
   display: flex; justify-content: space-between; gap: 16px;
@@ -674,6 +674,16 @@ mark { background: var(--rose-a16); color: var(--ink); padding: 0 2px; border-ra
 .note-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
 .note-image { width: 100%; height: 120px; object-fit: cover; border: 1px solid var(--line); }
 .note .meta { display: flex; flex-wrap: wrap; gap: 12px; font-family: var(--font-en); font-size: 10px; color: var(--ink-soft); margin-top: 6px; }
+.note-comment-toggle {
+  margin-left: auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 2px; border: 0; background: transparent; cursor: pointer;
+  color: var(--ink-soft);
+}
+.note-comment-toggle:hover { color: var(--rose-deep); }
+.note-comment-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.note-comments { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.note-comments[hidden] { display: none; }
 
 
 .about-name { font: 500 15px var(--font-zh-title); color: var(--rose-deep); }
@@ -917,8 +927,7 @@ a.topic-card:hover { border-color: var(--rose-pale); transform: translateY(-2px)
 .game-poster__frame {
   display: block;
   flex: 0 0 auto;
-  max-width: var(--game-poster-max-width, 240px);
-  max-height: var(--game-poster-max, 240px);
+  max-width: 100%;
   background: var(--paper-deep);
   overflow: hidden;
   box-shadow: 0 5px 14px rgba(74, 59, 50, .12);
@@ -937,7 +946,7 @@ a.topic-card:hover { border-color: var(--rose-pale); transform: translateY(-2px)
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .game-popup[hidden] { display: none; }
@@ -1220,8 +1229,6 @@ body[data-layout="login"] .floating { display: none; }
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr);
   gap: 12px;
-  /* padding: 14px 16px; */
-  /* background: var(--white); */
   border-bottom: 1px solid var(--line);
   transition: border-color var(--dur-hover) var(--ease-standard),
               transform var(--dur-hover) var(--ease-standard);

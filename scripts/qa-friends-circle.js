@@ -358,9 +358,14 @@ async function main() {
   check('SPA 兜底对未知前端路由返回 index.html', () => ok(
     read('server/app.js').includes("app.get('*'")
   ));
-  check('直访 /friends 被标记为已知前端路由', () => ok(
-    read('server/middleware/legacy.js').includes("'/links', '/friends', '/search'")
-  ));
+  check('直访 /friends 被标记为已知前端路由', () => {
+    const legacy = read('server/middleware/legacy.js');
+    const match = /STATIC_PREFIXES\s*=\s*\[([\s\S]*?)\]/.exec(legacy);
+    ok(match, 'STATIC_PREFIXES 未找到');
+    ['/links', '/friends', '/search'].forEach((item) => ok(
+      match[1].includes("'" + item + "'"), 'STATIC_PREFIXES 缺少 ' + item
+    ));
+  });
   check('后台增删改查三处均包含 max_posts', () => ok(
     adminSource.includes('rss_url, max_posts, sort_order, status')
     && adminSource.includes('rss_url, max_posts, sort_order, status) ')

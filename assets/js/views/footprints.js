@@ -150,8 +150,10 @@ function popupHtml(item) {
   const meta = '<div class="footprints-popup__meta">'
     + `<span class="footprints-popup__date">${escapeHtml(item.visitMonth)}</span>`
     + (item.city ? `<span class="footprints-popup__city">${escapeHtml(item.city)}</span>` : '')
-    + (item.category ? `<span class="footprints-popup__city">${escapeHtml(item.category)}</span>` : '')
     + '</div>';
+  const category = item.category
+    ? `<div class="footprints-popup__meta"><span class="footprints-popup__tag">${escapeHtml(item.category)}</span></div>`
+    : '';
   const photos = Array.isArray(item.photos) ? item.photos.filter(isPhotoUrl).slice(0, MAX_POPUP_PHOTOS) : [];
   const photosHtml = photos.length
     ? `<div class="footprints-popup__photos">${photos.map((url) => (
@@ -162,7 +164,7 @@ function popupHtml(item) {
     ? `<p class="footprints-popup__reason">${escapeHtml(item.reason)}</p>`
     : '';
   return '<div class="footprints-popup">'
-    + title + meta + photosHtml + reason
+    + title + meta + category + photosHtml + reason
     + '</div>';
 }
 

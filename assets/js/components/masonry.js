@@ -1,17 +1,17 @@
 import MotionKit from '../motion.js';
 
-const GAP = 14;
+const GAP = 10;
+const COLUMN_COUNT = 6;
 export const DEFAULT_RATIO = 4 / 3;
-export const POSTER_MAX_WIDTH = 240;
-export const POSTER_MAX_HEIGHT = 240;
+export const POSTER_MAX_WIDTH = 0;
+export const POSTER_MAX_HEIGHT = 0;
 export const POPUP_WIDTH = 288;
 export const POPUP_MAX_HEIGHT = 260;
 
 export function displayWidth(ratio, colWidth) {
   const width = Number(colWidth) || 0;
-  const value = Number(ratio) > 0 ? Number(ratio) : DEFAULT_RATIO;
   if (width <= 0) return 0;
-  return Math.min(width, POSTER_MAX_WIDTH, POSTER_MAX_HEIGHT / value);
+  return width;
 }
 
 export function displayHeight(ratio, colWidth) {
@@ -73,10 +73,8 @@ function clamp(value, min, max) {
 
 function frameSize(item, laneWidth) {
   const ratio = posterRatio(item);
-  const naturalWidth = Number(item && item.coverWidth) || 0;
-  const availableWidth = naturalWidth > 0 ? Math.min(laneWidth, naturalWidth) : laneWidth;
-  const width = availableWidth > 0 ? Math.max(1, Math.round(displayWidth(ratio, availableWidth))) : 0;
-  const height = availableWidth > 0 ? Math.max(1, Math.round(displayHeight(ratio, availableWidth))) : 0;
+  const width = Math.max(0, Math.round(displayWidth(ratio, laneWidth)));
+  const height = width > 0 ? Math.max(1, Math.round(displayHeight(ratio, laneWidth))) : 0;
   return { width, height };
 }
 
@@ -124,23 +122,17 @@ export function createMasonry(host) {
     hasWindowResize: false
   };
 
-  function columnCountFor(width) {
-    if (!width || width <= 0) return 3;
-    if (width < 480) return 1;
-    if (width < 760) return 2;
-    if (width < 1040) return 3;
-    return 4;
-  }
-
-  function laneWidthFor(width, count) {
-    return Math.max(0, Math.floor((width - (count - 1) * GAP) / count));
+  function laneWidthFor(width) {
+    return Math.max(0, Math.floor((width - (COLUMN_COUNT - 1) * GAP) / COLUMN_COUNT));
   }
 
   function packItems(items, count, laneWidth) {
     const lanes = [];
-    for (let i = 0; i < count; i += 1) lanes.push({ left: 0, width: 0, height: 0 });
     const cursor = [];
-    for (let i = 0; i < count; i += 1) cursor.push(0);
+    for (let i = 0; i < count; i += 1) {
+      lanes.push({ left: i * (laneWidth + GAP), width: laneWidth, height: 0 });
+      cursor.push(0);
+    }
     const placements = [];
     items.forEach((item) => {
       let shortest = 0;
@@ -148,40 +140,26 @@ export function createMasonry(host) {
         if (cursor[i] < cursor[shortest]) shortest = i;
       }
       const size = frameSize(item, laneWidth);
-      placements.push({ item, lane: shortest, left: 0, top: cursor[shortest], width: size.width, height: size.height });
+      placements.push({
+        item,
+        lane: shortest,
+        left: lanes[shortest].left,
+        top: cursor[shortest],
+        width: size.width,
+        height: size.height
+      });
       cursor[shortest] += size.height + GAP;
     });
-    return { lanes, placements };
-  }
-
-  function syncGeometry(width, count) {
-    const laneWidth = laneWidthFor(width, count);
-    const cursor = [];
-    for (let i = 0; i < count; i += 1) cursor.push(0);
-    state.lanes.forEach((lane) => { lane.width = 0; lane.height = 0; });
-    state.placements.forEach((placement) => {
-      const size = frameSize(placement.item, laneWidth);
-      placement.width = size.width;
-      placement.height = size.height;
-      placement.top = cursor[placement.lane];
-      cursor[placement.lane] += size.height + GAP;
-      const lane = state.lanes[placement.lane];
-      if (lane) lane.width = Math.max(lane.width, size.width);
-    });
-    let left = 0;
-    state.lanes.forEach((lane, index) => {
-      if (lane.width <= 0) return;
-      lane.left = left;
-      lane.height = Math.max(0, cursor[index] - GAP);
-      left += lane.width + GAP;
-    });
-    state.placements.forEach((placement) => {
-      const lane = state.lanes[placement.lane];
-      placement.left = lane ? lane.left : 0;
-    });
+    lanes.forEach((lane, index) => { lane.height = Math.max(0, cursor[index] - GAP); });
     let contentHeight = 0;
     cursor.forEach((height) => { contentHeight = Math.max(contentHeight, Math.max(0, height - GAP)); });
-    state.host.style.setProperty('height', Math.round(contentHeight) + 'px');
+    return { lanes, placements, contentHeight };
+  }
+
+  function syncGeometry(layout) {
+    state.lanes = layout.lanes;
+    state.placements = layout.placements;
+    state.host.style.setProperty('height', Math.round(layout.contentHeight) + 'px');
   }
 
   function applyStyles() {
@@ -209,9 +187,8 @@ export function createMasonry(host) {
   function applyFrameHeights() {
     if (state.destroyed) return;
     const width = state.width > 0 ? state.width : state.host.clientWidth;
-    const count = state.columnCount || columnCountFor(width);
-    if (!state.lanes.length) return;
-    syncGeometry(width, count);
+    if (!state.layoutItems.length) return;
+    syncGeometry(packItems(state.layoutItems, COLUMN_COUNT, laneWidthFor(width)));
     applyStyles();
   }
 
@@ -389,13 +366,9 @@ export function createMasonry(host) {
     if (state.destroyed) return;
     closeDetail();
     const width = state.width > 0 ? state.width : state.host.clientWidth;
-    const count = columnCountFor(width);
-    state.columnCount = count;
+    state.columnCount = COLUMN_COUNT;
     state.layoutItems = state.items.filter((item) => state.cards.has(Number(item.id)));
-    const packed = packItems(state.layoutItems, count, laneWidthFor(width, count));
-    state.lanes = packed.lanes;
-    state.placements = packed.placements;
-    syncGeometry(width, count);
+    syncGeometry(packItems(state.layoutItems, COLUMN_COUNT, laneWidthFor(width)));
     applyStyles();
   }
 
@@ -438,8 +411,6 @@ export function createMasonry(host) {
     state.layoutItems = [];
     state.placements = [];
     state.lanes = [];
-    state.host.style.setProperty('--game-poster-max', POSTER_MAX_HEIGHT + 'px');
-    state.host.style.setProperty('--game-poster-max-width', POSTER_MAX_WIDTH + 'px');
     state.host.style.setProperty('--game-popup-width', POPUP_WIDTH + 'px');
     state.host.innerHTML = '';
     const render = typeof renderCard === 'function' ? renderCard : () => '';
