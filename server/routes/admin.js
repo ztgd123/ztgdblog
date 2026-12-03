@@ -21,6 +21,7 @@ const noteService = require('../services/noteService');
 const commentService = require('../services/commentService');
 const linkService = require('../services/linkService');
 const gameService = require('../services/gameService');
+const bookService = require('../services/bookService');
 const footprintService = require('../services/footprintService');
 const mailService = require('../services/mailService');
 
@@ -494,6 +495,73 @@ router.delete('/footprints/:id', async (req, res, next) => {
   }
 });
 
+router.get('/books', async (req, res, next) => {
+  try {
+    response.sendOk(res, await bookService.adminList());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/books/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, { item: await bookService.getById(req.params.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/books', async (req, res, next) => {
+  try {
+    response.sendOk(res, await bookService.create(req.body || {}), 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/books/:id/favorite', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id) || 0;
+    if (!Number.isInteger(id) || id <= 0) throw errors.badRequest('id 不合法');
+    const favorite = (req.body || {}).favorite;
+    if (typeof favorite !== 'boolean') throw errors.badRequest('favorite 需为 true 或 false');
+    const result = await db.withTransaction(async (conn) => {
+      const [rows] = await conn.query('SELECT id, finish_date FROM book WHERE id = ?', [id]);
+      if (!rows.length) throw errors.notFound('书籍记录不存在');
+      const raw = String(rows[0].finish_date || '');
+      const matched = /^(\d{4})-\d{2}-\d{2}$/.exec(raw);
+      if (!matched) throw errors.badRequest('书籍结束阅读时间不合法');
+      const year = Number(matched[1]);
+      if (favorite) {
+        await conn.query('UPDATE book SET is_favorite = 0 WHERE YEAR(finish_date) = ?', [year]);
+        await conn.query('UPDATE book SET is_favorite = 1 WHERE id = ?', [id]);
+      } else {
+        await conn.query('UPDATE book SET is_favorite = 0 WHERE id = ?', [id]);
+      }
+      return { id, favorite, year };
+    });
+    response.sendOk(res, result);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/books/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await bookService.update(req.params.id, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/books/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await bookService.remove(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
 function encodeConfigValue(input) {
   if (input === null || input === undefined) return { value: '', type: 'string' };
   if (Array.isArray(input) || typeof input === 'object') {
@@ -664,7 +732,7 @@ router.get('/media', (req, res, next) => {
 
 
 
-const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint'];
+const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint', 'book'];
 
 router.get('/backup', async (req, res, next) => {
   try {

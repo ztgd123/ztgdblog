@@ -160,6 +160,22 @@ CREATE TABLE IF NOT EXISTS game_record (
   KEY idx_sort (sort_order, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- 阅读
+CREATE TABLE IF NOT EXISTS book (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title       VARCHAR(200)  NOT NULL COMMENT '书名',
+  author      VARCHAR(200)  NOT NULL DEFAULT '' COMMENT '作者',
+  finish_date DATE          NOT NULL COMMENT '结束阅读时间',
+  douban_url  VARCHAR(500)  NOT NULL DEFAULT '' COMMENT '豆瓣链接',
+  article_ids JSON          NULL COMMENT '关联文章 id 数组',
+  sort_order  INT           NOT NULL DEFAULT 0,
+  is_favorite TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '本年最爱标记',
+  created_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_finish_date (finish_date DESC, id DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 -- 足迹
 CREATE TABLE IF NOT EXISTS footprint (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
