@@ -80,8 +80,9 @@ function utcNow() {
   return db.utcNow();
 }
 
-async function create(payload, ipHash) {
+async function create(payload, ipHash, context) {
   const data = payload || {};
+  const ctx = context || {};
   const targetType = String(data.targetType || '');
   const targetId = Number(data.targetId) || 0;
   const table = tableOf(targetType);
@@ -150,6 +151,16 @@ async function create(payload, ipHash) {
   const id = Number(result.insertId);
   const isReply = status === 'approved';
 
+  let targetPath = '/notes';
+  if (table === 'article') {
+    let urlKey = targets[0].url_key;
+    if (!urlKey && parent) {
+      const [keyRows] = await db.query('SELECT url_key FROM article WHERE id = ? LIMIT 1', [targetId]);
+      urlKey = keyRows.length ? keyRows[0].url_key : '';
+    }
+    targetPath = slug.publicUrl(urlKey);
+  }
+
   if (isReply) {
     
     try {
@@ -167,8 +178,13 @@ async function create(payload, ipHash) {
     };
     if (parent && replyPolicy.shouldNotifyReply(parent, reply)) {
       
-      Promise.resolve(mailService.sendReplyNotification({ parent, reply, targetTitle }))
-        .catch((err) => logger.warn('回复通知异步触发异常（已吞掉）', err));
+      Promise.resolve(mailService.sendReplyNotification({
+        parent,
+        reply,
+        targetTitle,
+        targetPath,
+        siteUrl: ctx.siteUrl
+      })).catch((err) => logger.warn('回复通知异步触发异常（已吞掉）', err));
     }
   }
 

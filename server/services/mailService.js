@@ -1,6 +1,8 @@
 'use strict';
 
 const nodemailer = require('nodemailer');
+const { URL } = require('url');
+const config = require('../config');
 const db = require('../db');
 const logger = require('../logger');
 const mailConstants = require('./mailConstants');
@@ -127,6 +129,20 @@ async function sendWithRetry(cfg, mailOptions, label) {
 
 
 
+function buildTargetUrl(context) {
+  const ctx = context || {};
+  const base = String(ctx.siteUrl || config.siteUrl || '').trim();
+  const targetPath = String(ctx.targetPath || '').trim();
+  if (!base || !targetPath || targetPath.charAt(0) !== '/') return '';
+  try {
+    const parsed = new URL(targetPath, base);
+    if (!/^https?:$/i.test(parsed.protocol)) return '';
+    return parsed.href;
+  } catch (err) {
+    return '';
+  }
+}
+
 async function sendReplyNotification(context) {
   try {
     const ctx = context || {};
@@ -153,11 +169,13 @@ async function sendReplyNotification(context) {
       return false;
     }
 
+    const replyName = reply.author_name || reply.authorName;
+    const absoluteUrl = buildTargetUrl(ctx);
     return await sendWithRetry(cfg, {
       to,
       subject: templates.replySubject(),
-      text: templates.replyBody(reply.author_name || reply.authorName,
-        reply.content, ctx.targetTitle)
+      text: templates.replyBody(replyName, reply.content, ctx.targetTitle, absoluteUrl),
+      html: templates.replyHtml(replyName, reply.content, ctx.targetTitle, absoluteUrl)
     }, 'reply');
   } catch (err) {
     logger.warn('回复通知内部异常（已吞掉，不影响评论提交）', err);
@@ -227,5 +245,6 @@ module.exports = {
   isEnabled,
   sendReplyNotification,
   sendDigest,
-  sendTest
+  sendTest,
+  buildTargetUrl
 };
