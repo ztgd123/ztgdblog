@@ -111,7 +111,7 @@ async function create(payload, ipHash, context) {
   let status = 'pending';
   if (parentId) {
     const [parentRows] = await db.query(
-      'SELECT id, target_type, target_id, author_name, author_email, status FROM comment '
+      'SELECT id, target_type, target_id, author_name, author_email, status, content, created_at FROM comment '
       + "WHERE id = ? AND status <> 'spam' LIMIT 1",
       [parentId]
     );
@@ -126,6 +126,8 @@ async function create(payload, ipHash, context) {
 
   const authorEmail = String(data.authorEmail || '').trim().slice(0, 128);
   const contentHtml = markdown.sanitize(content.replace(/\n/g, '<br>'));
+  // 写入库与回复通知共用同一时间戳，避免两次 utcNow() 跨秒不一致
+  const createdAt = utcNow();
   const [result] = await db.query(
     'INSERT INTO comment (target_type, target_id, parent_id, author_name, author_email, '
     + 'author_url, author_avatar, content, status, ip_hash, created_at) '
@@ -144,7 +146,7 @@ async function create(payload, ipHash, context) {
       contentHtml,
       status,
       String(ipHash || ''),
-      utcNow()
+      createdAt
     ]
   );
 
@@ -174,7 +176,8 @@ async function create(payload, ipHash, context) {
       author_name: authorName,
       author_email: authorEmail,
       content: contentHtml,
-      status
+      status,
+      created_at: createdAt
     };
     if (parent && replyPolicy.shouldNotifyReply(parent, reply)) {
       

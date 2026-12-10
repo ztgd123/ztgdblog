@@ -11,6 +11,7 @@ import { initMenu } from './components/menu.js';
 import { initSearchPanel } from './components/searchPanel.js';
 import { initFooter } from './components/footer.js';
 import { initFloating } from './components/floating.js';
+import { initMusicPlayer } from './components/musicPlayer.js';
 
 import createHome from './views/home.js';
 import createArticles from './views/articles.js';
@@ -20,6 +21,7 @@ import createNotice from './views/notice.js';
 import createTopics from './views/topics.js';
 import createGameTopics from './views/gameTopics.js';
 import createReadingTopics from './views/readingTopics.js';
+import createStoryTopics from './views/storyTopics.js';
 import createArticleDetail from './views/articleDetail.js';
 import createArchive from './views/archive.js';
 import createNotes from './views/notes.js';
@@ -43,6 +45,7 @@ function registerViews() {
   router.register('/topics', createTopics, 'site');
   router.register('/topics/game', createGameTopics, 'site');
   router.register('/topics/reading', createReadingTopics, 'site');
+  router.register('/topics/story', createStoryTopics, 'site');
   router.register('/category', createCategories, 'site');
   router.register(/^\/category\/(?<slug>[^/]+)$/, createArticles, 'site');
   router.register(/^\/tag\/(?<slug>[^/]+)$/, createArticles, 'site');
@@ -67,6 +70,7 @@ function boot() {
   initFooter();
   initRails();
   initFloating();
+  initMusicPlayer();
 
   registerViews();
   router.start();

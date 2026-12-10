@@ -15,6 +15,15 @@ const ERROR_CODES = Object.freeze({
   CONFLICT: 40901,
   RATE_LIMITED: 42901,
   PAYLOAD_TOO_LARGE: 41301,
+  // 音乐业务错误码（46001–46005）
+  MUSIC_NOT_CONFIGURED: 46001,
+  MUSIC_NOT_LOGGED_IN: 46002,
+  MUSIC_LOGIN_EXPIRED: 46003,
+  MUSIC_UPSTREAM_FAILED: 46004,
+  MUSIC_QR_EXPIRED: 46005,
+  // AI 总结业务错误码（46006–46007）：与音乐错误码分段，便于前端按码给出中文提示。
+  AI_NOT_CONFIGURED: 46006,
+  AI_UPSTREAM_FAILED: 46007,
   INTERNAL: 50000
 });
 
@@ -27,6 +36,13 @@ const CODE_HTTP = Object.freeze({
   40901: 409,
   41301: 413,
   42901: 429,
+  46001: 400,
+  46002: 409,
+  46003: 409,
+  46004: 502,
+  46005: 400,
+  46006: 400,
+  46007: 502,
   50000: 500
 });
 
@@ -38,6 +54,13 @@ const DEFAULT_MESSAGES = Object.freeze({
   40901: '内容已存在',
   41301: '文件过大或类型不符',
   42901: '操作太频繁，请稍后再试',
+  46001: '音乐功能尚未配置完整',
+  46002: '网易云登录尚未完成，请在后台扫码',
+  46003: '网易云登录已失效，请重新扫码',
+  46004: '音乐服务暂时不可用',
+  46005: '二维码已过期，请重新获取',
+  46006: 'AI 总结尚未配置，请在后台填写 API Key 和模型',
+  46007: 'AI 总结服务暂时不可用',
   50000: '服务器开小差了'
 });
 
@@ -67,6 +90,17 @@ function conflict(msg) { return new AppError(ERROR_CODES.CONFLICT, msg); }
 function rateLimited(msg) { return new AppError(ERROR_CODES.RATE_LIMITED, msg); }
 function payloadTooLarge(msg) { return new AppError(ERROR_CODES.PAYLOAD_TOO_LARGE, msg); }
 function internal(msg) { return new AppError(ERROR_CODES.INTERNAL, msg); }
+
+// 音乐业务错误构造函数：消息固定，绝不拼接上游 URL、Cookie 或堆栈。
+function musicNotConfigured(msg) { return new AppError(ERROR_CODES.MUSIC_NOT_CONFIGURED, msg); }
+function musicNotLoggedIn(msg) { return new AppError(ERROR_CODES.MUSIC_NOT_LOGGED_IN, msg); }
+function musicLoginExpired(msg) { return new AppError(ERROR_CODES.MUSIC_LOGIN_EXPIRED, msg); }
+function musicUpstreamFailed(msg) { return new AppError(ERROR_CODES.MUSIC_UPSTREAM_FAILED, msg); }
+function musicQrExpired(msg) { return new AppError(ERROR_CODES.MUSIC_QR_EXPIRED, msg); }
+
+// AI 总结错误构造函数：消息固定，具体上游细节只写服务端日志，不随响应下发。
+function aiNotConfigured(msg) { return new AppError(ERROR_CODES.AI_NOT_CONFIGURED, msg); }
+function aiUpstreamFailed(msg) { return new AppError(ERROR_CODES.AI_UPSTREAM_FAILED, msg); }
 
 
 function apiNotFound(req, res, next) {
@@ -133,6 +167,13 @@ module.exports = {
   rateLimited,
   payloadTooLarge,
   internal,
+  musicNotConfigured,
+  musicNotLoggedIn,
+  musicLoginExpired,
+  musicUpstreamFailed,
+  musicQrExpired,
+  aiNotConfigured,
+  aiUpstreamFailed,
   apiNotFound,
   errorMiddleware
 };

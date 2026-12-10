@@ -1437,3 +1437,402 @@ body[data-layout="login"] .floating { display: none; }
   .reading-summary { grid-template-columns: 1fr; }
   .reading-chart { padding: 10px 8px 6px; }
 }
+
+/* ===== 音乐播放器（左栏常驻） ===== */
+.music-player {
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.mp-cover {
+  width: 44px; height: 44px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 1px solid var(--rose-pale);
+  background: var(--rose-a08);
+  display: grid; place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color var(--dur-hover) var(--ease-standard);
+}
+.mp-cover:hover { border-color: var(--rose-deep); }
+.mp-cover-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mp-cover-ph {
+  font: 18px var(--font-en);
+  color: var(--rose-deep);
+}
+.mp-meta { flex: 1 1 auto; min-width: 0; line-height: 1.35; }
+.mp-name {
+  font: 500 11px/1.4 var(--font-zh-title);
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mp-artist {
+  font: 9px/1.4 var(--font-en);
+  color: var(--ink-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-top: 2px;
+}
+.mp-ctrl { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.mp-btn {
+  width: 24px; height: 24px;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--white-a45);
+  color: var(--rose-deep);
+  font: 10px var(--font-en);
+  display: grid; place-items: center;
+  cursor: pointer;
+  transition: background var(--dur-hover) var(--ease-standard),
+              color var(--dur-hover) var(--ease-standard);
+}
+.mp-btn:hover { background: var(--rose); color: var(--white); }
+.mp-notice {
+  flex: 1 1 100%;
+  font: 9px/1.5 var(--font-zh-body);
+  color: var(--rose-deep);
+  overflow-wrap: anywhere;
+}
+.mp-notice:empty { display: none; }
+#mpAudio { display: none; }
+
+/* ===== 全屏唱片架弹窗（Three.js 场景容器） ===== */
+.music-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  /* 全屏而非居中卡片：参考图的深蓝近黑渐变是唱片的背景色，原来的米白纸色会破坏沉浸感。 */
+  background: var(--paper);
+  color: #e9eefc;
+  overflow: hidden;
+}
+.music-modal__body {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.music-modal__close {
+  position: absolute; top: 18px; right: 22px;
+  z-index: 5;
+  width: 36px; height: 36px;
+  border: 1px solid rgba(180, 200, 255, .28);
+  border-radius: 50%;
+  background: rgba(9, 18, 42, .6);
+  color: #dce6ff;
+  font: 20px/1 var(--font-en);
+  cursor: pointer;
+}
+.music-modal__close:hover { background: rgba(150, 175, 255, .22); color: #fff; }
+.music-modal__stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+/* canvas 绝对定位才能盖住静态降级封面，同时不参与 flex 高度计算。 */
+.music-modal__stage canvas {
+  position: absolute; inset: 0;
+  display: block; width: 100%; height: 100%;
+  z-index: 1;
+}
+.music-modal__fallback {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: contain;
+  z-index: 0;
+}
+.music-modal__fallback--empty {
+  display: grid; place-items: center;
+  font: 120px var(--font-en);
+  color: rgba(190, 205, 255, .3);
+}
+.music-modal__info {
+  position: absolute; left: 28px; bottom: 104px;
+  z-index: 3;
+  padding: 12px 16px;
+  max-width: min(42vw, 360px);
+  border: 1px solid rgba(170, 195, 255, .22);
+  border-radius: 10px;
+  /* 为什么去掉毛玻璃：它压在持续刷新的 canvas 上会每帧重采样背景；改为高不透明度纯色。 */
+  background: rgba(7, 14, 34, .92);
+}
+.music-modal__index {
+  font: 600 10px/1.4 var(--font-en);
+  letter-spacing: .14em;
+  color: #8fa8d8;
+}
+.music-modal__title {
+  margin-top: 6px;
+  font: 500 15px/1.45 var(--font-zh-title);
+  color: #f2f5ff;
+  overflow-wrap: anywhere;
+}
+.music-modal__artist {
+  margin-top: 3px;
+  font: 10px/1.5 var(--font-zh-body);
+  color: #a7b7da;
+  overflow-wrap: anywhere;
+}
+.music-modal__controls {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  margin: 0 auto 22px;
+  padding: 8px 14px;
+  display: flex; align-items: center; gap: 12px;
+  max-width: min(94vw, 680px);
+  border: 1px solid rgba(170, 195, 255, .24);
+  border-radius: 999px;
+  /* 同上：避免毛玻璃滤镜对动态 canvas 每帧做模糊采样。 */
+  background: rgba(8, 16, 38, .94);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .35);
+}
+.music-modal__thumb {
+  width: 34px; height: 34px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  object-fit: cover;
+  border: 1px solid rgba(190, 205, 255, .3);
+}
+.music-modal__thumb[hidden] { display: none; }
+.music-modal__buttons { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.music-modal__ctrl {
+  width: 30px; height: 30px;
+  border: 0; border-radius: 50%;
+  background: transparent;
+  color: #c8d6f8;
+  font: 12px/1 var(--font-en);
+  cursor: pointer;
+}
+.music-modal__ctrl:hover { background: rgba(150, 175, 255, .18); color: #fff; }
+.music-modal__ctrl--play {
+  width: 38px; height: 38px;
+  background: #eef2ff;
+  color: #14224a;
+  font-size: 14px;
+}
+.music-modal__ctrl--play:hover { background: #fff; color: #14224a; }
+.music-modal__track { flex: 1 1 auto; min-width: 0; }
+.music-modal__now {
+  font: 500 11px/1.4 var(--font-zh-title);
+  color: #eef2ff;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.music-modal__time {
+  margin-top: 3px;
+  font: 10px/1.3 var(--font-en);
+  /* 等宽数字避免播放过程中进度文本宽度跳动。 */
+  font-variant-numeric: tabular-nums;
+  color: #9fb2da;
+}
+.music-modal__shelf {
+  flex: 0 0 auto;
+  padding: 7px 12px;
+  border: 1px solid rgba(170, 195, 255, .3);
+  border-radius: 999px;
+  background: rgba(150, 175, 255, .1);
+  color: #dbe5ff;
+  font: 10px/1.2 var(--font-zh-body);
+  cursor: pointer;
+}
+.music-modal__shelf:hover { background: rgba(150, 175, 255, .22); color: #fff; }
+.music-modal__hint {
+  position: absolute; right: 24px; bottom: 30px;
+  z-index: 3;
+  margin: 0;
+  font: 9px/1.5 var(--font-zh-body);
+  color: rgba(190, 205, 240, .6);
+}
+
+@media (max-width: 480px) {
+  .music-modal__close { top: 10px; right: 12px; width: 30px; height: 30px; }
+  .music-modal__info { left: 12px; bottom: 92px; max-width: 60vw; padding: 8px 10px; }
+  .music-modal__title { font-size: 12px; }
+  .music-modal__artist { font-size: 9px; }
+  /* 窄屏控制条换行成两行，避免按钮和曲名挤到溢出。 */
+  .music-modal__controls {
+    flex-wrap: wrap; justify-content: center;
+    width: calc(100% - 20px);
+    margin-bottom: 12px;
+    border-radius: 18px;
+    gap: 8px;
+  }
+  .music-modal__thumb { width: 28px; height: 28px; }
+  .music-modal__track { flex: 1 1 100px; }
+  .music-modal__shelf { padding: 6px 10px; }
+  .music-modal__hint { display: none; }
+  .mp-cover { width: 38px; height: 38px; }
+  .mp-btn { width: 22px; height: 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-modal__close, .music-modal__ctrl, .music-modal__shelf { transition: none; }
+  .mp-cover, .mp-btn { transition: none; }
+}
+
+/* 为什么 margin-left:auto：meta 行是 flex，按钮靠它顶到最右、紧贴分隔线上方，不挤占日期字数。 */
+.ai-summary-btn {
+  margin-left: auto;
+  align-self: center;
+  padding: 3px 10px;
+  border: 1px solid var(--rose-a30);
+  border-radius: 999px;
+  background: var(--rose-a08);
+  color: var(--rose-deep);
+  font: 10px/1.5 var(--font-en);
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease;
+}
+.ai-summary-btn:hover { background: var(--rose-a16); border-color: var(--rose); }
+.ai-summary-btn:disabled { opacity: .6; cursor: default; }
+.ai-summary-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.ai-summary-overlay {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: center; justify-content: center;
+  padding: 24px;
+  background: rgba(45, 33, 27, .48);
+}
+.ai-summary-card {
+  width: min(850px, 100%);
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 26px 30px 22px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 18px 50px rgba(45, 33, 27, .28);
+}
+.ai-summary__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ai-summary__eyebrow { color: var(--gold); }
+.ai-summary__title {
+  margin: 4px 0 0;
+  font: 500 20px/1.4 var(--font-zh-title);
+  color: var(--ink);
+}
+.ai-summary__close {
+  flex: 0 0 auto;
+  width: 28px; height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 18px/1 var(--font-en);
+  cursor: pointer;
+}
+.ai-summary__close:hover { color: var(--rose-deep); border-color: var(--rose); }
+.ai-summary__sub {
+  margin: 14px 0 0;
+  display: flex; flex-direction: column; gap: 4px;
+  font: 11px/1.5 var(--font-zh-body);
+  color: var(--ink-soft);
+}
+.ai-summary__article { overflow-wrap: anywhere; }
+.ai-summary__note { font-size: 10px; color: var(--rose-deep); }
+.ai-summary__meta {
+  margin: 14px 0 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font: 10px/1.4 var(--font-en);
+  letter-spacing: .08em;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.ai-summary__body { padding: 18px 0 6px; }
+.ai-summary__line {
+  margin: 0 0 10px;
+  font: 13px/1.85 var(--font-zh-body);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ai-summary__error {
+  margin: 0;
+  font: 13px/1.85 var(--font-zh-body);
+  color: var(--rose-deep);
+}
+.ai-summary__loading {
+  display: flex; align-items: center; gap: 10px;
+  font: 12px/1.6 var(--font-zh-body);
+  color: var(--ink-soft);
+}
+/* 为什么是呼吸点：低调提示「仍在生成」，比转圈更符合纸感页面，且 reduced-motion 下直接停用。 */
+.ai-summary__pulse {
+  width: 8px; height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--rose);
+  animation: ai-summary-breath 1.6s ease-in-out infinite;
+}
+@keyframes ai-summary-breath {
+  0%, 100% { opacity: .35; transform: scale(.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.ai-summary__foot { display: flex; justify-content: flex-end; padding-top: 14px; border-top: 1px solid var(--line); }
+.ai-summary__done {
+  padding: 6px 18px;
+  border: 1px solid var(--rose-a30);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--rose-deep);
+  font: 12px/1.4 var(--font-zh-body);
+  cursor: pointer;
+}
+.ai-summary__done:hover { background: var(--rose-a10); }
+
+@media (max-width: 480px) {
+  .ai-summary-btn { padding: 2px 7px; font-size: 9px; }
+  .ai-summary-overlay { padding: 12px; }
+  .ai-summary-card { padding: 20px 18px 16px; max-height: 84vh; }
+  .ai-summary__title { font-size: 18px; }
+  .ai-summary__line, .ai-summary__error { font-size: 12px; }
+}
+
+/* 故事专题：下拉切书，章节列表复用首页 dash-recent，避免书一多就变成一排长卡片。 */
+.story-view .page-sub { margin-bottom: 14px; }
+.story-back {
+  display: inline-block; margin-bottom: 18px;
+  font-size: 11px; letter-spacing: .08em; color: var(--rose-deep);
+  border-bottom: 1px solid var(--rose-pale); text-decoration: none;
+}
+.story-back:hover { color: var(--ink); }
+
+.story-picker { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.story-picker__label { flex: 0 0 auto; font-size: 11px; letter-spacing: .08em; color: var(--ink-soft); }
+.story-picker select {
+  min-width: 220px; max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font-zh-title);
+  font-size: 13px;
+}
+.story-picker select:focus { border-color: var(--rose-deep); }
+
+.story-empty {
+  margin: 0 0 18px; padding: 30px 18px;
+  text-align: center; font-size: 12px; color: var(--ink-soft);
+  background: var(--paper-deep);
+  border: 1px dashed var(--rose-pale);
+}
+
+@media (max-width: 480px) {
+  .story-picker { flex-wrap: wrap; gap: 6px; }
+  .story-picker select { width: 100%; min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-summary-btn { transition: none; }
+  .ai-summary__pulse { animation: none; }
+}

@@ -760,6 +760,26 @@ const SETTINGS_FIELDS = [
     hint: '页脚 ICP 备案号点击后跳转地址。按规定链接工信部 ICP/IP 地址/域名信息备案管理系统；只接受 http(s) 开头的完整网址，非法值会退化为不可点文字。',
     example: 'https://beian.miit.gov.cn/'
   },
+  {
+    key: 'music_enabled', label: '音乐播放器开关', type: 'boolean',
+    hint: '打开后左栏底部显示音乐播放器；关闭则前台不请求歌单、不显示播放器。歌单来自下面填写的固定歌单。',
+    example: '1'
+  },
+  {
+    key: 'music_playlist_id', label: '网易云歌单 ID', type: 'string',
+    hint: '歌单 ID 从网易云歌单分享链接里取：形如 https://music.163.com/playlist?id=123456789 中的数字部分；只接受 1–20 位纯数字。会员歌曲请先在上方扫码登录。',
+    example: '123456789'
+  },
+  {
+    key: 'music_cache_ttl_hours', label: '歌单缓存时长（小时）', type: 'number',
+    hint: '歌单元数据缓存时长，6–24 小时；越界自动钳制。默认 12 小时，到期后返回旧数据并在后台异步刷新。',
+    example: '12'
+  },
+  {
+    key: 'music_quality', label: '音质', type: 'string',
+    hint: '播放音质：standard / higher / exhigh / lossless 四选一，非法值回退 standard。会员高音质需要扫码登录。',
+    example: 'standard'
+  },
   
   {
     key: 'smtp_host', label: 'SMTP 主机', type: 'string',
@@ -805,6 +825,27 @@ const SETTINGS_FIELDS = [
     key: 'mail_reply_notify_enabled', label: '回复通知开关', type: 'boolean', defaultOn: true,
     hint: '开启后，访客回复他人评论且信息不一致时，立即给被回复者发信；关闭后不发送，回复照常公开。未保存时默认开启。',
     example: '1'
+  },
+  
+  {
+    key: 'ai_summary_enabled', label: 'AI 总结开关', type: 'boolean', defaultOn: true,
+    hint: '只控制文章标题下方「查看AI总结」按钮是否显示；关闭后前台不显示按钮、接口也拒绝生成，已有缓存不会被删除。未保存时默认开启。',
+    example: '1'
+  },
+  {
+    key: 'ai_api_key', label: 'Agnes API Key', type: 'string', password: true,
+    hint: '在 Agnes 控制台创建的 API Key，只保存在服务端，后台始终显示为 ******；不修改就保持原样，留空或掩码都不会覆盖已保存的值。',
+    example: '服务端专用，不要填到前台'
+  },
+  {
+    key: 'ai_model', label: 'Agnes 文本模型名', type: 'string',
+    hint: '填写 Agnes 控制台里的文本模型名（形如 agnes-xxx）。与 API Key 同时填写才会调用上游；留空时点击按钮只显示「尚未配置」提示。',
+    example: 'agnes-xxx'
+  },
+  {
+    key: 'ai_summary_max_chars', label: 'AI 总结正文截断长度', type: 'number',
+    hint: '送入模型的正文最多保留多少字符，默认 20000，可填 500–60000。为什么要截断：防止超长文章超出模型上下文或产生超额费用；不影响缓存 hash 的计算。',
+    example: '20000'
   }
 ];
 
@@ -896,6 +937,10 @@ function settingsHtml(data) {
     + '<p class="panel__desc">配置项保存后前台下一次请求即生效（配置读库，不做进程内缓存），'
     + '旧链映射有 5 分钟缓存。'
     + 'JSON 字段必须是合法 JSON，保存前会先校验；灰色示例仅作参考，不会随表单提交。</p>'
+    + '<section class="panel music-qr-panel" id="musicQrPanel">'
+    + '<div class="panel__head"><h2 class="panel__title">网易云登录</h2></div>'
+    + '<div class="music-qr-body"><p class="muted">正在读取登录状态…</p></div>'
+    + '</section>'
     + `<form class="settings-grid" id="settingsForm">${fields}</form>`;
 }
 
@@ -951,6 +996,7 @@ export default async function createManage(context) {
 
   let data = null;
   let error = '';
+  let musicQrBinding = null;
 
   try {
     if (section === 'posts') data = await loadPosts(query);
@@ -1831,10 +1877,23 @@ export default async function createManage(context) {
       else if (section === 'games') bindGames();
       else if (section === 'books') bindBooks();
       else if (section === 'footprints') bindFootprints();
-      else if (section === 'settings') bindSettings();
-      else bindMedia();
+      else if (section === 'settings') {
+        bindSettings();
+        import('../../components/admin/musicQr.js')
+          .then((mod) => {
+            if (!qs('#musicQrPanel')) return;
+            musicQrBinding = mod.bindMusicQr(qs('#musicQrPanel'), { toast });
+          })
+          .catch(() => {
+            const body = qs('#musicQrPanel .music-qr-body');
+            if (body) body.textContent = '扫码面板加载失败，请刷新重试';
+          });
+      } else bindMedia();
     },
 
-    destroy() {}
+    destroy() {
+      if (musicQrBinding && typeof musicQrBinding.destroy === 'function') musicQrBinding.destroy();
+      musicQrBinding = null;
+    }
   };
 }

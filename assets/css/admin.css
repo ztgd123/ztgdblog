@@ -901,3 +901,92 @@ body[data-layout="login"] .view {
 .footprint-photo-item img { width: 76px; height: 76px; object-fit: cover; border: 1px solid var(--line); display: block; }
 .footprint-photo-item button { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; padding: 0; border: 1px solid var(--line); background: var(--white); color: var(--ink); cursor: pointer; line-height: 1; }
 .footprint-photo-thumb { width: 44px; height: 44px; object-fit: cover; border: 1px solid var(--line); display: block; }
+
+/* ===== 音乐扫码登录面板 ===== */
+.music-qr-panel { margin-bottom: 22px; }
+.music-qr-badge {
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+.music-qr-badge--pending {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.music-qr-badge--ok {
+  border-color: #6f9c7a;
+  color: #4c7a58;
+}
+.music-qr-badge--expired {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.music-qr-body {
+  padding: 16px 0 6px;
+}
+.music-qr-idle p,
+.music-qr-expired p,
+.music-qr-ok p,
+.music-qr-scan p {
+  margin: 0 0 8px;
+}
+.music-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.music-qr-canvas {
+  display: block;
+  width: 220px;
+  max-width: 100%;
+  height: auto;
+  margin: 4px auto 12px;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--line);
+  image-rendering: pixelated;
+}
+.music-qr-scan__state {
+  text-align: center;
+  font: 500 14px var(--font-zh-title);
+  color: var(--rose-deep);
+}
+.music-qr-ok__mark {
+  width: 44px; height: 44px;
+  margin: 0 auto 10px;
+  display: grid; place-items: center;
+  border: 1px solid #6f9c7a;
+  border-radius: 50%;
+  color: #4c7a58;
+  font: 22px var(--font-en);
+}
+.music-qr-ok__text,
+.music-qr-ok__time,
+.music-qr-scan__state { text-align: center; }
+.music-qr-ok__text { font: 500 15px var(--font-zh-title); color: var(--ink); }
+.music-qr-ok__time { font: 11px var(--font-en); color: var(--ink-soft); }
+.music-qr-expired__title {
+  font: 500 15px var(--font-zh-title);
+  color: var(--accent);
+}
+.music-qr-cache-line {
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--line);
+}
+.music-qr-cache {
+  font: 10px var(--font-en);
+  color: var(--ink-soft);
+}
+.music-qr-fallback {
+  display: inline-block;
+  margin-top: 8px;
+  font: 11px var(--font-zh-body);
+  color: var(--rose-deep);
+  text-decoration: underline;
+}
+.music-qr-fallback:hover { color: var(--accent); }
+
+@media (max-width: 560px) {
+  .music-qr-canvas { width: 190px; }
+  .music-qr-actions { flex-direction: column; }
+}

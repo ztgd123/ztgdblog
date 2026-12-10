@@ -1,0 +1,123 @@
+%% ZTGD 的小窝 · 网站音乐播放器类图（从 docs/system_design.md 第 3.1 节抽取）
+%% 注意：docs/class-diagram.mermaid 是基线架构图，本文件为增量功能专用，不覆盖原图。
+classDiagram
+    class MusicConfigKeys {
+        +String ENABLED$
+        +String PLAYLIST_ID$
+        +String CACHE_TTL_HOURS$
+        +String QUALITY$
+        +String SESSION_COOKIE$
+        +String COOKIE_META$
+        +isSecretKey(key) boolean
+    }
+    class NeteaseCrypto {
+        +String AES_KEY$
+        +String IV$
+        +String MODULUS_HEX$
+        +String EXPONENT$
+        +weapiBody(json) Object
+        +aesCbc(text, key) String
+        +rsaEncSecKey(secretKey) String
+        +parseCookies(setCookieArray) Object
+    }
+    class NeteaseClient {
+        -Number timeoutMs
+        +requestJson(url, body, cookies) Object
+        +qrKey() Object
+        +qrCheck(key) Object
+        +playlist(id) Object
+        +playerUrl(id, cookies, quality) String
+        -assertHost(url) void
+    }
+    class MusicCacheService {
+        -String cacheDir
+        -Map playUrlCache
+        -Boolean refreshing
+        -Map qrSessions
+        +getPlaylist() Object
+        +refreshPlaylist(force) Object
+        +readCachedPlaylist() Object
+        +downloadCover(url, id) String
+        +getPlayerUrl(id) String
+        +getCookies() Object
+        +getCookieMeta() Object
+        +saveCookies(obj, nickname) void
+        +clearCookies() void
+        +markExpired() void
+        +startQrSession() String
+        +getQrSession(key) Object
+    }
+    class PublicMusicRoutes {
+        +getPlaylist(req, res, next) void
+        +streamAudio(req, res, next) void
+    }
+    class AdminMusicRoutes {
+        +status(req, res, next) void
+        +qrStart(req, res, next) void
+        +qrCheck(req, res, next) void
+        +sessionClear(req, res, next) void
+        +refresh(req, res, next) void
+    }
+    class Track {
+        +Number id
+        +String name
+        +String artist
+        +String album
+        +String cover
+        +String streamUrl
+    }
+    class PlaylistCache {
+        +Number version
+        +String playlistId
+        +String fetchedAt
+        +Number ttlHours
+        +Track[] tracks
+    }
+    class CookieMeta {
+        +String status
+        +String updatedAt
+        +String lastOkAt
+        +String nickname
+        +String reason
+    }
+    class MusicPlayer {
+        -HTMLAudioElement audio
+        -Track[] tracks
+        -Number index
+        -Boolean initialized
+        +initMusicPlayer() Object
+        +render() void
+        +onPlayClick() void
+        +onNextClick() void
+        +onCoverClick(track) void
+        +destroy() void
+    }
+    class MusicModal {
+        -Object webgl
+        +openMusicModal(track) Object
+        +close() void
+        +destroy() void
+    }
+    class MusicWebgl {
+        +createCdScene(container, coverUrl) Object
+        +dispose() void
+    }
+    class AdminMusicQr {
+        -Number timer
+        +renderMusicQrPanel(status) String
+        +bindMusicQr(root, ctx) Object
+        +destroy() void
+    }
+
+    MusicConfigKeys <.. MusicCacheService : 使用键名
+    NeteaseCrypto <.. NeteaseClient : 加密/解析Cookie
+    NeteaseClient <.. MusicCacheService : 拉取歌单/播放链接
+    PlaylistCache "1" *-- "0..300" Track : 包含
+    MusicCacheService --> PlaylistCache : 读写文件
+    MusicCacheService --> CookieMeta : 维护状态
+    PublicMusicRoutes --> MusicCacheService : 读缓存/取流
+    AdminMusicRoutes --> MusicCacheService : 扫码/刷新/清会话
+    MusicPlayer --> PublicMusicRoutes : fetch
+    MusicPlayer --> MusicModal : 点击封面(动态import)
+    MusicModal --> MusicWebgl : 创建/销毁场景
+    AdminMusicQr --> AdminMusicRoutes : 轮询/操作

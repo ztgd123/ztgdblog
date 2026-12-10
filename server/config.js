@@ -91,6 +91,16 @@ const config = {
     maxBytes: readInt('UPLOAD_MAX_MB', 5, 1) * 1024 * 1024
   },
 
+  // 音乐功能运行期配置。cacheDir 默认落在上传目录下的 music 子目录，
+  // 与 uploads/* 的 git 忽略规则一致，无需改动数据库结构。
+  music: {
+    cacheDir: path.resolve(process.cwd(), readString('UPLOAD_DIR', 'uploads'), 'music'),
+    defaultTtlHours: 12,
+    maxTtlHours: 24,
+    maxTracks: 300,
+    requestTimeoutMs: 10000
+  },
+
   rateLimit: {
     
     viewWindowMs: 30 * 60 * 1000,

@@ -4,6 +4,7 @@ import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 import TocController from '../components/toc.js';
 import Comments from '../components/comments.js';
+import { openAiSummary } from '../components/aiSummaryModal.js';
 
 function fmt(iso) {
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
@@ -28,6 +29,8 @@ export default function createArticleDetail(context) {
     article: null,
     toc: null,
     comments: null,
+    aiSummaryEnabled: true,
+    aiSummaryModal: null,
     destroyed: false,
     cleanups: []
   };
@@ -39,6 +42,14 @@ export default function createArticleDetail(context) {
     let slug = params.slug || query.slug || '';
     try { slug = decodeURIComponent(slug); } catch (err) {  }
     state.article = await api.get('/api/articles/by-path', { year, month, day, slug });
+    // 为什么单独容忍失败：站点配置只决定按钮显隐，取不到时保留按钮，由接口给出配置提示。
+    try {
+      const siteData = await api.get('/api/site/config');
+      const site = siteData && siteData.site ? siteData.site : {};
+      state.aiSummaryEnabled = site.aiSummaryEnabled !== false;
+    } catch (err) {
+      state.aiSummaryEnabled = true;
+    }
   }
 
   return {
@@ -57,6 +68,10 @@ export default function createArticleDetail(context) {
         + `<span>${a.wordCount} 字</span><span>${a.readingMinutes} 分钟</span>`
         + `<span id="viewCount">${a.viewCount} 阅读</span>`
         + `<span id="commentCount">${a.commentCount} 评论</span>`
+        // 为什么按钮放在 meta 行末尾：靠 margin-left:auto 贴到分隔线上方右侧，正文 prose 内不插入任何总结内容。
+        + (state.aiSummaryEnabled
+          ? '<button class="ai-summary-btn" type="button" id="aiSummaryBtn">✦ 查看AI总结</button>'
+          : '')
         + '</div>'
         + (a.coverUrl
           ? `<div class="cover"><img src="${escapeHtml(a.coverUrl)}" alt="" loading="lazy"></div>`
@@ -107,6 +122,32 @@ export default function createArticleDetail(context) {
       }
 
       
+      const aiBtn = document.getElementById('aiSummaryBtn');
+      if (aiBtn) {
+        const onAiSummary = async () => {
+          if (aiBtn.disabled) return;
+          const label = aiBtn.textContent;
+          aiBtn.disabled = true;
+          aiBtn.textContent = '正在生成…';
+          // 为什么先打开弹窗再请求：加载态和失败态都留在弹窗里，不污染文章正文或 meta 行。
+          state.aiSummaryModal = openAiSummary({ title: a.title, model: '', loading: true });
+          try {
+            const result = await api.get(`/api/ai/summary/${a.id}`);
+            if (state.destroyed) return;
+            state.aiSummaryModal.setResult(result);
+          } catch (err) {
+            if (state.destroyed) return;
+            state.aiSummaryModal.setError(err && err.message ? err.message : 'AI 总结暂时不可用');
+          } finally {
+            aiBtn.disabled = false;
+            aiBtn.textContent = label;
+          }
+        };
+        aiBtn.addEventListener('click', onAiSummary);
+        state.cleanups.push(() => aiBtn.removeEventListener('click', onAiSummary));
+      }
+
+      
       
       state.toc = TocController.build({
         tocJson: a.tocJson,
@@ -125,6 +166,8 @@ export default function createArticleDetail(context) {
     },
     destroy() {
       state.destroyed = true;
+      if (state.aiSummaryModal && state.aiSummaryModal.destroy) state.aiSummaryModal.destroy();
+      state.aiSummaryModal = null;
       if (state.toc && state.toc.destroy) state.toc.destroy();
       if (state.comments && state.comments.destroy) state.comments.destroy();
       state.cleanups.forEach((fn) => fn());

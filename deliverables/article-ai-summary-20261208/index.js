@@ -1,0 +1,50 @@
+'use strict';
+
+const express = require('express');
+const site = require('./site');
+const articles = require('./articles');
+const categories = require('./categories');
+const tags = require('./tags');
+const notes = require('./notes');
+const archive = require('./archive');
+const links = require('./links');
+const friends = require('./friends');
+const footprints = require('./footprints');
+const games = require('./games');
+const books = require('./books');
+const search = require('./search');
+const comments = require('./comments');
+const music = require('./music');
+const aiSummary = require('./aiSummary');
+const stats = require('./stats');
+const auth = require('./auth');
+const admin = require('./admin');
+
+
+
+
+
+
+const router = express.Router();
+
+router.use('/site', site);
+router.use('/articles', articles);
+router.use('/categories', categories);
+router.use('/tags', tags);
+router.use('/notes', notes);
+router.use('/archive', archive);
+router.use('/links', links);
+router.use('/friends', friends);
+router.use('/footprints', footprints);
+router.use('/games', games);
+router.use('/books', books);
+router.use('/search', search);
+router.use('/comments', comments);
+router.use('/music', music);
+router.use('/ai', aiSummary);
+router.use('/stats', stats);
+
+router.use('/auth', auth);
+router.use('/admin', admin);
+
+module.exports = router;

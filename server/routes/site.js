@@ -19,6 +19,8 @@ const DEFAULTS = Object.freeze({
   siteNameSub: '錬金術士のノート',
   avatarUrl: '',
   avatarRing: true,
+  // 为什么只公开开关：后台填写的 Key 和模型名属于服务端配置，前台只需要知道按钮是否显示。
+  aiSummaryEnabled: true,
   verticalSlogan: '不思議と出逢う、夢を見た。',
   introZh: '这里存放一些不成体系的记录。',
   introJp: '',

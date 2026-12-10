@@ -14,6 +14,8 @@ const slug = require('../slug');
 const upload = require('../upload');
 const logger = require('../logger');
 const mailConstants = require('../services/mailConstants');
+const musicConstants = require('../services/musicConstants');
+const aiConstants = require('../services/aiConstants');
 
 const metaService = require('../services/metaService');
 const articleService = require('../services/articleService');
@@ -36,6 +38,9 @@ const mailService = require('../services/mailService');
 const router = express.Router();
 
 router.use(auth.requireAuth);
+
+// 音乐后台路由：挂在 requireAuth 之后，继承统一 40100 鉴权。
+router.use('/music', require('./admin-music'));
 
 
 
@@ -578,8 +583,12 @@ router.get('/config', async (req, res, next) => {
     const list = [];
     for (let i = 0; i < rows.length; i += 1) {
       const row = rows[i];
-      
+
+      // 音乐私密键完全不返回（Cookie 明文绝不下发前端）。
+      if (musicConstants.isSecretKey(row.cfg_key)) continue;
       if (mailConstants.isStateKey(row.cfg_key)) continue;
+      // 为什么不返回摘要缓存：它是服务端内部数据，返回完整摘要会让配置接口随文章数增长而膨胀。
+      if (aiConstants.isCacheKey(row.cfg_key)) continue;
       const item = {
         key: row.cfg_key,
         value: row.value,
@@ -589,6 +598,12 @@ router.get('/config', async (req, res, next) => {
       
       if (row.cfg_key === mailConstants.CONFIG_KEYS.SMTP_PASS) {
         item.value = mailConstants.SMTP_PASS_MASK;
+        item.masked = true;
+        item.configured = Boolean(row.value);
+      }
+      // 为什么单独处理 AI Key：它属于服务端凭据，只回显掩码和「是否已配置」，明文绝不下发前端。
+      if (aiConstants.isApiKeyKey(row.cfg_key)) {
+        item.value = aiConstants.MASK;
         item.masked = true;
         item.configured = Boolean(row.value);
       }
@@ -615,6 +630,11 @@ router.put('/config', async (req, res, next) => {
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[i];
       if (!/^[A-Za-z0-9_]{1,64}$/.test(key)) throw errors.badRequest(`配置键不合法: ${key}`);
+      // 音乐私密键拒绝写入（返回 skipped，不落库）。
+      if (musicConstants.isSecretKey(key)) {
+        skipped.push(key);
+        continue;
+      }
       if (mailConstants.isStateKey(key)) {
         skipped.push(key);
         continue;
@@ -623,6 +643,14 @@ router.put('/config', async (req, res, next) => {
       if (key === mailConstants.CONFIG_KEYS.SMTP_PASS) {
         const raw = String(items[key] === null || items[key] === undefined ? '' : items[key]);
         if (raw === mailConstants.SMTP_PASS_MASK || raw.trim() === '') {
+          skipped.push(key);
+          continue;
+        }
+      }
+      // 为什么掩码和空串都跳过：后台表单回显的是 ******，直接保存会把真实 Key 覆盖成占位符。
+      if (aiConstants.isApiKeyKey(key)) {
+        const raw = String(items[key] === null || items[key] === undefined ? '' : items[key]);
+        if (raw === aiConstants.MASK || raw.trim() === '') {
           skipped.push(key);
           continue;
         }
@@ -732,7 +760,7 @@ router.get('/media', (req, res, next) => {
 
 
 
-const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint', 'book'];
+const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint', 'book', 'story_book'];
 
 router.get('/backup', async (req, res, next) => {
   try {
@@ -741,6 +769,15 @@ router.get('/backup', async (req, res, next) => {
     for (let i = 0; i < BACKUP_TABLES.length; i += 1) {
       const name = BACKUP_TABLES[i];
       const [rows] = await db.query(`SELECT * FROM ${name}`);
+      if (name === 'config') {
+        // 备份脱敏：Cookie 与 AI Key 替换为占位符，保留其它配置行。
+        for (let i = 0; i < rows.length; i += 1) {
+          if (rows[i] && (rows[i].cfg_key === musicConstants.CONFIG_KEYS.SESSION_COOKIE
+            || aiConstants.isApiKeyKey(rows[i].cfg_key))) {
+            rows[i].value = '[REDACTED]';
+          }
+        }
+      }
       tables[name] = rows;
       counts[name] = rows.length;
     }

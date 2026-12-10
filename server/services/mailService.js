@@ -2,6 +2,8 @@
 
 const nodemailer = require('nodemailer');
 const { URL } = require('url');
+const path = require('path');
+const fs = require('fs');
 const config = require('../config');
 const db = require('../db');
 const logger = require('../logger');
@@ -10,6 +12,7 @@ const templates = require('./mailTemplates');
 const replyPolicy = require('./replyPolicy');
 
 const KEYS = mailConstants.CONFIG_KEYS;
+const PAPER_BG_PATH = path.join(__dirname, '../../assets/img/bg.jpg');
 
 
 
@@ -143,6 +146,17 @@ function buildTargetUrl(context) {
   }
 }
 
+// 纹理图以 cid 内嵌；文件缺失或读取异常时降级为纯色背景，不能因图片导致邮件发送失败
+function paperBackgroundAttachments() {
+  try {
+    if (!fs.existsSync(PAPER_BG_PATH)) return [];
+    return [{ filename: 'bg.jpg', path: PAPER_BG_PATH, cid: 'paper-bg' }];
+  } catch (err) {
+    logger.debug('纸张纹理图不可用，邮件背景降级为纯色', err);
+    return [];
+  }
+}
+
 async function sendReplyNotification(context) {
   try {
     const ctx = context || {};
@@ -171,11 +185,18 @@ async function sendReplyNotification(context) {
 
     const replyName = reply.author_name || reply.authorName;
     const absoluteUrl = buildTargetUrl(ctx);
+    // DB 行是 snake_case，历史调用也会传 camelCase，两种都兜住
+    const replyExtra = {
+      parentContent: parent.content || parent.content_html || parent.contentHtml || '',
+      parentCreatedAt: parent.created_at || parent.createdAt || '',
+      replyCreatedAt: reply.created_at || reply.createdAt || ''
+    };
     return await sendWithRetry(cfg, {
       to,
       subject: templates.replySubject(),
       text: templates.replyBody(replyName, reply.content, ctx.targetTitle, absoluteUrl),
-      html: templates.replyHtml(replyName, reply.content, ctx.targetTitle, absoluteUrl)
+      html: templates.replyHtml(replyName, reply.content, ctx.targetTitle, absoluteUrl, replyExtra),
+      attachments: paperBackgroundAttachments()
     }, 'reply');
   } catch (err) {
     logger.warn('回复通知内部异常（已吞掉，不影响评论提交）', err);

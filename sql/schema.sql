@@ -1,6 +1,6 @@
 -- ============================================================
 -- ZTGD 的小窝 · 数据库结构 (MySQL 8.4.4)
--- 11 张物理表 = 10 个实体 + 1 张文章标签关联表
+-- 15 张物理表 = 14 个实体 + 1 张文章标签关联表
 -- 统一 utf8mb4 / utf8mb4_0900_ai_ci：中文 slug 必须 4 字节字符集
 -- 所有 DATETIME 按 UTC 存储；接口层转成 ISO 8601 带 Z 输出
 -- ============================================================
@@ -29,12 +29,15 @@ CREATE TABLE IF NOT EXISTS article (
   cover_url       VARCHAR(500)  NOT NULL DEFAULT '',
   status          ENUM('draft','published') NOT NULL DEFAULT 'draft',
   allow_comment   TINYINT(1)    NOT NULL DEFAULT 1,
+  is_story        TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否加入故事',
+  story_book_id   BIGINT UNSIGNED NULL COMMENT '所属故事书籍 id',
   created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_url_key  (url_key),
   KEY idx_status_pub (status, published_at DESC),
-  KEY idx_cat_pub    (category_id, status, published_at DESC)
+  KEY idx_cat_pub    (category_id, status, published_at DESC),
+  KEY idx_story_book (story_book_id, status, published_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 2. 分类
@@ -143,7 +146,18 @@ CREATE TABLE IF NOT EXISTS friend_post (
   KEY idx_link_pub (link_id, published_at DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 7. 游戏记录
+-- 7. 故事书籍（自己写的小说；内部实体，无独立后台）
+CREATE TABLE IF NOT EXISTS story_book (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name            VARCHAR(100)  NOT NULL COMMENT '展示书名：首次保存时的清洗后写法，不转小写、复用时不覆盖',
+  normalized_name VARCHAR(100)  NOT NULL COLLATE utf8mb4_0900_bin COMMENT '去重键：仅 ASCII 大写转小写后的值',
+  created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT 'UTC',
+  updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_normalized_name (normalized_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 8. 游戏记录
 CREATE TABLE IF NOT EXISTS game_record (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   name          VARCHAR(200)  NOT NULL COMMENT '游戏名称',
@@ -194,7 +208,7 @@ CREATE TABLE IF NOT EXISTS footprint (
   KEY idx_sort_date (sort_order, visit_date DESC, id DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 8. 站点配置（cfg_key 避开 MySQL 保留字 key）
+-- 9. 站点配置（cfg_key 避开 MySQL 保留字 key）
 CREATE TABLE IF NOT EXISTS config (
   id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   cfg_key    VARCHAR(64)  NOT NULL,
@@ -205,7 +219,7 @@ CREATE TABLE IF NOT EXISTS config (
   UNIQUE KEY uk_cfg_key (cfg_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 9. 管理员
+-- 10. 管理员
 CREATE TABLE IF NOT EXISTS admin_user (
   id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   username      VARCHAR(64)  NOT NULL,
@@ -217,7 +231,7 @@ CREATE TABLE IF NOT EXISTS admin_user (
   UNIQUE KEY uk_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 10. 防刷访问记录（kind=view|like；评论限流复用 comment.idx_ip_time）
+-- 11. 防刷访问记录（kind=view|like；评论限流复用 comment.idx_ip_time）
 CREATE TABLE IF NOT EXISTS visit_record (
   id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   ip_hash     VARCHAR(64)  NOT NULL,

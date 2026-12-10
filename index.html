@@ -57,6 +57,25 @@
       <button class="menu-entry" id="menuEntry" type="button" aria-expanded="false" aria-controls="menuOverlay">全部栏目
         <em>MENU</em></button>
 
+      <!-- 音乐播放器：左栏常驻组件，位于 #view 之外，SPA 切页不销毁。
+           audio preload="none"：页面加载/切页/开弹窗/刷新歌单都不产生音频请求。
+           全站唯一的播放调用只在"播放"按钮的 click 回调里。 -->
+      <div class="music-player" id="musicPlayer" aria-label="音乐播放器">
+        <button class="mp-cover" id="mpCover" type="button" data-mp-cover aria-label="查看唱片封面">
+          <span class="mp-cover-ph" aria-hidden="true">♪</span>
+        </button>
+        <div class="mp-meta">
+          <div class="mp-name" id="mpName">音乐未开启</div>
+          <div class="mp-artist" id="mpArtist">—</div>
+        </div>
+        <div class="mp-ctrl">
+          <button class="mp-btn mp-btn--play" id="mpPlay" type="button" aria-label="播放" title="播放/暂停">▶</button>
+          <button class="mp-btn mp-btn--next" id="mpNext" type="button" aria-label="下一首" title="下一首">»</button>
+        </div>
+        <div class="mp-notice" id="mpNotice" aria-live="polite"></div>
+        <audio id="mpAudio" preload="none"></audio>
+      </div>
+
       <div class="ln-bottom">
         <button class="ln-ico" id="searchTrigger" type="button" aria-label="搜索">⌕</button>
         <a href="https://www.travellings.cn/go.html" target="_blank" rel="noopener" class="ln-ico" title="开往-友链接力">

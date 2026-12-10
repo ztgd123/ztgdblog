@@ -5,6 +5,7 @@ const errors = require('../errors');
 const slug = require('../slug');
 const markdown = require('../markdown');
 const metaService = require('./metaService');
+const storyService = require('./storyService');
 const timezone = require('../../assets/js/timezone');
 
 
@@ -18,7 +19,8 @@ const SUMMARY_FIELDS = `
   a.word_count, a.reading_minutes, a.view_count, a.like_count, a.comment_count,
   c.name AS category_name, c.slug AS category_slug
 `;
-const FROM = ' FROM article a LEFT JOIN category c ON c.id = a.category_id ';
+const FROM = ' FROM article a LEFT JOIN category c ON c.id = a.category_id '
+  + 'LEFT JOIN story_book sb ON sb.id = a.story_book_id ';
 
 
 function likeLiteral(keyword) {
@@ -344,6 +346,31 @@ async function syncTags(conn, articleId, names) {
   }
 }
 
+async function resolveStoryBook(conn, input) {
+  const [rows] = await conn.query(
+    'SELECT id FROM story_book WHERE normalized_name = ? LIMIT 1',
+    [input.normalizedName]
+  );
+  if (rows.length) return Number(rows[0].id);
+  try {
+    const [result] = await conn.query(
+      'INSERT INTO story_book (name, normalized_name) VALUES (?, ?)',
+      [input.name, input.normalizedName]
+    );
+    return Number(result.insertId);
+  } catch (err) {
+    if (err && err.code === 'ER_DUP_ENTRY') {
+      // 唯一键冲突时同事务重查复用，展示名保持首次写法
+      const [again] = await conn.query(
+        'SELECT id FROM story_book WHERE normalized_name = ? LIMIT 1',
+        [input.normalizedName]
+      );
+      if (again.length) return Number(again[0].id);
+    }
+    throw err;
+  }
+}
+
 
 async function buildRow(payload, excludeId) {
   const data = payload || {};
@@ -363,6 +390,8 @@ async function buildRow(payload, excludeId) {
     || slug.normalizeSlug(title)
     || `post-${Date.now()}`;
   const urlKey = await uniqueUrlKey(publishedAt, desiredSlug, excludeId);
+  const storyInput = data.isStory === true ? storyService.normalizeStoryName(data.storyBook) : null;
+  if (storyInput && !storyInput.name) throw errors.badRequest('勾选了【是否添加入故事】请填写属于哪本书');
 
   return {
     title,
@@ -380,6 +409,7 @@ async function buildRow(payload, excludeId) {
     coverUrl: normalizeCover(data.coverUrl),
     status,
     allowComment: data.allowComment === undefined ? 1 : (data.allowComment ? 1 : 0),
+    storyInput,
     tags: normalizeTags(data.tags)
   };
 }
@@ -447,7 +477,7 @@ async function adminGet(id) {
   const articleId = Number(id) || 0;
   if (!articleId) throw errors.badRequest('文章 id 不合法');
   const [rows] = await db.query(
-    `SELECT a.*, c.name AS category_name, c.slug AS category_slug ${FROM} WHERE a.id = ? LIMIT 1`,
+    `SELECT a.*, c.name AS category_name, c.slug AS category_slug, sb.name AS story_book_name ${FROM} WHERE a.id = ? LIMIT 1`,
     [articleId]
   );
   if (!rows.length) throw errors.notFound('文章不存在');
@@ -467,6 +497,8 @@ async function adminGet(id) {
     contentHtml: row.content_html || '',
     coverUrl: row.cover_url || '',
     allowComment: Number(row.allow_comment) === 1,
+    isStory: Number(row.is_story) === 1,
+    storyBook: row.story_book_name || '',
     wordCount: Number(row.word_count) || 0,
     readingMinutes: Number(row.reading_minutes) || 1,
     tags: (tags.get(articleId) || []).map((tag) => tag.name)
@@ -478,15 +510,16 @@ async function create(payload) {
   const now = db.utcNow();
 
   const id = await db.withTransaction(async (conn) => {
+    const storyBookId = row.storyInput ? await resolveStoryBook(conn, row.storyInput) : null;
     const [result] = await conn.query(
       'INSERT INTO article (title, slug, url_key, published_at, category_id, summary, '
       + 'content_md, content_html, toc_json, word_count, reading_minutes, cover_url, '
-      + 'status, allow_comment, created_at, updated_at) '
-      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      + 'status, allow_comment, is_story, story_book_id, created_at, updated_at) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         row.title, row.slugValue, row.urlKey, row.publishedAt, row.categoryId, row.summary,
         row.contentMd, row.contentHtml, row.tocJson, row.wordCount, row.readingMinutes,
-        row.coverUrl, row.status, row.allowComment, now, now
+        row.coverUrl, row.status, row.allowComment, row.storyInput ? 1 : 0, storyBookId, now, now
       ]
     );
     const articleId = Number(result.insertId);
@@ -513,17 +546,18 @@ async function update(id, payload) {
   const row = await buildRow(payload, articleId);
 
   await db.withTransaction(async (conn) => {
-    
-    
+    const storyBookId = row.storyInput ? await resolveStoryBook(conn, row.storyInput) : null;
     await conn.query(
       'UPDATE article SET title = ?, slug = ?, url_key = ?, published_at = ?, category_id = ?, '
       + 'summary = ?, content_md = ?, content_html = ?, toc_json = ?, word_count = ?, '
-      + 'reading_minutes = ?, cover_url = ?, status = ?, allow_comment = ?, updated_at = ? '
+      + 'reading_minutes = ?, cover_url = ?, status = ?, allow_comment = ?, is_story = ?, '
+      + 'story_book_id = ?, updated_at = ? '
       + 'WHERE id = ?',
       [
         row.title, row.slugValue, row.urlKey, row.publishedAt, row.categoryId, row.summary,
         row.contentMd, row.contentHtml, row.tocJson, row.wordCount, row.readingMinutes,
-        row.coverUrl, row.status, row.allowComment, db.utcNow(), articleId
+        row.coverUrl, row.status, row.allowComment, row.storyInput ? 1 : 0, storyBookId,
+        db.utcNow(), articleId
       ]
     );
     await syncTags(conn, articleId, row.tags);

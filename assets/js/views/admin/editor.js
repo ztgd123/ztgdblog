@@ -30,6 +30,7 @@ export default async function createEditor(context) {
   let saving = false;
   let justSaved = false;
   let draftTimer = null;
+  let storyCheck = null;
 
   const DRAFT_KEY = `atblog:draft:${articleId || 'new'}`;
 
@@ -72,12 +73,23 @@ export default async function createEditor(context) {
     if (hint) hint.textContent = text;
   }
 
+  function syncStoryField() {
+    const checked = Boolean((qs('#edStory') || storyCheck || {}).checked);
+    const field = qs('#edStoryBookField');
+    if (!field) return;
+    field.hidden = !checked;
+    // .side-field 自带 display:flex，会盖过浏览器对 hidden 的默认样式，需显式清掉行内 display。
+    field.style.display = checked ? '' : 'none';
+  }
+
   function persistDraft() {
 
     if (saving || justSaved) return;
     const title = String((qs('#edTitle') || {}).value || '');
     const contentMd = String((qs('#edContent') || {}).value || '');
-    if (!title.trim() && !contentMd.trim()) {
+    const isStory = Boolean((qs('#edStory') || {}).checked);
+    const storyBook = String((qs('#edStoryBook') || {}).value || '');
+    if (!title.trim() && !contentMd.trim() && !isStory && !storyBook.trim()) {
       clearDraft();
       return;
     }
@@ -85,6 +97,8 @@ export default async function createEditor(context) {
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
         title,
         contentMd,
+        isStory,
+        storyBook,
         savedAt: Date.now()
       }));
       const now = new Date();
@@ -100,11 +114,17 @@ export default async function createEditor(context) {
     if (!draft) return null;
     const serverTitle = String((article && article.title) || '');
     const serverContent = String((article && article.contentMd) || '');
-    if (draft.contentMd === serverContent && String(draft.title || '') === serverTitle) {
+    const serverStory = Boolean(article && article.isStory);
+    const serverBook = String((article && article.storyBook) || '');
+    const draftStory = Boolean(draft.isStory);
+    const draftBook = String(draft.storyBook || '');
+    if (draft.contentMd === serverContent && String(draft.title || '') === serverTitle
+      && draftStory === serverStory && draftBook === serverBook) {
       clearDraft();
       return null;
     }
-    if (!String(draft.contentMd || '').trim() && !String(draft.title || '').trim()) return null;
+    if (!String(draft.contentMd || '').trim() && !String(draft.title || '').trim()
+      && !draftStory && !draftBook.trim()) return null;
     return draft;
   }
 
@@ -118,6 +138,11 @@ export default async function createEditor(context) {
     const area = qs('#edContent');
     if (titleInput) titleInput.value = String(draft.title || '');
     if (area) area.value = String(draft.contentMd || '');
+    const check = qs('#edStory');
+    if (check) check.checked = Boolean(draft.isStory);
+    const bookInput = qs('#edStoryBook');
+    if (bookInput) bookInput.value = String(draft.storyBook || '');
+    syncStoryField();
     hideDraftNotice();
     runPreview();
     document.dispatchEvent(new CustomEvent('admin:toast', { detail: { message: '已恢复本地草稿' } }));
@@ -239,6 +264,30 @@ export default async function createEditor(context) {
       return;
     }
 
+    const isStory = Boolean((qs('#edStory') || {}).checked);
+    const storyBook = isStory ? String((qs('#edStoryBook') || {}).value || '') : '';
+    if (isStory) {
+      const cleaned = storyBook
+        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .replace(/\u3000/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!cleaned) {
+        document.dispatchEvent(new CustomEvent('admin:toast', {
+          detail: { message: '勾选了【是否添加入故事】请填写属于哪本书', type: 'error' }
+        }));
+        const bookInput = qs('#edStoryBook');
+        if (bookInput) bookInput.focus();
+        return;
+      }
+      if (cleaned.length > 100) {
+        document.dispatchEvent(new CustomEvent('admin:toast', {
+          detail: { message: '书名不能超过 100 字', type: 'error' }
+        }));
+        return;
+      }
+    }
+
     const rawDate = String((qs('#edDate') || {}).value || '').trim();
 
     if (rawDate && !beijingInputToUtcIso(rawDate)) {
@@ -259,7 +308,9 @@ export default async function createEditor(context) {
       tags: String((qs('#edTags') || {}).value || ''),
       summary: String((qs('#edSummary') || {}).value || ''),
       coverUrl: String((qs('#edCover') || {}).value || ''),
-      allowComment: Boolean((qs('#edAllow') || {}).checked)
+      allowComment: Boolean((qs('#edAllow') || {}).checked),
+      isStory,
+      storyBook
     };
 
     saving = true;
@@ -313,6 +364,15 @@ export default async function createEditor(context) {
       + '<label class="side-field"><span>slug（留空取标题）</span>'
       + `<input type="text" id="edSlug" maxlength="200" value="${escapeHtml(current.slug || '')}" `
       + 'placeholder="自动生成，可含中文"></label>'
+      + '<label class="side-check"><input type="checkbox" id="edStory"'
+      + `${current.isStory ? ' checked' : ''}> 是否添加入故事</label>`
+      + `<div class="side-field" id="edStoryBookField"${current.isStory ? '' : ' hidden'}>`
+      + '<span>属于</span>'
+      + `<input type="text" id="edStoryBook" maxlength="100" `
+      + `value="${escapeHtml(current.storyBook || '')}" `
+      + 'placeholder="填写书名，如：星之书 第一卷" list="edStoryBookOptions">'
+      + '<datalist id="edStoryBookOptions"></datalist>'
+      + '</div>'
       + '</div>'
       + '<div class="side-block">'
       + '<h3 class="side-title">分类</h3>'
@@ -417,6 +477,20 @@ export default async function createEditor(context) {
       if (coverInput) coverInput.addEventListener('change', renderCoverPreview);
       renderCoverPreview();
 
+      storyCheck = qs('#edStory');
+      if (storyCheck) storyCheck.addEventListener('change', syncStoryField);
+      syncStoryField();
+
+      api.get('/api/stories')
+        .then((books) => {
+          const list = qs('#edStoryBookOptions');
+          if (!list || !Array.isArray(books)) return;
+          list.innerHTML = books.map((book) => (
+            `<option value="${escapeHtml((book && book.name) || '')}"></option>`
+          )).join('');
+        })
+        .catch(() => {});
+
       document.addEventListener('keydown', onKeydown);
 
       const draft = pendingDraft();
@@ -447,6 +521,8 @@ export default async function createEditor(context) {
 
       persistDraft();
       document.removeEventListener('keydown', onKeydown);
+      if (storyCheck) storyCheck.removeEventListener('change', syncStoryField);
+      storyCheck = null;
       window.removeEventListener('beforeunload', persistDraft);
       if (draftTimer) {
         window.clearInterval(draftTimer);

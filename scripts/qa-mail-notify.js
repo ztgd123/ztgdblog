@@ -708,10 +708,11 @@ async function r3Combined() {
     query: async (sql) => {
       if (/SELECT cfg_key, value, type FROM config/.test(sql)) return [fullConfigRows(), []];
       if (/SELECT id, title AS target_title FROM article/.test(sql)) return [[{ target_title: '测试文章' }], []];
-      if (/SELECT id, target_type, target_id, author_name, author_email, status FROM comment/.test(sql)) {
+      if (/SELECT id, target_type, target_id, author_name, author_email, status.*FROM comment/.test(sql)) {
         return [[{
           id: 5, target_type: 'article', target_id: 1,
-          author_name: '父', author_email: 'parent@x.com', status: 'approved'
+          author_name: '父', author_email: 'parent@x.com', status: 'approved',
+          content: '<p>这是父评论原文</p>', created_at: '2026-11-27 12:00:00'
         }], []];
       }
       if (/INSERT INTO comment/.test(sql)) return [{ insertId: 101 }, []];
@@ -782,7 +783,7 @@ async function r4() {
       query: async (sql, params) => {
         if (/SELECT id, title AS target_title FROM article/.test(sql)) return [[{ target_title: '测试文章' }], []];
         if (/SELECT id, label AS target_title FROM note/.test(sql)) return [[{ label: '说说标签' }], []];
-        if (/SELECT id, target_type, target_id, author_name, author_email, status FROM comment/.test(sql)) {
+        if (/SELECT id, target_type, target_id, author_name, author_email, status.*FROM comment/.test(sql)) {
           return [parentRow ? [parentRow] : [], []];
         }
         if (/INSERT INTO comment/.test(sql)) {
@@ -815,7 +816,8 @@ async function r4() {
 
   const validParent = {
     id: 5, target_type: 'article', target_id: 1,
-    author_name: '父', author_email: 'parent@x.com', status: 'approved'
+    author_name: '父', author_email: 'parent@x.com', status: 'approved',
+    content: '<p>这是父评论原文</p>', created_at: '2026-11-27 12:00:00'
   };
   const env = makeCommentHarness(validParent);
   const result = await env.cs.create({
@@ -1002,9 +1004,210 @@ async function r12() {
 }
 
 
+async function r13() {
+  section('R13 邮件模板重做：replyHtml 五参数 + 上游父评论数据 + 邮件兼容');
+
+  const h = createHarness({});
+  const tpl = h.loadReal(REAL.templates);
+
+  const fullExtra = {
+    parentContent: '<p>这是原评论正文</p>',
+    parentCreatedAt: '2026-11-27T12:00:00Z',
+    replyCreatedAt: '2026-11-28T04:00:00Z'
+  };
+  let fullHtml = '';
+
+  check('R13-a replyHtml 5 参数：含 ORIGINAL NOTE/原评论正文/NEW REPLY/回复者名/北京时间', () => {
+    fullHtml = tpl.replyHtml('张三', '<p>新的回复内容</p>', '测试文章', '/p/1', fullExtra);
+    ok(fullHtml.indexOf('ORIGINAL NOTE / 你留下的话') >= 0, '缺 ORIGINAL NOTE 标签');
+    ok(fullHtml.indexOf('这是原评论正文') >= 0, '缺原评论正文');
+    ok(fullHtml.indexOf('评论于 11月27日') >= 0, '缺原评论北京时间（应为 11月27日）');
+    ok(fullHtml.indexOf('NEW REPLY / 新的回复') >= 0, '缺 NEW REPLY 标签');
+    ok(fullHtml.indexOf('张三') >= 0, '缺回复者名');
+    ok(fullHtml.indexOf('新的回复内容') >= 0, '缺新回复正文');
+    ok(fullHtml.indexOf('2026.11.28') >= 0, '缺回复北京时间（应为 2026.11.28）');
+    ok(fullHtml.indexOf('《测试文章》') >= 0, '缺文章标题');
+  });
+
+  check('R13-b 旧 4 参数调用仍正常、不抛错、无脏值', () => {
+    const oldHtml = tpl.replyHtml('李四', '<p>旧调用内容</p>', '测试文章', '/p/1');
+    ok(typeof oldHtml === 'string' && oldHtml.length > 0);
+    ok(oldHtml.indexOf('NEW REPLY / 新的回复') >= 0, '旧调用仍应渲染 NEW REPLY');
+    ok(oldHtml.indexOf('旧调用内容') >= 0, '旧调用仍应渲染回复正文');
+    ok(oldHtml.indexOf('undefined') === -1);
+    ok(oldHtml.indexOf('NaN') === -1);
+  });
+
+  check('R13-c extra=null / 字段全空：不渲染引用块与日期、无 undefined/NaN', () => {
+    const nullHtml = tpl.replyHtml('王五', '内容', '标题', '', null);
+    const emptyHtml = tpl.replyHtml('王五', '内容', '标题', '', {
+      parentContent: '', parentCreatedAt: '', replyCreatedAt: ''
+    });
+    [nullHtml, emptyHtml].forEach((html, i) => {
+      const tag = `第${i + 1}个`;
+      ok(html.indexOf('undefined') === -1, `${tag}出现 undefined`);
+      ok(html.indexOf('NaN') === -1, `${tag}出现 NaN`);
+      ok(html.indexOf('评论于') === -1, `${tag}不应渲染原评论日期`);
+      ok(html.indexOf('background-color:#F5EFE8') === -1, `${tag}不应渲染空引用框`);
+      ok(html.indexOf('NEW REPLY / 新的回复') >= 0, `${tag}仍应渲染 NEW REPLY`);
+    });
+  });
+
+  check('R13-d XSS：parentContent/replyName/title 的危险字符均被转义且无可执行的 script/img', () => {
+    const evilExtra = {
+      parentContent: '<script>alert(1)</script><img src=x onerror=alert(2)>"\'',
+      parentCreatedAt: '2026-11-27T12:00:00Z',
+      replyCreatedAt: '2026-11-28T04:00:00Z'
+    };
+    const html = tpl.replyHtml('<img src=x onerror=alert(3)>"\'<script>', '<b>正文</b>',
+      '<script>alert(4)</script>"\'', '/p/1', evilExtra);
+    const tags = html.match(/<[^>]+>/g) || [];
+    const badTags = tags.filter((t) => /<\s*\/?\s*(script|img|svg|iframe|object)\b/i.test(t)
+      || /on(error|load|click)\s*=/i.test(t));
+    deep(badTags, [], `存在可执行标签: ${badTags.join(' | ')}`);
+    ok(html.indexOf('<script') === -1, '输出含可执行 <script');
+    ok(html.indexOf('<img') === -1, '输出含可执行 <img');
+    ok(html.indexOf('&lt;script&gt;') >= 0, 'title 的 <script> 应转义为 &lt;script&gt;');
+    ok(html.indexOf('&lt;img') >= 0, 'replyName 的 <img 应转义为 &lt;img');
+    ok(html.indexOf('&quot;') >= 0, '双引号应转义为 &quot;');
+    ok(html.indexOf('&#39;') >= 0, "单引号应转义为 &#39;");
+  });
+
+  check('R13-e 邮件兼容：禁用的 CSS 特性全无；使用 table role=presentation + 内联 style', () => {
+    ['class=', '<style', '::before', 'clamp(', '@media', 'display:flex', 'display:grid'].forEach((needle) => {
+      ok(fullHtml.indexOf(needle) === -1, `输出不应出现 ${needle}`);
+    });
+    ok(fullHtml.indexOf('table role="presentation"') >= 0, '应使用 table role="presentation"');
+    ok(fullHtml.indexOf('style=') >= 0, '应使用内联 style');
+  });
+
+  // 线上邮件：mailService 必须把第 5 参数 replyExtra 传进 replyHtml
+  const captured = [];
+  const hMail = createHarness({
+    'nodemailer': { createTransport: () => ({
+      sendMail: async (m) => { captured.push(m); return { messageId: 'm13' }; }, close: () => {}
+    }) },
+    '../db': { query: async () => [fullConfigRows(), []] },
+    '../logger': makeLogger()
+  });
+  const ms13 = hMail.loadReal(REAL.mailService);
+  const mailOk = await ms13.sendReplyNotification({
+    parent: {
+      author_name: '父', author_email: 'parent@x.com', status: 'approved',
+      content: '<p>父评论正文</p>', created_at: '2026-11-27 12:00:00'
+    },
+    reply: {
+      author_name: '子', author_email: 'child@x.com', content: '<p>子回复正文</p>',
+      created_at: '2026-11-28 04:00:00'
+    },
+    targetTitle: '测试文章'
+  });
+
+  check('R13-f mailService 发出的 html 含原评论引用、原评论日期与新回复日期', () => {
+    eq(mailOk, true, 'sendReplyNotification 应返回 true');
+    eq(captured.length, 1, '应成功发出一封邮件');
+    const html = captured[0].html;
+    ok(html.indexOf('父评论正文') >= 0, '线上邮件缺原评论引用');
+    ok(html.indexOf('评论于 11月27日') >= 0, '线上邮件缺原评论日期');
+    ok(html.indexOf('子回复正文') >= 0, '线上邮件缺新回复正文');
+    ok(html.indexOf('2026.11.28') >= 0, '线上邮件缺新回复日期');
+  });
+
+  // commentService 链路：用按 SELECT 列投影的 stub 模拟真实 DB，确保 SQL 没选的列不会漏进 parent
+  const chainInsert = [];
+  const chainCtx = [];
+  function parentProjectingQuery(sql, params) {
+    if (/SELECT id, title AS target_title FROM article/.test(sql)) return [[{ target_title: '测试文章' }], []];
+    if (/SELECT id, target_type, target_id, author_name, author_email, status.*FROM comment/.test(sql)) {
+      const matched = String(sql).match(/SELECT\s+([\s\S]*?)\s+FROM\s+comment/i);
+      const cols = matched ? matched[1].split(',').map((s) => s.trim()) : [];
+      const source = {
+        id: 5, target_type: 'article', target_id: 1,
+        author_name: '父', author_email: 'parent@x.com', status: 'approved',
+        content: '<p>父评论正文</p>', created_at: '2026-11-27 12:00:00'
+      };
+      const row = {};
+      cols.forEach((c) => {
+        if (Object.prototype.hasOwnProperty.call(source, c)) row[c] = source[c];
+      });
+      return [[row], []];
+    }
+    if (/INSERT INTO comment/.test(sql)) { chainInsert.push(params.slice()); return [{ insertId: 201 }, []]; }
+    if (/SELECT COUNT\(\*\) AS total FROM comment/.test(sql)) return [[{ total: 1 }], []];
+    if (/UPDATE article SET comment_count/.test(sql)) return [{ affectedRows: 1 }, []];
+    if (/SELECT url_key FROM article/.test(sql)) return [[{ url_key: 'p1' }], []];
+    return [[], []];
+  }
+  const hc = createHarness({
+    '../db': {
+      query: async (sql, params) => parentProjectingQuery(sql, params),
+      utcNow: () => '2026-11-28 04:00:00',
+      toIso: (v) => v
+    },
+    '../errors': { badRequest: (m) => new Error(m), notFound: (m) => new Error(m) },
+    '../markdown': { sanitize: (s) => s },
+    '../slug': { publicUrl: (s) => s },
+    '../logger': makeLogger(),
+    './mailService': { sendReplyNotification: async (ctx) => { chainCtx.push(ctx); return true; } }
+  });
+  const csc = hc.loadReal(REAL.commentService);
+  const chainResult = await csc.create({
+    targetType: 'article', targetId: 1, parentId: 5,
+    authorName: '子', authorEmail: 'child@x.com', content: '子回复正文'
+  }, 'hash');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  check('R13-g commentService 链路：父 SELECT 投影出 content/created_at，ctx 与 INSERT 时间戳齐全且一致', () => {
+    eq(chainResult.status, 'approved');
+    eq(chainResult.isReply, true);
+    eq(chainCtx.length, 1, '应调用一次 sendReplyNotification');
+    const ctx = chainCtx[0];
+    ok(ctx.parent && ctx.parent.content === '<p>父评论正文</p>', 'ctx.parent.content 缺失');
+    ok(ctx.parent && ctx.parent.created_at === '2026-11-27 12:00:00', 'ctx.parent.created_at 缺失');
+    ok(ctx.reply && ctx.reply.created_at, 'ctx.reply.created_at 缺失');
+    eq(ctx.reply.created_at, chainInsert[0][10], 'reply.created_at 应与 INSERT 的 created_at 参数一致');
+  });
+
+  // 端到端：真实 commentService -> 真实 mailService -> transport，确认线上 html 真能显示引用与日期
+  const e2eMails = [];
+  const he2e = createHarness({
+    'nodemailer': { createTransport: () => ({
+      sendMail: async (m) => { e2eMails.push(m); return { messageId: 'e2e' }; }, close: () => {}
+    }) },
+    '../errors': { badRequest: (m) => new Error(m), notFound: (m) => new Error(m) },
+    '../markdown': { sanitize: (s) => s },
+    '../slug': { publicUrl: (s) => s },
+    '../logger': makeLogger(),
+    '../db': {
+      query: async (sql, params) => {
+        if (/SELECT cfg_key, value, type FROM config/.test(sql)) return [fullConfigRows(), []];
+        return parentProjectingQuery(sql, params);
+      },
+      utcNow: () => '2026-11-28 04:00:00',
+      toIso: (v) => v
+    }
+  });
+  const csE = he2e.loadReal(REAL.commentService);
+  await csE.create({
+    targetType: 'article', targetId: 1, parentId: 5,
+    authorName: '子', authorEmail: 'child@x.com', content: '子回复正文'
+  }, 'hash');
+  await new Promise((resolve) => setTimeout(resolve, 50));
+
+  check('R13-h 端到端：真实 commentService→mailService→transport 的 html 含原评论引用与双日期', () => {
+    eq(e2eMails.length, 1, '端到端应发出一封邮件');
+    const html = e2eMails[0].html;
+    ok(html.indexOf('父评论正文') >= 0, '端到端邮件缺原评论引用');
+    ok(html.indexOf('评论于 11月27日') >= 0, '端到端邮件缺原评论日期');
+    ok(html.indexOf('子回复正文') >= 0, '端到端邮件缺新回复正文');
+    ok(html.indexOf('2026.11.28') >= 0, '端到端邮件缺新回复日期');
+  });
+}
+
+
 (async function main() {
   console.log('========================================');
-  console.log(' QA 独立验证：邮件通知与回复（R1–R12）');
+  console.log(' QA 独立验证：邮件通知与回复（R1–R13）');
   console.log(' 真实源码 + vm 沙箱 + stub DB/transport');
   console.log('========================================');
 
@@ -1017,6 +1220,7 @@ async function r12() {
   await r4();
   await r11();
   await r12();
+  await r13();
 
   console.log('\n========================================');
   console.log(` 结果：PASS=${PASS}  FAIL=${FAIL}`);
