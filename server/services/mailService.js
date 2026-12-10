@@ -185,12 +185,19 @@ async function sendReplyNotification(context) {
 
     const replyName = reply.author_name || reply.authorName;
     const absoluteUrl = buildTargetUrl(ctx);
-    // DB 行是 snake_case，历史调用也会传 camelCase，两种都兜住
+    // DB 行是 snake_case，历史调用也会传 camelCase，两种都兜住。
+    // 注意：这三个字段是「你留下的话」正文与两处日期的唯一数据来源，
+    // 上游 commentService 若没 SELECT 父评论的 content/created_at、或没给 reply 带 created_at，
+    // 这里就会全空并渲染出「有标签、无正文」的邮件——加日志让线上能一眼定位到断在哪一环。
     const replyExtra = {
       parentContent: parent.content || parent.content_html || parent.contentHtml || '',
       parentCreatedAt: parent.created_at || parent.createdAt || '',
       replyCreatedAt: reply.created_at || reply.createdAt || ''
     };
+    if (!replyExtra.parentContent || !replyExtra.parentCreatedAt || !replyExtra.replyCreatedAt) {
+      logger.warn('回复通知：父评论正文/时间或回复时间缺失，本邮件将不显示被回复原文；'
+        + '请确认服务器已部署含 content/created_at 的 commentService.js 并重启进程');
+    }
     return await sendWithRetry(cfg, {
       to,
       subject: templates.replySubject(),

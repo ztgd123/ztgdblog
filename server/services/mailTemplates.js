@@ -125,11 +125,13 @@ function replyHtml(replyName, replyContent, targetTitle, targetUrl, extra) {
     ? `<span style="padding-left:10px;font-size:11px;white-space:nowrap;color:#7A6A5D;${serif}">评论于 ${escapeHtml(parentDate)}</span>`
     : '';
   // 原评论缺失时整段不渲染，只保留带文章标题的标签行，不显示空引用框
+  // 这里只输出 <table>，不能再包 <tr><td>：该片段被拼在标签 table 之后、外层 <td> 之内，
+  // 邮件客户端会丢弃 <td> 里的孤立 <tr>，导致原评论（"你留下的话"正文）整段不显示。
   // 实色兜底取原型 rgba(.07) 叠在纸白上的近似色，避免客户端忽略 rgba 后落成灰底；显式清掉其余三边
   const parentQuoteRows = parentBody
-    ? '<tr><td><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border-top:0;border-right:0;border-bottom:0;border-left:2px solid #D9BEAF;background-color:#F6F0E8;background-color:rgba(185,138,118,.07);">'
+    ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;border-top:0;border-right:0;border-bottom:0;border-left:2px solid #D9BEAF;background-color:#F6F0E8;background-color:rgba(185,138,118,.07);">'
       + `<tr><td style="padding:15px 18px 15px 20px;font-size:13.5px;line-height:1.9;letter-spacing:0.02em;color:#7A6A5D;word-break:break-word;${font}">${parentBody}</td></tr>`
-      + '</table></td></tr>'
+      + '</table>'
     : '';
 
   return [

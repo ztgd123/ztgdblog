@@ -110,6 +110,8 @@ async function create(payload, ipHash, context) {
   let parent = null;
   let status = 'pending';
   if (parentId) {
+    // content / created_at 必须一并 SELECT：邮件模板要用它们渲染「你留下的话」正文与「评论于 X月X日」。
+    // 早期版本只查身份字段，导致回复邮件只剩空标签——那是上游数据缺失，不是模板 HTML 结构问题，勿删这两列。
     const [parentRows] = await db.query(
       'SELECT id, target_type, target_id, author_name, author_email, status, content, created_at FROM comment '
       + "WHERE id = ? AND status <> 'spam' LIMIT 1",
@@ -171,6 +173,8 @@ async function create(payload, ipHash, context) {
       logger.warn(`回复 ${id} 已入库但评论数回写失败`, err);
     }
 
+    // created_at 与入库共用同一时间戳：邮件「新的回复」日期直接读它，
+    // 漏传会让邮件右侧日期空白（与评论是否入库成功无关）。
     const reply = {
       id,
       author_name: authorName,
