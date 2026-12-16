@@ -23,11 +23,22 @@ const WINDOWS = Object.freeze({
   view: config.rateLimit.viewWindowMs,
   comment: config.rateLimit.commentWindowMs,
   link: config.rateLimit.linkWindowMs,
-  like: config.rateLimit.likeWindowMs
+  like: config.rateLimit.likeWindowMs,
+  unlock: 15 * 60 * 1000
 });
 
+const UNLOCK_MAX_FAILURES = 5;
 
-const MAX_WINDOW_MS = Math.max(WINDOWS.view, WINDOWS.comment, WINDOWS.like);
+const MAX_WINDOW_MS = Math.max(WINDOWS.view, WINDOWS.comment, WINDOWS.like, WINDOWS.unlock);
+
+// 为什么不扩 visit_record 的 ENUM：kind 只有 view/like，扩列要额外迁移；纯内存限流足够。
+function allowUnlock(ipHash, articleId) {
+  return hit(`unlock:${ipHash}:${articleId}`, WINDOWS.unlock, UNLOCK_MAX_FAILURES);
+}
+
+function clearUnlock(ipHash, articleId) {
+  unhit(`unlock:${ipHash}:${articleId}`);
+}
 
 
 function tableOf(targetType) {
@@ -222,6 +233,8 @@ module.exports = {
   allowView,
   allowComment,
   allowLink,
+  allowUnlock,
+  clearUnlock,
   claimLike,
   cleanup,
   cleanupMemory,

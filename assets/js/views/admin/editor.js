@@ -31,6 +31,8 @@ export default async function createEditor(context) {
   let justSaved = false;
   let draftTimer = null;
   let storyCheck = null;
+  let encryptCheck = null;
+  let pwToggle = null;
 
   const DRAFT_KEY = `atblog:draft:${articleId || 'new'}`;
 
@@ -45,7 +47,6 @@ export default async function createEditor(context) {
     loadError = err.message || '文章加载失败';
   }
 
-  
 
   function readDraftRaw() {
     try {
@@ -82,23 +83,47 @@ export default async function createEditor(context) {
     field.style.display = checked ? '' : 'none';
   }
 
-  function persistDraft() {
+  function syncEncryptField() {
+    const checked = Boolean((qs('#edEncrypt') || encryptCheck || {}).checked);
+    const field = qs('#edEncryptFields');
+    if (!field) return;
+    field.hidden = !checked;
+    // 与故事字段同理：显式清掉行内 display，收起时才真正隐藏。
+    field.style.display = checked ? '' : 'none';
+  }
 
+  function toggleEncryptPassword() {
+    const input = qs('#edPw');
+    const button = qs('#edPwToggle');
+    if (!input || !button) return;
+    const show = input.getAttribute('type') === 'password';
+    input.setAttribute('type', show ? 'text' : 'password');
+    button.textContent = show ? '隐藏' : '显示';
+    button.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+  }
+
+  function persistDraft() {
     if (saving || justSaved) return;
     const title = String((qs('#edTitle') || {}).value || '');
     const contentMd = String((qs('#edContent') || {}).value || '');
     const isStory = Boolean((qs('#edStory') || {}).checked);
     const storyBook = String((qs('#edStoryBook') || {}).value || '');
-    if (!title.trim() && !contentMd.trim() && !isStory && !storyBook.trim()) {
+    const isEncrypted = Boolean((qs('#edEncrypt') || {}).checked);
+    const passwordPuzzle = String((qs('#edPuzzle') || {}).value || '');
+    if (!title.trim() && !contentMd.trim() && !isStory && !storyBook.trim()
+      && !isEncrypted && !passwordPuzzle.trim()) {
       clearDraft();
       return;
     }
     try {
+      // 为什么只存勾选态与谜题：密码明文一旦进 localStorage，就等于长期留在访客设备上。
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify({
         title,
         contentMd,
         isStory,
         storyBook,
+        isEncrypted,
+        passwordPuzzle,
         savedAt: Date.now()
       }));
       const now = new Date();
@@ -116,15 +141,20 @@ export default async function createEditor(context) {
     const serverContent = String((article && article.contentMd) || '');
     const serverStory = Boolean(article && article.isStory);
     const serverBook = String((article && article.storyBook) || '');
+    const serverEncrypted = Boolean(article && article.isEncrypted);
+    const serverPuzzle = String((article && article.passwordPuzzle) || '');
     const draftStory = Boolean(draft.isStory);
     const draftBook = String(draft.storyBook || '');
+    const draftEncrypted = Boolean(draft.isEncrypted);
+    const draftPuzzle = String(draft.passwordPuzzle || '');
     if (draft.contentMd === serverContent && String(draft.title || '') === serverTitle
-      && draftStory === serverStory && draftBook === serverBook) {
+      && draftStory === serverStory && draftBook === serverBook
+      && draftEncrypted === serverEncrypted && draftPuzzle === serverPuzzle) {
       clearDraft();
       return null;
     }
     if (!String(draft.contentMd || '').trim() && !String(draft.title || '').trim()
-      && !draftStory && !draftBook.trim()) return null;
+      && !draftStory && !draftBook.trim() && !draftEncrypted && !draftPuzzle.trim()) return null;
     return draft;
   }
 
@@ -142,13 +172,23 @@ export default async function createEditor(context) {
     if (check) check.checked = Boolean(draft.isStory);
     const bookInput = qs('#edStoryBook');
     if (bookInput) bookInput.value = String(draft.storyBook || '');
+    const encryptInput = qs('#edEncrypt');
+    if (encryptInput) encryptInput.checked = Boolean(draft.isEncrypted);
+    const puzzleInput = qs('#edPuzzle');
+    if (puzzleInput) puzzleInput.value = String(draft.passwordPuzzle || '');
+    // 为什么清空密码框：草稿里没有明文，留空即表示沿用旧密码（新建则必须重填）。
+    const pwInput = qs('#edPw');
+    if (pwInput) {
+      pwInput.value = '';
+      pwInput.setAttribute('type', 'password');
+    }
     syncStoryField();
+    syncEncryptField();
     hideDraftNotice();
     runPreview();
     document.dispatchEvent(new CustomEvent('admin:toast', { detail: { message: '已恢复本地草稿' } }));
   }
 
-  
 
   function insertBlock(prefix, placeholder, suffix) {
     const area = qs('#edContent');
@@ -185,7 +225,6 @@ export default async function createEditor(context) {
       case 'ul':
       case 'ol': {
         const marker = kind === 'quote' ? '> ' : (kind === 'ul' ? '- ' : '1. ');
-
         const selected = area.value.slice(area.selectionStart, area.selectionEnd);
         const body = selected || (kind === 'quote' ? '引用内容' : '列表项');
         const text = `${marker}${body}`;
@@ -200,7 +239,6 @@ export default async function createEditor(context) {
     }
   }
 
-  
 
   async function runPreview() {
     const area = qs('#edContent');
@@ -223,7 +261,6 @@ export default async function createEditor(context) {
 
   const schedulePreview = debounce(runPreview, 400);
 
-  
 
   async function uploadCover(file) {
     if (!file) return;
@@ -250,7 +287,6 @@ export default async function createEditor(context) {
       : '<span class="muted">未设置封面</span>';
   }
 
-  
 
   async function save(status) {
     if (saving) return;
@@ -288,6 +324,28 @@ export default async function createEditor(context) {
       }
     }
 
+    const isEncrypted = Boolean((qs('#edEncrypt') || {}).checked);
+    const readPassword = isEncrypted ? String((qs('#edPw') || {}).value || '') : '';
+    const passwordPuzzle = isEncrypted
+      ? String((qs('#edPuzzle') || {}).value || '').replace(/[\u0000-\u001F\u007F]/g, '').trim()
+      : '';
+    if (isEncrypted && !articleId && !readPassword) {
+      document.dispatchEvent(new CustomEvent('admin:toast', {
+        detail: { message: '请填写阅读密码', type: 'error' }
+      }));
+      const pwInput = qs('#edPw');
+      if (pwInput) pwInput.focus();
+      return;
+    }
+    if (isEncrypted && !passwordPuzzle) {
+      document.dispatchEvent(new CustomEvent('admin:toast', {
+        detail: { message: '请填写密码谜题', type: 'error' }
+      }));
+      const puzzleInput = qs('#edPuzzle');
+      if (puzzleInput) puzzleInput.focus();
+      return;
+    }
+
     const rawDate = String((qs('#edDate') || {}).value || '').trim();
 
     if (rawDate && !beijingInputToUtcIso(rawDate)) {
@@ -302,7 +360,6 @@ export default async function createEditor(context) {
       slug: String((qs('#edSlug') || {}).value || '').trim(),
       contentMd: String((qs('#edContent') || {}).value || ''),
       status,
-
       publishedAt: beijingInputToUtcIso(rawDate),
       categoryId: String((qs('#edCategory') || {}).value || '') || null,
       tags: String((qs('#edTags') || {}).value || ''),
@@ -310,7 +367,10 @@ export default async function createEditor(context) {
       coverUrl: String((qs('#edCover') || {}).value || ''),
       allowComment: Boolean((qs('#edAllow') || {}).checked),
       isStory,
-      storyBook
+      storyBook,
+      isEncrypted,
+      readPassword,
+      passwordPuzzle
     };
 
     saving = true;
@@ -340,7 +400,6 @@ export default async function createEditor(context) {
     }
   }
 
-  
 
   function sidePanelHtml() {
     const current = article || {};
@@ -372,6 +431,19 @@ export default async function createEditor(context) {
       + `value="${escapeHtml(current.storyBook || '')}" `
       + 'placeholder="填写书名，如：星之书 第一卷" list="edStoryBookOptions">'
       + '<datalist id="edStoryBookOptions"></datalist>'
+      + '</div>'
+      + '<label class="side-check side-check--encrypt"><input type="checkbox" id="edEncrypt"'
+      + `${current.isEncrypted ? ' checked' : ''}> 加密文章</label>`
+      + `<div class="encrypt-fields" id="edEncryptFields"${current.isEncrypted ? '' : ' hidden'}>`
+      + '<label class="side-field"><span>阅读密码</span>'
+      + '<span class="pw-row">'
+      + '<input class="pw-input" id="edPw" type="password" aria-label="阅读密码" autocomplete="off">'
+      + '<button class="pw-toggle" id="edPwToggle" type="button">显示</button>'
+      + '</span></label>'
+      + '<label class="side-field"><span>密码谜题</span>'
+      + `<textarea id="edPuzzle" rows="4" maxlength="500">${escapeHtml(current.passwordPuzzle || '')}</textarea>`
+      + '</label>'
+      + '<p class="side-hint rss-hint">加密文章不进入 RSS</p>'
       + '</div>'
       + '</div>'
       + '<div class="side-block">'
@@ -481,6 +553,12 @@ export default async function createEditor(context) {
       if (storyCheck) storyCheck.addEventListener('change', syncStoryField);
       syncStoryField();
 
+      encryptCheck = qs('#edEncrypt');
+      if (encryptCheck) encryptCheck.addEventListener('change', syncEncryptField);
+      pwToggle = qs('#edPwToggle');
+      if (pwToggle) pwToggle.addEventListener('click', toggleEncryptPassword);
+      syncEncryptField();
+
       api.get('/api/stories')
         .then((books) => {
           const list = qs('#edStoryBookOptions');
@@ -518,11 +596,14 @@ export default async function createEditor(context) {
     },
 
     destroy() {
-
       persistDraft();
       document.removeEventListener('keydown', onKeydown);
       if (storyCheck) storyCheck.removeEventListener('change', syncStoryField);
       storyCheck = null;
+      if (encryptCheck) encryptCheck.removeEventListener('change', syncEncryptField);
+      encryptCheck = null;
+      if (pwToggle) pwToggle.removeEventListener('click', toggleEncryptPassword);
+      pwToggle = null;
       window.removeEventListener('beforeunload', persistDraft);
       if (draftTimer) {
         window.clearInterval(draftTimer);

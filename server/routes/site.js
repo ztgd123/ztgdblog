@@ -97,12 +97,14 @@ router.get('/config', async (req, res, next) => {
       db.query(
         'SELECT c.id, c.name, c.slug, COUNT(a.id) AS count FROM category c '
         + "LEFT JOIN article a ON a.category_id = c.id AND a.status = 'published' "
+        + 'AND a.is_encrypted = 0 '
         + 'GROUP BY c.id ORDER BY c.sort_order ASC, c.id ASC'
       ),
       db.query(
         'SELECT t.id, t.name, t.slug, COUNT(at.article_id) AS count FROM tag t '
         + 'LEFT JOIN article_tag at ON at.tag_id = t.id '
         + 'LEFT JOIN article a ON a.id = at.article_id AND a.status = \'published\' '
+        + 'AND a.is_encrypted = 0 '
         + 'GROUP BY t.id ORDER BY count DESC, t.id ASC'
       ),
       articleService.recent(5)

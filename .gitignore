@@ -4,8 +4,11 @@
 .env.*.local
 
 # 依赖与日志
+deliverables/
+.diff_prev/
 node_modules/
 logs/
+scripts/
 *.log
 npm-debug.log*
 pnpm-debug.log*

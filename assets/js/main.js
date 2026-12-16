@@ -22,6 +22,7 @@ import createTopics from './views/topics.js';
 import createGameTopics from './views/gameTopics.js';
 import createReadingTopics from './views/readingTopics.js';
 import createStoryTopics from './views/storyTopics.js';
+import createEncryptedTopics from './views/encryptedTopics.js';
 import createArticleDetail from './views/articleDetail.js';
 import createArchive from './views/archive.js';
 import createNotes from './views/notes.js';
@@ -46,6 +47,7 @@ function registerViews() {
   router.register('/topics/game', createGameTopics, 'site');
   router.register('/topics/reading', createReadingTopics, 'site');
   router.register('/topics/story', createStoryTopics, 'site');
+  router.register('/topics/encrypted', createEncryptedTopics, 'site');
   router.register('/category', createCategories, 'site');
   router.register(/^\/category\/(?<slug>[^/]+)$/, createArticles, 'site');
   router.register(/^\/tag\/(?<slug>[^/]+)$/, createArticles, 'site');

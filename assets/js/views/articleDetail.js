@@ -1,10 +1,12 @@
 
 import api from '../api.js';
+import router from '../router.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
 import TocController from '../components/toc.js';
 import Comments from '../components/comments.js';
 import { openAiSummary } from '../components/aiSummaryModal.js';
+import { openUnlockModal } from '../components/unlockModal.js';
 
 function fmt(iso) {
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
@@ -27,6 +29,8 @@ export default function createArticleDetail(context) {
   const query = context.query || {};
   const state = {
     article: null,
+    locked: false,
+    unlockModal: null,
     toc: null,
     comments: null,
     aiSummaryEnabled: true,
@@ -42,7 +46,9 @@ export default function createArticleDetail(context) {
     let slug = params.slug || query.slug || '';
     try { slug = decodeURIComponent(slug); } catch (err) {  }
     state.article = await api.get('/api/articles/by-path', { year, month, day, slug });
-    // 为什么单独容忍失败：站点配置只决定按钮显隐，取不到时保留按钮，由接口给出配置提示。
+    // 为什么未解锁直接跳过配置请求：锁占位不渲染 AI 按钮，也不发浏览量，减少无谓调用。
+    state.locked = Boolean(state.article && state.article.isEncrypted && !state.article.unlocked);
+    if (state.locked) return;
     try {
       const siteData = await api.get('/api/site/config');
       const site = siteData && siteData.site ? siteData.site : {};
@@ -52,10 +58,23 @@ export default function createArticleDetail(context) {
     }
   }
 
+  function lockedHtml(a) {
+    const date = fmt(a.publishedAt).slice(0, 10);
+    return '<section class="detail-view encrypted-locked">'
+      + '<div class="crumb en-label">ARTICLES / <b>加密文章</b></div>'
+      + '<span class="lock-ico" aria-hidden="true"></span>'
+      + `<h2 class="article-title">${escapeHtml(a.title)}</h2>`
+      + `<p class="lock-date">${escapeHtml(date)}</p>`
+      + `<p class="lock-puzzle"><em>PUZZLE</em>${escapeHtml(a.puzzle || '')}</p>`
+      + '<button class="lock-hint" type="button" id="lockedUnlockBtn">解锁</button>'
+      + '</section>';
+  }
+
   return {
     async render() {
       await load();
       const a = state.article;
+      if (state.locked) return lockedHtml(a);
       const crumb = a.category
         ? `ARTICLES / ${a.category.name} / ${fmt(a.publishedAt).slice(0, 10)}`
         : `ARTICLES / ${fmt(a.publishedAt).slice(0, 10)}`;
@@ -95,7 +114,30 @@ export default function createArticleDetail(context) {
       const a = state.article;
       if (!a) return;
 
-      
+      if (state.locked) {
+        const button = document.getElementById('lockedUnlockBtn');
+        if (button) {
+          const onUnlock = () => {
+            if (state.destroyed) return;
+            state.unlockModal = openUnlockModal({
+              id: a.id,
+              title: a.title,
+              date: fmt(a.publishedAt).slice(0, 10),
+              puzzle: a.puzzle || '',
+              url: a.url || window.location.pathname,
+              // 为什么同路径重入：Cookie 已经带上，重新走一次 by-path 才能拿到正文，且不刷新整页。
+              onUnlocked: () => router.navigate(
+                `${window.location.pathname}${window.location.search}${window.location.hash}`,
+                { replace: true, pop: true }
+              )
+            });
+          };
+          button.addEventListener('click', onUnlock);
+          state.cleanups.push(() => button.removeEventListener('click', onUnlock));
+        }
+        return;
+      }
+
       api.post('/api/stats/view', { targetType: 'article', targetId: a.id })
         .then((res) => {
           if (res.counted) {
@@ -121,7 +163,6 @@ export default function createArticleDetail(context) {
         state.cleanups.push(() => likeBtn.removeEventListener('click', onLike));
       }
 
-      
       const aiBtn = document.getElementById('aiSummaryBtn');
       if (aiBtn) {
         const onAiSummary = async () => {
@@ -147,8 +188,6 @@ export default function createArticleDetail(context) {
         state.cleanups.push(() => aiBtn.removeEventListener('click', onAiSummary));
       }
 
-      
-      
       state.toc = TocController.build({
         tocJson: a.tocJson,
         prose: document.getElementById('articleProse'),
@@ -166,6 +205,8 @@ export default function createArticleDetail(context) {
     },
     destroy() {
       state.destroyed = true;
+      if (state.unlockModal && state.unlockModal.destroy) state.unlockModal.destroy();
+      state.unlockModal = null;
       if (state.aiSummaryModal && state.aiSummaryModal.destroy) state.aiSummaryModal.destroy();
       state.aiSummaryModal = null;
       if (state.toc && state.toc.destroy) state.toc.destroy();

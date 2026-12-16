@@ -31,13 +31,17 @@ CREATE TABLE IF NOT EXISTS article (
   allow_comment   TINYINT(1)    NOT NULL DEFAULT 1,
   is_story        TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否加入故事',
   story_book_id   BIGINT UNSIGNED NULL COMMENT '所属故事书籍 id',
+  is_encrypted    TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '是否加密文章',
+  read_password_hash VARCHAR(255) NULL COMMENT 'bcryptjs 哈希，绝不公开',
+  password_puzzle VARCHAR(500)  NOT NULL DEFAULT '' COMMENT '公开密码谜题，utf8mb4',
   created_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_url_key  (url_key),
   KEY idx_status_pub (status, published_at DESC),
   KEY idx_cat_pub    (category_id, status, published_at DESC),
-  KEY idx_story_book (story_book_id, status, published_at)
+  KEY idx_story_book (story_book_id, status, published_at),
+  KEY idx_encrypted_pub (is_encrypted, status, published_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 2. 分类

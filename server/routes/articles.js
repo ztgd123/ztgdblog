@@ -18,7 +18,7 @@ router.get('/recent', async (req, res, next) => {
 router.get('/by-path', async (req, res, next) => {
   try {
     const { year, month, day, slug } = req.query;
-    response.sendOk(res, await articleService.getByPath(year, month, day, slug));
+    response.sendOk(res, await articleService.getByPath(year, month, day, slug, req));
   } catch (err) {
     next(err);
   }

@@ -6,17 +6,19 @@ const slug = require('../slug');
 const markdown = require('../markdown');
 const metaService = require('./metaService');
 const storyService = require('./storyService');
+const encryptedService = require('./encryptedService');
 const timezone = require('../../assets/js/timezone');
-
-
-
-
-
-
 
 const SUMMARY_FIELDS = `
   a.id, a.title, a.slug, a.url_key, a.published_at, a.summary, a.cover_url,
   a.word_count, a.reading_minutes, a.view_count, a.like_count, a.comment_count,
+  c.name AS category_name, c.slug AS category_slug
+`;
+// 为什么详情基础列不含正文与哈希：未解锁时这些列根本不查，响应里也不存在对应内容。
+const DETAIL_BASE_FIELDS = `
+  a.id, a.title, a.slug, a.url_key, a.published_at, a.summary, a.cover_url,
+  a.word_count, a.reading_minutes, a.view_count, a.like_count, a.comment_count,
+  a.allow_comment, a.is_encrypted, a.password_puzzle,
   c.name AS category_name, c.slug AS category_slug
 `;
 const FROM = ' FROM article a LEFT JOIN category c ON c.id = a.category_id '
@@ -79,7 +81,8 @@ async function fillTags(items) {
 async function list(query) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const pageSize = Math.min(50, Math.max(1, Number.parseInt(query.pageSize, 10) || 10));
-  const where = ["a.status = 'published'"];
+  // 为什么条件放在首位：一处封堵同时覆盖首页、列表、分类、标签、搜索、左栏计数与 RSS。
+  const where = ["a.status = 'published'", 'a.is_encrypted = 0'];
   const params = [];
 
   if (query.categorySlug) {
@@ -87,7 +90,6 @@ async function list(query) {
     params.push(String(query.categorySlug));
   }
   if (query.tagSlug) {
-    
     where.push('EXISTS (SELECT 1 FROM article_tag at JOIN tag t ON t.id = at.tag_id '
       + 'WHERE at.article_id = a.id AND t.slug = ?)');
     params.push(String(query.tagSlug));
@@ -108,7 +110,7 @@ async function list(query) {
     params.concat([pageSize, (page - 1) * pageSize])
   );
   const items = await fillTags(rows);
-  
+
   return {
     list: items,
     total,
@@ -123,11 +125,11 @@ async function recent(limit) {
   const size = Math.min(20, Math.max(1, Number.parseInt(limit, 10) || 5));
   const [rows] = await db.query(
     `SELECT a.title, a.url_key, a.published_at ${FROM} `
-    + "WHERE a.status = 'published' ORDER BY a.published_at DESC, a.id DESC LIMIT ?",
+    + "WHERE a.status = 'published' AND a.is_encrypted = 0 "
+    + 'ORDER BY a.published_at DESC, a.id DESC LIMIT ?',
     [size]
   );
   return rows.map((row) => ({
-    
     date: timezone.formatMonthDay(db.toIso(row.published_at)),
     title: row.title,
     url: slug.publicUrl(row.url_key)
@@ -135,7 +137,27 @@ async function recent(limit) {
 }
 
 
-async function getByPath(year, month, day, articleSlug) {
+function toLockedDetail(row, tags, adjacent) {
+  const detail = toSummary(row, tags);
+  // 为什么逐字段置空：category 名与正文体量都可能泄露线索，只保留标题、日期与谜题相关标识。
+  return Object.assign(detail, {
+    contentMd: '',
+    contentHtml: '',
+    tocJson: [],
+    allowComment: false,
+    puzzle: row.password_puzzle || '',
+    isEncrypted: true,
+    unlocked: false,
+    category: null,
+    summary: '',
+    coverUrl: '',
+    wordCount: 0,
+    readingMinutes: 1,
+    neighbors: adjacent
+  });
+}
+
+async function getByPath(year, month, day, articleSlug, req) {
   const y = String(year || '');
   const m = String(month || '').padStart(2, '0');
   const d = String(day || '').padStart(2, '0');
@@ -144,31 +166,48 @@ async function getByPath(year, month, day, articleSlug) {
 
   const urlKey = `${y}/${m}/${d}/${tail}`;
   const [rows] = await db.query(
-    `SELECT a.*, c.name AS category_name, c.slug AS category_slug ${FROM} `
+    `SELECT ${DETAIL_BASE_FIELDS} ${FROM} `
     + "WHERE a.url_key = ? AND a.status = 'published' LIMIT 1",
     [urlKey]
   );
   if (!rows.length) throw errors.notFound('文章不存在');
 
-  const tags = await loadTags([Number(rows[0].id)]);
-  
-  const adjacent = await neighbors(Number(rows[0].id), rows[0].published_at);
+  const row = rows[0];
+  const articleId = Number(row.id);
+  const tags = await loadTags([articleId]);
+  const adjacent = await neighbors(articleId, row.published_at);
+  const isEncrypted = Number(row.is_encrypted) === 1;
+  const unlocked = isEncrypted ? encryptedService.isUnlocked(req, articleId) : false;
+
+  if (isEncrypted && !unlocked) {
+    return toLockedDetail(row, tags.get(articleId) || [], adjacent);
+  }
+
+  const [bodyRows] = await db.query(
+    'SELECT content_md, content_html, toc_json FROM article WHERE id = ? LIMIT 1',
+    [articleId]
+  );
+  if (!bodyRows.length) throw errors.notFound('文章不存在');
+  const body = bodyRows[0];
   let toc = [];
   try {
-    const parsed = typeof rows[0].toc_json === 'string'
-      ? JSON.parse(rows[0].toc_json)
-      : rows[0].toc_json;
+    const parsed = typeof body.toc_json === 'string'
+      ? JSON.parse(body.toc_json)
+      : body.toc_json;
     if (Array.isArray(parsed)) toc = parsed;
   } catch (err) {
     toc = [];
   }
 
-  const summary = toSummary(rows[0], tags.get(Number(rows[0].id)) || []);
-  return Object.assign(summary, {
-    contentMd: rows[0].content_md || '',
-    contentHtml: rows[0].content_html || '',
+  const detail = toSummary(row, tags.get(articleId) || []);
+  return Object.assign(detail, {
+    contentMd: body.content_md || '',
+    contentHtml: body.content_html || '',
     tocJson: toc,
-    allowComment: Number(rows[0].allow_comment) === 1,
+    allowComment: Number(row.allow_comment) === 1,
+    puzzle: row.password_puzzle || '',
+    isEncrypted,
+    unlocked,
     neighbors: adjacent
   });
 }
@@ -186,13 +225,13 @@ async function neighbors(id, publishedAt) {
   }
 
   const [prevRows] = await db.query(
-    `SELECT title, url_key FROM article WHERE status = 'published' `
+    "SELECT title, url_key FROM article WHERE status = 'published' AND is_encrypted = 0 "
     + 'AND (published_at < ? OR (published_at = ? AND id < ?)) '
     + 'ORDER BY published_at DESC, id DESC LIMIT 1',
     [anchor, anchor, articleId]
   );
   const [nextRows] = await db.query(
-    `SELECT title, url_key FROM article WHERE status = 'published' `
+    "SELECT title, url_key FROM article WHERE status = 'published' AND is_encrypted = 0 "
     + 'AND (published_at > ? OR (published_at = ? AND id > ?)) '
     + 'ORDER BY published_at ASC, id ASC LIMIT 1',
     [anchor, anchor, articleId]
@@ -219,6 +258,8 @@ async function findPublished(urlKey) {
 
 
 
+
+
 const STATUSES = ['draft', 'published'];
 const MAX_TITLE = 200;
 const MAX_CONTENT = 1000000;
@@ -230,7 +271,6 @@ function normalizeStatus(value) {
   if (STATUSES.indexOf(status) === -1) throw errors.badRequest('文章状态只能是 draft 或 published');
   return status;
 }
-
 
 
 
@@ -312,7 +352,6 @@ async function resolveCategory(categoryId, categorySlug) {
 async function ensureTag(conn, name) {
   let base = slug.normalizeSlug(name);
   if (!base) {
-    
     base = `tag-${Buffer.from(name, 'utf8').toString('hex').slice(0, 32)}`;
   }
   const [existing] = await conn.query(
@@ -371,6 +410,15 @@ async function resolveStoryBook(conn, input) {
   }
 }
 
+// 为什么在这里读旧哈希：编辑时密码留空要沿用，明文从不回显也无法由前端带回。
+async function oldPasswordHash(articleId) {
+  const [rows] = await db.query(
+    'SELECT read_password_hash FROM article WHERE id = ? LIMIT 1',
+    [articleId]
+  );
+  return rows.length ? rows[0].read_password_hash : null;
+}
+
 
 async function buildRow(payload, excludeId) {
   const data = payload || {};
@@ -385,7 +433,6 @@ async function buildRow(payload, excludeId) {
   const rendered = markdown.render(contentMd);
   const meta = metaService.compute(contentMd);
 
-  
   const desiredSlug = slug.normalizeSlug(data.slug)
     || slug.normalizeSlug(title)
     || `post-${Date.now()}`;
@@ -393,14 +440,24 @@ async function buildRow(payload, excludeId) {
   const storyInput = data.isStory === true ? storyService.normalizeStoryName(data.storyBook) : null;
   if (storyInput && !storyInput.name) throw errors.badRequest('勾选了【是否添加入故事】请填写属于哪本书');
 
+  const oldHash = excludeId ? await oldPasswordHash(excludeId) : null;
+  const encrypt = await encryptedService.normalizeEncryptFields({
+    isEncrypted: data.isEncrypted === true,
+    readPassword: data.readPassword,
+    passwordPuzzle: data.passwordPuzzle
+  }, oldHash);
+
+  const givenSummary = String(data.summary === undefined || data.summary === null ? '' : data.summary).trim();
   return {
     title,
-    
     slugValue: urlKey.split('/').slice(3).join('/'),
     urlKey,
     publishedAt,
     categoryId: await resolveCategory(data.categoryId, data.categorySlug),
-    summary: buildSummary(data.summary, rendered.contentHtml),
+    // 为什么加密文章不派生摘要：正文派生摘要等于未解锁泄露正文开头。
+    summary: encrypt.isEncrypted
+      ? givenSummary.slice(0, MAX_SUMMARY)
+      : (givenSummary ? givenSummary.slice(0, MAX_SUMMARY) : buildSummary('', rendered.contentHtml)),
     contentMd,
     contentHtml: rendered.contentHtml,
     tocJson: JSON.stringify(rendered.tocJson),
@@ -410,6 +467,9 @@ async function buildRow(payload, excludeId) {
     status,
     allowComment: data.allowComment === undefined ? 1 : (data.allowComment ? 1 : 0),
     storyInput,
+    isEncrypted: encrypt.isEncrypted,
+    passwordHash: encrypt.hash,
+    passwordPuzzle: encrypt.puzzle,
     tags: normalizeTags(data.tags)
   };
 }
@@ -443,7 +503,7 @@ async function adminList(query) {
   const [rows] = await db.query(
     `SELECT a.id, a.title, a.slug, a.url_key, a.published_at, a.status, a.cover_url,
             a.word_count, a.reading_minutes, a.view_count, a.like_count, a.comment_count,
-            a.updated_at, c.name AS category_name
+            a.updated_at, a.is_encrypted, c.name AS category_name
      ${FROM} ${clause} ORDER BY a.published_at DESC, a.id DESC LIMIT ? OFFSET ?`,
     params.concat([pageSize, (page - 1) * pageSize])
   );
@@ -463,7 +523,8 @@ async function adminList(query) {
       likeCount: Number(row.like_count) || 0,
       commentCount: Number(row.comment_count) || 0,
       publishedAt: db.toIso(row.published_at),
-      updatedAt: db.toIso(row.updated_at)
+      updatedAt: db.toIso(row.updated_at),
+      isEncrypted: Number(row.is_encrypted) === 1
     })),
     total,
     page,
@@ -476,8 +537,13 @@ async function adminList(query) {
 async function adminGet(id) {
   const articleId = Number(id) || 0;
   if (!articleId) throw errors.badRequest('文章 id 不合法');
+  // 为什么不用 a.*：哈希绝不能随后台详情接口下发，谜题与勾选态才需要回填。
   const [rows] = await db.query(
-    `SELECT a.*, c.name AS category_name, c.slug AS category_slug, sb.name AS story_book_name ${FROM} WHERE a.id = ? LIMIT 1`,
+    `SELECT a.id, a.title, a.slug, a.url_key, a.published_at, a.status, a.category_id,
+            a.summary, a.content_md, a.content_html, a.cover_url, a.allow_comment,
+            a.is_story, a.is_encrypted, a.password_puzzle, a.word_count, a.reading_minutes,
+            c.name AS category_name, c.slug AS category_slug, sb.name AS story_book_name
+     ${FROM} WHERE a.id = ? LIMIT 1`,
     [articleId]
   );
   if (!rows.length) throw errors.notFound('文章不存在');
@@ -499,6 +565,8 @@ async function adminGet(id) {
     allowComment: Number(row.allow_comment) === 1,
     isStory: Number(row.is_story) === 1,
     storyBook: row.story_book_name || '',
+    isEncrypted: Number(row.is_encrypted) === 1,
+    passwordPuzzle: row.password_puzzle || '',
     wordCount: Number(row.word_count) || 0,
     readingMinutes: Number(row.reading_minutes) || 1,
     tags: (tags.get(articleId) || []).map((tag) => tag.name)
@@ -514,12 +582,14 @@ async function create(payload) {
     const [result] = await conn.query(
       'INSERT INTO article (title, slug, url_key, published_at, category_id, summary, '
       + 'content_md, content_html, toc_json, word_count, reading_minutes, cover_url, '
-      + 'status, allow_comment, is_story, story_book_id, created_at, updated_at) '
-      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      + 'status, allow_comment, is_story, story_book_id, is_encrypted, read_password_hash, '
+      + 'password_puzzle, created_at, updated_at) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         row.title, row.slugValue, row.urlKey, row.publishedAt, row.categoryId, row.summary,
         row.contentMd, row.contentHtml, row.tocJson, row.wordCount, row.readingMinutes,
-        row.coverUrl, row.status, row.allowComment, row.storyInput ? 1 : 0, storyBookId, now, now
+        row.coverUrl, row.status, row.allowComment, row.storyInput ? 1 : 0, storyBookId,
+        row.isEncrypted ? 1 : 0, row.passwordHash, row.passwordPuzzle, now, now
       ]
     );
     const articleId = Number(result.insertId);
@@ -551,12 +621,13 @@ async function update(id, payload) {
       'UPDATE article SET title = ?, slug = ?, url_key = ?, published_at = ?, category_id = ?, '
       + 'summary = ?, content_md = ?, content_html = ?, toc_json = ?, word_count = ?, '
       + 'reading_minutes = ?, cover_url = ?, status = ?, allow_comment = ?, is_story = ?, '
-      + 'story_book_id = ?, updated_at = ? '
-      + 'WHERE id = ?',
+      + 'story_book_id = ?, is_encrypted = ?, read_password_hash = ?, password_puzzle = ?, '
+      + 'updated_at = ? WHERE id = ?',
       [
         row.title, row.slugValue, row.urlKey, row.publishedAt, row.categoryId, row.summary,
         row.contentMd, row.contentHtml, row.tocJson, row.wordCount, row.readingMinutes,
         row.coverUrl, row.status, row.allowComment, row.storyInput ? 1 : 0, storyBookId,
+        row.isEncrypted ? 1 : 0, row.passwordHash, row.passwordPuzzle,
         db.utcNow(), articleId
       ]
     );
@@ -576,7 +647,6 @@ async function update(id, payload) {
 async function remove(id) {
   const articleId = Number(id) || 0;
   if (!articleId) throw errors.badRequest('文章 id 不合法');
-  
   const [result] = await db.query('DELETE FROM article WHERE id = ?', [articleId]);
   if (!result.affectedRows) throw errors.notFound('文章不存在');
   await db.query("DELETE FROM comment WHERE target_type = 'article' AND target_id = ?", [articleId]);
@@ -591,7 +661,6 @@ module.exports = {
   findPublished,
   toSummary,
   likeLiteral,
-  
   adminList,
   adminGet,
   create,
@@ -599,5 +668,7 @@ module.exports = {
   remove,
   normalizeTags,
   uniqueUrlKey,
-  parseUtcDateTime
+  parseUtcDateTime,
+  // 为什么转发而非重复实现：AI 总结路由只判断解锁态，凭据规则必须只有一处真相。
+  isUnlocked: (req, id) => encryptedService.isUnlocked(req, id)
 };

@@ -85,6 +85,8 @@ function postsHtml(data, query) {
   const rows = (data.list || []).map((item) => (
     '<tr>'
     + `<td><a class="table-link" href="${escapeHtml(item.url)}">${escapeHtml(item.title)}</a>`
+    // 为什么只放一个无文字标记：列表不显示谜题与密码，避免后台也泄露线索。
+    + (item.isEncrypted ? '<span class="admin-lock" aria-label="加密文章" title="加密文章"></span>' : '')
     + `<div class="table-sub">${escapeHtml(item.slug)}</div></td>`
     + `<td>${statusTag(item.status)}</td>`
     + `<td class="num">${escapeHtml(item.category || '—')}</td>`

@@ -1836,3 +1836,322 @@ body[data-layout="login"] .floating { display: none; }
   .ai-summary-btn { transition: none; }
   .ai-summary__pulse { animation: none; }
 }
+
+/* ===== 加密文章专题：配色、纸纹与动效沿用 DESIGN_SPEC，与原型四屏一一对应。 ===== */
+.encrypted-view .crumb b { color: var(--rose-deep); font-weight: 400; }
+.encrypted-view .page-title .zh {
+  font-family: var(--font-zh-title);
+  font-size: 24px;
+  letter-spacing: .04em;
+}
+.encrypted-view .page-title .en { margin-left: 8px; }
+.encrypted-view .page-sub {
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lock-item {
+  display: grid;
+  grid-template-columns: 18px 66px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+  padding: 14px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  transition: transform var(--dur-hover) var(--ease-standard);
+}
+.lock-item:last-of-type { border-bottom: 0; }
+.lock-item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--rose-a10);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-hover) var(--ease-standard);
+}
+.lock-item:hover::after { opacity: 1; }
+.lock-item:hover { transform: translateY(-1px); }
+.lock-item > * { position: relative; z-index: 1; }
+
+/* 锁梁用伪元素画半圆，避免图标库或 emoji 破坏纸本文气质。 */
+.lock-ico {
+  width: 11px;
+  height: 9px;
+  margin-top: 5px;
+  border: 1px solid var(--rose-deep);
+  border-radius: 2px;
+  background: var(--rose-a16);
+  position: relative;
+  flex: none;
+}
+.lock-ico::before {
+  content: "";
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--rose-deep);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  left: 1px;
+  top: -7px;
+}
+
+.lock-date {
+  font: 10px var(--font-en);
+  letter-spacing: .08em;
+  color: var(--rose-deep);
+  padding-top: 4px;
+}
+.lock-main { min-width: 0; }
+.lock-title {
+  display: block;
+  font: 500 15px/1.6 var(--font-zh-title);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lock-puzzle {
+  display: block;
+  margin-top: 4px;
+  font: 11px/1.75 var(--font-zh-body);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.lock-puzzle em {
+  font-style: normal;
+  color: var(--rose-deep);
+  font: 10px var(--font-en);
+  letter-spacing: .08em;
+  margin-right: 6px;
+}
+.lock-hint {
+  align-self: center;
+  border: 1px solid var(--rose-pale);
+  color: var(--rose-deep);
+  font: 10px var(--font-zh-body);
+  padding: 4px 9px;
+  border-radius: 2px;
+  background: rgba(251, 248, 241, .65);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.lock-hint:hover { background: var(--white); color: var(--ink); }
+.list-tail {
+  font: 10px var(--font-en);
+  color: var(--ink-soft);
+  letter-spacing: .08em;
+  margin-top: 14px;
+  text-align: center;
+}
+
+/* 解锁弹窗：default / error / success 三态共用一张卡片，错误文案由 DOM 固定。 */
+.unlock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(45, 33, 27, .58);
+}
+.unlock-card {
+  width: min(560px, 100%);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 24px 26px 20px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--white);
+  box-shadow: 0 18px 50px rgba(45, 33, 27, .28);
+}
+.u-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.u-eyebrow {
+  display: block;
+  color: var(--gold);
+  font: 10px var(--font-en);
+  letter-spacing: .2em;
+}
+.u-title { margin: 4px 0 0; font: 500 20px/1.4 var(--font-zh-title); color: var(--ink); }
+.u-close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  font: 18px/1 var(--font-en);
+  cursor: pointer;
+  transition: transform var(--dur-hover) var(--ease-standard);
+}
+.u-close:hover { transform: rotate(90deg); }
+.u-sub {
+  margin: 14px 0 0;
+  font: 11px/1.5 var(--font-zh-body);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+.u-sub b { font-weight: 400; color: var(--rose-deep); }
+.puzzle-label {
+  display: block;
+  margin: 18px 0 7px;
+  font: 10px var(--font-en);
+  letter-spacing: .16em;
+  color: var(--gold);
+}
+.puzzle-quote {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--rose-a10);
+  border-left: 2px solid var(--rose);
+  font: 13px/1.85 var(--font-zh-title);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.unlock-card .pw-row { display: flex; gap: 8px; margin-top: 16px; }
+.unlock-card .pw-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  background: var(--paper-deep);
+  color: var(--ink);
+  font: 12px var(--font-zh-body);
+  outline: none;
+}
+.unlock-card .pw-input:focus { border-color: var(--rose); }
+.unlock-card .pw-toggle {
+  flex: 0 0 auto;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--rose-deep);
+  font: 11px var(--font-zh-body);
+  cursor: pointer;
+}
+.unlock-card .pw-toggle:hover { border-color: var(--rose); }
+.pw-error {
+  display: none;
+  margin: 7px 0 0;
+  font: 11px/1.6 var(--font-zh-body);
+  color: var(--rose-deep);
+}
+.unlock-card[data-state="error"] .pw-input { border-color: var(--rose-deep); }
+.unlock-card[data-state="error"] .pw-error { display: block; }
+.u-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.u-secondary {
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: 12px var(--font-zh-body);
+  cursor: pointer;
+  padding: 6px 0;
+}
+.u-secondary:hover { color: var(--rose-deep); }
+.u-primary {
+  padding: 8px 22px;
+  border: 1px solid var(--rose);
+  border-radius: 999px;
+  background: var(--rose);
+  color: var(--white);
+  font: 12px var(--font-zh-body);
+  cursor: pointer;
+  transition: transform var(--dur-hover) var(--ease-standard);
+}
+.u-primary:hover { transform: translateY(-1px); background: var(--rose-deep); border-color: var(--rose-deep); }
+.u-primary:disabled { opacity: .6; cursor: default; transform: none; }
+.u-success { display: none; margin-top: 18px; }
+.unlock-card[data-state="success"] .u-form { display: none; }
+.unlock-card[data-state="success"] .u-success { display: block; }
+.success-line {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  font: 13px/1.7 var(--font-zh-body);
+  color: var(--rose-deep);
+}
+.tick {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--rose-deep);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.tick::after {
+  content: "";
+  width: 5px;
+  height: 3px;
+  border-left: 1px solid var(--rose-deep);
+  border-bottom: 1px solid var(--rose-deep);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.unlocked-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--rose-pale);
+  background: rgba(251, 248, 241, .75);
+  padding: 11px 13px;
+  text-decoration: none;
+}
+.unlocked-item .lock-title { white-space: normal; }
+.unlocked-item .chip {
+  border: 1px solid var(--rose-pale);
+  color: var(--rose-deep);
+  font: 10px var(--font-zh-body);
+  padding: 3px 8px;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+/* 未解锁详情：只保留锁、标题、日期、谜题与解锁入口，不出现正文/目录/评论/浏览量。 */
+.encrypted-locked { padding: 30px 4px 48px; }
+.encrypted-locked .lock-ico { display: block; margin: 16px 0 18px; }
+.encrypted-locked .lock-date { padding-top: 0; }
+.encrypted-locked .lock-puzzle {
+  margin: 12px 0 22px;
+  max-width: 520px;
+  padding: 12px 14px;
+  background: var(--rose-a10);
+  border-left: 2px solid var(--rose);
+}
+.encrypted-locked .lock-hint { justify-self: start; padding: 7px 20px; }
+
+@media (max-width: 760px) {
+  .lock-item { grid-template-columns: 18px minmax(0, 1fr) auto; }
+  .lock-date { display: none; }
+}
+@media (max-width: 480px) {
+  .unlock-overlay { padding: 12px; }
+  .unlock-card { padding: 20px 18px 16px; max-height: 84vh; }
+  .u-title { font-size: 18px; }
+  .lock-item { gap: 8px; }
+  .lock-title { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock-item, .lock-item::after, .u-close, .u-primary { transition: none; }
+  .lock-item:hover, .u-primary:hover { transform: none; }
+}

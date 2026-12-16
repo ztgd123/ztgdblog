@@ -18,7 +18,7 @@ INSERT IGNORE INTO config (cfg_key, value, type) VALUES
   ('skills',          '["前端开发","纸品收藏","读书","摄影","胡思乱想"]',            'json'),
   ('contacts',        '[{"label":"GITHUB","url":"https://github.com/","text":"ZTGD"},{"label":"EMAIL","url":"mailto:hello@example.com","text":"hello@example.com"}]', 'json'),
   ('nowReading',      '{"title":"等待新的一本书","author":"——","cover":""}',         'json'),
-  ('specialLinks',    '[{"name":"游戏","url":"/topics/game"},{"name":"故事","url":"/topics/story"}]', 'json'),
+  ('specialLinks',    '[{"name":"游戏","url":"/topics/game"},{"name":"故事","url":"/topics/story"},{"name":"加密文章","url":"/topics/encrypted"}]', 'json'),
   ('notice',          '',                                                     'string'),
   ('rssUrl',          '/rss.xml',                                             'string'),
   ('githubUrl',       'https://github.com/',                                  'string'),

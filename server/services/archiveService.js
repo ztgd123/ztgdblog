@@ -5,16 +5,11 @@ const slug = require('../slug');
 const timezone = require('../../assets/js/timezone');
 
 
-
-
-
-
-
-
 async function build() {
   const [rows] = await db.query(
     'SELECT title, url_key, published_at FROM article '
-    + "WHERE status = 'published' ORDER BY published_at DESC, id DESC"
+    + "WHERE status = 'published' AND is_encrypted = 0 "
+    + 'ORDER BY published_at DESC, id DESC'
   );
 
   const years = new Map();
@@ -22,7 +17,6 @@ async function build() {
     const parts = timezone.beijingParts(db.toIso(row.published_at));
     if (!parts) continue;
     const year = String(parts.year);
-    
     const month = parts.month < 10 ? `0${parts.month}` : String(parts.month);
     const day = parts.day;
 
@@ -47,14 +41,10 @@ async function build() {
 }
 
 
-
-
-
-
 async function years() {
   const [rows] = await db.query(
     'SELECT YEAR(DATE_ADD(published_at, INTERVAL 8 HOUR)) AS year, COUNT(*) AS count FROM article '
-    + "WHERE status = 'published' "
+    + "WHERE status = 'published' AND is_encrypted = 0 "
     + 'GROUP BY YEAR(DATE_ADD(published_at, INTERVAL 8 HOUR)) ORDER BY year DESC'
   );
   return rows.map((row) => ({ year: Number(row.year), count: Number(row.count) }));

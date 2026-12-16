@@ -1,0 +1,201 @@
+classDiagram
+    %% ============ 数据模型 ============
+    class Article {
+        +BigInt id
+        +String title
+        +String urlKey
+        +String status
+        +Date publishedAt
+        +Boolean isStory
+        +Boolean isEncrypted
+        +String readPasswordHash
+        +String passwordPuzzle
+        +String summary
+        +String contentMd
+        +String contentHtml
+        +String tocJson
+        +String coverUrl
+        +Boolean allowComment
+    }
+
+    class EncryptedArticleDto {
+        +Number id
+        +String title
+        +String publishedAt
+        +String puzzle
+        +String url
+    }
+
+    class ArticleDetailDto {
+        +Number id
+        +String title
+        +String publishedAt
+        +Boolean isEncrypted
+        +Boolean unlocked
+        +String puzzle
+        +Boolean allowComment
+        +String contentHtml
+        +String contentMd
+        +String tocJson
+        +String summary
+        +String coverUrl
+        +Object neighbors
+    }
+
+    class UnlockCredential {
+        <<JWT in HttpOnly Cookie>>
+        +Number aid
+        +String typ
+        +Number iat
+        +Number exp
+    }
+
+    %% ============ 服务层 ============
+    class EncryptedService {
+        +normalizeEncryptFields(payload) Object
+        +hashPassword(plain) String
+        +verifyPassword(plain, hash) Boolean
+        +listPublished() EncryptedArticleDto[]
+        +signUnlock(articleId) String
+        +verifyUnlock(token, articleId) Boolean
+        +isUnlocked(req, articleId) Boolean
+        +credentialName(articleId) String
+        +unlock(articleId, plain, ipHash) Object
+        -publicDto(row) EncryptedArticleDto
+    }
+
+    class ArticleService {
+        +list(query) Object
+        +recent(limit) Object[]
+        +getByPath(y,m,d,slug,options) ArticleDetailDto
+        +neighbors(id, publishedAt) Object
+        +findPublished(urlKey) Object
+        +adminList(query) Object
+        +adminGet(id) Object
+        +create(payload) Object
+        +update(id, payload) Object
+        +remove(id) Object
+        -buildRow(payload, excludeId) Object
+        -toLockedDetail(row, tags, neighbors) ArticleDetailDto
+    }
+
+    class StoryService {
+        +normalizeStoryName(value) Object
+        +listBooks() Object[]
+    }
+
+    class ArchiveService {
+        +build() Object[]
+        +years() Object[]
+    }
+
+    class AiSummaryService {
+        +getSummary(articleId, unlocked) Object
+    }
+
+    class Ratelimit {
+        +allowView(ipHash, type, id) Object
+        +allowUnlock(ipHash, articleId) Boolean
+        +hit(key, windowMs, limit) Boolean
+        +cleanupMemory() Object
+    }
+
+    class AuthUtil {
+        +parseCookies(header) Object
+        +hashPassword(plain) String
+        +comparePassword(plain, hash) Boolean
+    }
+
+    %% ============ 路由层 ============
+    class EncryptedPublicRouter {
+        +GET_articles(req, res, next) void
+        +POST_unlock(req, res, next) void
+    }
+
+    class ArticlesPublicRouter {
+        +GET_by_path(req, res, next) void
+        +GET_recent(req, res, next) void
+    }
+
+    class AiSummaryRouter {
+        +GET_summary_id(req, res, next) void
+    }
+
+    class SiteConfigRouter {
+        +GET_config(req, res, next) void
+    }
+
+    class AdminArticleRoutes {
+        +requireAuth middleware
+        +GET_articles_id(req, res, next) void
+        +POST_articles(req, res, next) void
+        +PUT_articles_id(req, res, next) void
+    }
+
+    %% ============ 前端视图层 ============
+    class EncryptedTopicsView {
+        +render() String
+        +mount() void
+        +destroy() void
+        -rowHtml(item) String
+        -emptyHtml(message) String
+    }
+
+    class UnlockModal {
+        +openUnlockModal(options) Object
+        -stateHtml(state) String
+        -onSubmit() Promise
+        -bindClose() void
+        -destroy() void
+    }
+
+    class ArticleDetailView {
+        +render() String
+        +mount() void
+        +destroy() void
+        -lockedHtml(article) String
+        -onUnlocked() void
+    }
+
+    class EditorView {
+        +render() String
+        +mount() void
+        +destroy() void
+        -syncEncryptField() void
+        -save(status) void
+        -persistDraft() void
+        -restoreDraft(draft) void
+    }
+
+    class MenuComponent {
+        +buildColumns(state) void
+        %% 数据驱动 SPECIAL，本次零改动
+    }
+
+    %% ============ 关系 ============
+    Article --> Article : is_story / is_encrypted 可同时为真
+    EncryptedService --> Article : reads is_encrypted / hash / puzzle
+    EncryptedService --> AuthUtil : hashPassword / comparePassword
+    EncryptedService --> Ratelimit : allowUnlock
+    EncryptedService ..> UnlockCredential : signs / verifies (no password inside)
+    EncryptedService ..> EncryptedArticleDto : maps whitelist only
+    ArticleService --> EncryptedService : isUnlocked / normalizeEncryptFields
+    ArticleService --> StoryService : normalizeStoryName (unchanged)
+    ArticleService --> Article : explicit whitelist SELECT
+    ArticleService ..> ArticleDetailDto : locked or unlocked branch
+    ArticleService --> Ratelimit : unchanged view/like
+    ArchiveService --> Article : filters is_encrypted = 0
+    AiSummaryService --> EncryptedService : isUnlocked gate
+    SiteConfigRouter --> ArticleService : recent() filters encrypted
+    SiteConfigRouter --> MenuComponent : specialLinks via config (no code change)
+    EncryptedPublicRouter --> EncryptedService : list / unlock
+    ArticlesPublicRouter --> ArticleService : getByPath with unlock flag
+    AiSummaryRouter --> AiSummaryService : getSummary with unlock flag
+    AdminArticleRoutes --> ArticleService : adminGet / create / update
+    EncryptedTopicsView --> EncryptedPublicRouter : GET /api/encrypted/articles
+    EncryptedTopicsView --> UnlockModal : open on row click
+    ArticleDetailView --> ArticlesPublicRouter : GET /api/articles/by-path
+    ArticleDetailView --> UnlockModal : open when locked
+    ArticleDetailView --> EncryptedPublicRouter : POST /api/encrypted/unlock
+    EditorView --> AdminArticleRoutes : isEncrypted + readPassword + passwordPuzzle
+    MenuComponent ..> EncryptedTopicsView : SPECIAL 加密文章 -> /topics/encrypted

@@ -249,9 +249,18 @@ async function createSummary(articleId) {
   return { summary, cached: false, createdAt, model, hash };
 }
 
-async function getSummary(articleId) {
+async function getSummary(articleId, unlocked) {
   const id = Number(articleId) || 0;
   if (!id) throw errors.badRequest('文章 id 不合法');
+
+  const [articleRows] = await db.query(
+    "SELECT is_encrypted FROM article WHERE id = ? AND status = 'published' LIMIT 1",
+    [id]
+  );
+  // 为什么返回 404 而非 403：不区分「加密文章存在」与「文章不存在」，不泄露存在性。
+  if (articleRows.length && Number(articleRows[0].is_encrypted) === 1 && unlocked !== true) {
+    throw errors.notFound('文章不存在');
+  }
 
   const running = inflight.get(id);
   if (running) return running;
