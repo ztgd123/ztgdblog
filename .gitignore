@@ -8,7 +8,6 @@ deliverables/
 .diff_prev/
 node_modules/
 logs/
-scripts/
 *.log
 npm-debug.log*
 pnpm-debug.log*
