@@ -287,10 +287,17 @@ export default function createAlbums(context) {
     }
   }
 
+  const thumbLimit = 31;
+  let thumbStart = 0;
+  let activeThumb = null;
+
   function buildThumbs(album) {
     if (!els || !els.thumbs) return;
-    els.thumbs.innerHTML = '';
-    album.items.forEach((item, i) => {
+    thumbStart = Math.max(0, Math.min(state.index - Math.floor(thumbLimit / 2), album.items.length - thumbLimit));
+    activeThumb = null;
+    const fragment = document.createDocumentFragment();
+    album.items.slice(thumbStart, thumbStart + thumbLimit).forEach((item, offset) => {
+      const i = thumbStart + offset;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'album-thumb';
@@ -310,8 +317,9 @@ export default function createAlbums(context) {
 
       button.appendChild(img);
       button.addEventListener('click', () => jumpTo(i));
-      els.thumbs.appendChild(button);
+      fragment.appendChild(button);
     });
+    els.thumbs.replaceChildren(fragment);
     els.thumbs.hidden = album.items.length === 0;
   }
 
@@ -381,14 +389,19 @@ export default function createAlbums(context) {
     if (els.count) els.count.textContent = `${pad2(state.index + 1)} / ${pad2(len)}`;
 
     if (els.thumbs) {
-      Array.prototype.forEach.call(els.thumbs.children, (el, i) => {
-        const active = i === state.index;
-        el.classList.toggle('is-active', active);
-        if (active) el.setAttribute('aria-current', 'true');
-        else el.removeAttribute('aria-current');
-      });
-      const activeEl = els.thumbs.children[state.index];
+      const end = thumbStart + els.thumbs.children.length;
+      if ((thumbStart > 0 && state.index <= thumbStart + 3) || (end < len && state.index >= end - 4)) {
+        buildThumbs(album);
+      }
+      if (activeThumb) {
+        activeThumb.classList.remove('is-active');
+        activeThumb.removeAttribute('aria-current');
+      }
+      const activeEl = els.thumbs.children[state.index - thumbStart];
       if (activeEl) {
+        activeThumb = activeEl;
+        activeEl.classList.add('is-active');
+        activeEl.setAttribute('aria-current', 'true');
         const left = activeEl.offsetLeft - (els.thumbs.clientWidth - activeEl.offsetWidth) / 2;
         const target = Math.max(0, left);
         if (typeof els.thumbs.scrollTo === 'function') {

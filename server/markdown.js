@@ -104,12 +104,13 @@ function createIdAllocator() {
   return function allocate(base, fallbackPrefix) {
     const root = base || `${fallbackPrefix}-1`;
     let id = root;
-    let n = 2;
+    let n = used[root] || 2;
     while (used[id]) {
       id = `${root}-${n}`;
       n += 1;
     }
-    used[id] = true;
+    used[id] = 2;
+    used[root] = n;
     return id;
   };
 }
@@ -133,7 +134,8 @@ function render(md) {
     const id = allocate(slugifyHeading(plain), 'section');
     toc.push({ id, text: plain, level: numericLevel });
     
-    return `<h${level} id="${escapeAttr(id)}" data-toc-id="${escapeAttr(id)}">${text}</h${level}>\n`;
+    const escaped = escapeAttr(id);
+    return `<h${level} id="${escaped}" data-toc-id="${escaped}">${text}</h${level}>\n`;
   };
 
   const rawHtml = marked.parse(String(md || ''), { renderer });

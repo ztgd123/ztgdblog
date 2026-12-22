@@ -1,4 +1,5 @@
 
+import { pagerHtml, bindPager } from '../pagination.js';
 import api from '../api.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 import MotionKit from '../motion.js';
@@ -26,7 +27,6 @@ export default function createArticles(context) {
   try { slug = decodeURIComponent(rawSlug); } catch (err) { slug = rawSlug; }
 
   const state = {
-    page: 1,
     pageData: null,
     categories: [],
     title: isCategory ? 'CATEGORY' : (isTag ? 'TAG' : 'ARTICLES'),
@@ -34,11 +34,13 @@ export default function createArticles(context) {
   };
   let cleanups = [];
 
-  async function fetchPage() {
-    const query = { page: state.page, pageSize: 10 };
+  let disposeRows = null;
+
+  function fetchPage(page, signal) {
+    const query = { page, pageSize: 10 };
     if (isCategory) query.categorySlug = slug;
     if (isTag) query.tagSlug = slug;
-    state.pageData = await api.get('/api/articles', query);
+    return api.get('/api/articles', query, signal);
   }
 
   function chipsHtml() {
@@ -49,28 +51,19 @@ export default function createArticles(context) {
     )).join('');
   }
 
-  function pagerHtml() {
-    const p = state.pageData;
-    if (p.pages <= 1) return '';
-    let html = '<div class="pager">';
-    for (let i = 1; i <= p.pages; i += 1) {
-      html += `<button type="button" class="chip${i === p.page ? ' is-active' : ''}" data-page="${i}">${i}</button>`;
-    }
-    if (p.page < p.pages) html += `<button type="button" class="chip" data-page="${p.page + 1}">›</button>`;
-    return `${html}</div>`;
-  }
-
   function paint() {
     const host = document.getElementById('articleList');
     if (!host || state.destroyed) return;
     host.innerHTML = state.pageData.list.map(card).join('') || '<p class="muted">这里还没有笔记。</p>';
-    document.getElementById('articlePager').innerHTML = pagerHtml();
-    MotionKit.observeList(host.querySelectorAll('.post'), { batch: 8, step: 70 });
+    document.getElementById('articlePager').innerHTML = pagerHtml(state.pageData);
+    if (disposeRows) disposeRows();
+    disposeRows = MotionKit.observeList(host.querySelectorAll('.post'), { batch: 8, step: 70 });
   }
 
   return {
     async render() {
-      const [config] = await Promise.all([api.get('/api/site/config'), fetchPage()]);
+      const [config, data] = await Promise.all([api.get('/api/site/config'), fetchPage(1)]);
+      state.pageData = data;
       state.categories = config.categories || [];
       const label = isCategory
         ? (state.categories.find((c) => c.slug === slug) || {}).name || slug
@@ -94,27 +87,16 @@ export default function createArticles(context) {
         if (!target) rawNavigate('/articles');
         else rawNavigate(`/category/${encodeURIComponent(target)}`);
       };
-      const onPage = (event) => {
-        const btn = event.target.closest ? event.target.closest('[data-page]') : null;
-        if (!btn) return;
-        state.page = Number(btn.getAttribute('data-page')) || 1;
-        fetchPage().then(() => {
-          paint();
-          MotionKit.stagger(document.querySelectorAll('#articleList .post'), { step: 70 });
-        });
-      };
       if (filters) {
         filters.addEventListener('click', onFilter);
         cleanups.push(() => filters.removeEventListener('click', onFilter));
       }
-      if (pagerHost) {
-        pagerHost.addEventListener('click', onPage);
-        cleanups.push(() => pagerHost.removeEventListener('click', onPage));
-      }
+      if (pagerHost) cleanups.push(bindPager(pagerHost, state, fetchPage, paint));
       paint();
     },
     destroy() {
       state.destroyed = true;
+      if (disposeRows) disposeRows();
       cleanups.forEach((fn) => fn());
       cleanups = [];
     }

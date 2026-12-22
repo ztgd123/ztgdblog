@@ -1,6 +1,6 @@
 
 import api from '../api.js';
-import { debounce, escapeHtml } from '../dom.js';
+import { escapeHtml } from '../dom.js';
 import { icon } from '../icons.js';
 
 let panel = null;
@@ -30,17 +30,36 @@ function render(data) {
   results.innerHTML = articles.concat(notes, tags).join('');
 }
 
-const doSearch = debounce(async () => {
-  if (!input || !input.value.trim()) {
-    render(null);
+let timer = null;
+let controller = null;
+
+function cancelSearch() {
+  clearTimeout(timer);
+  if (controller) controller.abort();
+  controller = null;
+}
+
+function doSearch(event) {
+  cancelSearch();
+  const q = input.value.trim();
+  if (!q || event.isComposing) {
+    results.textContent = '';
     return;
   }
-  try {
-    render(await api.get('/api/search', { q: input.value.trim() }));
-  } catch (err) {
-    if (results) results.innerHTML = `<div class="search-empty">${escapeHtml(err.message)}</div>`;
-  }
-}, 180);
+  results.textContent = '搜索中…';
+  timer = setTimeout(async () => {
+    const task = new AbortController();
+    controller = task;
+    try {
+      const data = await api.get('/api/search', { q }, task.signal);
+      if (!task.signal.aborted) render(data);
+    } catch (err) {
+      if (!task.signal.aborted) results.textContent = err.message;
+    } finally {
+      if (controller === task) controller = null;
+    }
+  }, 180);
+}
 
 function open() {
   if (!panel || isOpen) return;
@@ -49,13 +68,14 @@ function open() {
   panel.setAttribute('aria-hidden', 'false');
   if (input) {
     input.value = '';
-    setTimeout(() => input.focus(), 40);
+    timer = setTimeout(() => input.focus(), 40);
   }
   render(null);
 }
 
 function close() {
   if (!panel || !isOpen) return;
+  cancelSearch();
   isOpen = false;
   panel.classList.remove('is-open');
   panel.setAttribute('aria-hidden', 'true');
@@ -67,14 +87,17 @@ export function initSearchPanel() {
   input = document.getElementById('searchInput');
   results = document.getElementById('searchResults');
   trigger = document.getElementById('searchTrigger');
-  if (!panel || !trigger) return;
+  if (!panel || !trigger || !results) return;
 
   if (trigger && !trigger.innerHTML.trim()) trigger.innerHTML = icon('search', 18);
   trigger.addEventListener('click', open);
 
   const closeBtn = document.getElementById('searchClose');
   if (closeBtn) closeBtn.addEventListener('click', close);
-  if (input) input.addEventListener('input', doSearch);
+  if (input) {
+    input.addEventListener('input', doSearch);
+    input.addEventListener('compositionend', doSearch);
+  }
 
   panel.addEventListener('click', (event) => {
     if (event.target === panel) close();
@@ -84,7 +107,8 @@ export function initSearchPanel() {
     if (event.key === 'Escape' && isOpen) close();
 
     // 为什么预览层打开时禁用 /：预览层 z-index 1300 在最上层，此时打开搜索面板会被盖住还会抢焦点。
-    if (event.key === '/' && !isOpen && document.activeElement !== input
+    if (event.key === '/' && !isOpen && !event.isComposing && !event.ctrlKey && !event.metaKey && !event.altKey
+      && !document.activeElement?.matches('input, textarea, select') && !document.activeElement?.isContentEditable
       && !document.querySelector('.img-preview.is-open')) {
       event.preventDefault();
       open();

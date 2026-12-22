@@ -75,7 +75,11 @@ function loadArchive() {
   return api.get('/api/archive/years').catch(() => null);
 }
 
-export default function createHome() {
+export function loadHomeStats() {
+  return [loadArticles(), loadNotes(), loadArchive()];
+}
+
+export default function createHome(initialStats) {
   const state = { destroyed: false };
   let cleanups = [];
 
@@ -83,9 +87,7 @@ export default function createHome() {
     async render() {
       const [config, articleData, noteRows, yearRows] = await Promise.all([
         loadConfig(),
-        loadArticles(),
-        loadNotes(),
-        loadArchive()
+        ...(initialStats || loadHomeStats())
       ]);
 
       const site = (config && config.site) || {};

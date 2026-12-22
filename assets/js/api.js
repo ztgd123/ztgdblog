@@ -40,14 +40,22 @@ export async function request(path, options) {
   return payload.data;
 }
 
-export function get(path, params) {
+let siteRequest = null;
+
+export function get(path, params, signal) {
+  if (path === '/api/site/config' && !params && !signal) {
+    if (!siteRequest) {
+      siteRequest = request(path, { method: 'GET' }).finally(() => { siteRequest = null; });
+    }
+    return siteRequest;
+  }
   const query = params
     ? `?${Object.keys(params)
       .filter((key) => params[key] !== undefined && params[key] !== null && params[key] !== '')
       .map((key) => `${encodeURIComponent(key)}=${encodeURIComponent(params[key])}`)
       .join('&')}`
     : '';
-  return request(`${path}${query}`, { method: 'GET' });
+  return request(`${path}${query}`, { method: 'GET', signal });
 }
 
 export function post(path, body) {

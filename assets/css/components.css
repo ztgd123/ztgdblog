@@ -450,7 +450,7 @@
 .post .meta .chip { font-family: var(--font-zh-body); }
 
 
-.pager { display: flex; gap: 6px; justify-content: center; margin: 24px 0 8px; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; margin: 24px 0 8px; }
 .pager .chip { min-width: 26px; justify-content: center; }
 
 
@@ -2300,7 +2300,7 @@ body.album-locked { overflow: hidden; }
 
 /* ---------- 顶栏 ---------- */
 .album-topbar {
-  max-width: 1180px;
+  max-width: 1040px;
   margin: 0 auto;
   padding: 22px 32px;
   display: flex;
@@ -2350,9 +2350,9 @@ body.album-locked { overflow: hidden; }
 
 /* ---------- 页头 intro ---------- */
 .album-intro {
-  max-width: 1180px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 46px 32px 22px;
+  padding: 34px 32px 16px;
 }
 .album-intro__kicker {
   margin: 0 0 12px;
@@ -2363,7 +2363,7 @@ body.album-locked { overflow: hidden; }
 .album-intro__title {
   margin: 0;
   font-family: var(--font-zh-title);
-  font-size: clamp(38px, 5vw, 58px);
+  font-size: clamp(32px, 4.4vw, 48px);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: .1em;
@@ -2381,13 +2381,13 @@ body.album-locked { overflow: hidden; }
 /* ---------- 相册墙（12 列错落拼贴） ---------- */
 .album-wall {
   position: relative;
-  max-width: 1180px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 10px 32px 96px;
+  padding: 8px 32px 72px;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
-  column-gap: 26px;
-  row-gap: 46px;
+  column-gap: 22px;
+  row-gap: 34px;
   align-items: start;
 }
 
@@ -2472,11 +2472,11 @@ body.album-locked { overflow: hidden; }
 }
 .album-card:hover .album-card__photo img { transform: scale(1.045); }
 
-.album-card__meta { padding: 15px 6px 18px; }
+.album-card__meta { padding: 12px 5px 14px; }
 .album-card__title {
   margin: 0;
   font-family: var(--font-zh-title);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: .08em;
@@ -2484,8 +2484,8 @@ body.album-locked { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .album-card__desc {
-  margin: 7px 0 0;
-  font-size: 13px;
+  margin: 6px 0 0;
+  font-size: 12px;
   line-height: 1.75;
   letter-spacing: .03em;
   color: var(--ink-soft);
@@ -2736,13 +2736,13 @@ body.album-locked { overflow: hidden; }
   display: block;
   width: auto;
   height: auto;
-  max-width: min(78vw, 1000px);
-  max-height: 56vh;
+  max-width: min(72vw, 900px);
+  max-height: 51vh;
 }
 .album-viewer__error {
   margin: 0;
   padding: 48px 32px;
-  max-width: min(78vw, 1000px);
+  max-width: min(72vw, 900px);
   font-size: 13px;
   letter-spacing: .06em;
   color: var(--rose-pale);
@@ -2830,8 +2830,8 @@ body.album-locked { overflow: hidden; }
 .album-thumb {
   position: relative;
   flex: none;
-  width: 66px;
-  height: 46px;
+  width: 58px;
+  height: 40px;
   padding: 0;
   border: 2px solid transparent;
   border-radius: 2px;
@@ -2865,9 +2865,9 @@ body.album-locked { overflow: hidden; }
   .album-wall {
     display: flex;
     flex-direction: column;
-    gap: 54px;
-    max-width: 560px;
-    padding: 6px 24px 76px;
+    gap: 42px;
+    max-width: 500px;
+    padding: 6px 28px 58px;
   }
   .album-card {
     width: 100%;
@@ -2897,7 +2897,7 @@ body.album-locked { overflow: hidden; }
   .album-note--left { width: 88%; align-self: flex-start; --rot: -1.2deg; }
   .album-note--right { width: 72%; align-self: flex-end; --rot: 1.4deg; }
   .album-topbar { padding: 16px 20px; }
-  .album-intro { padding: 30px 24px 18px; }
+  .album-intro { padding: 24px 24px 14px; }
   .album-topnav a { margin-left: 14px; font-size: 12px; }
   .album-brand span { display: none; }
   .album-error { padding: 28px 18px; }

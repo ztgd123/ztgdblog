@@ -1,6 +1,8 @@
 
 import api from '../../api.js';
-import { PLATFORMS } from '../../gamePlatforms.js';
+import { albumsHtml, bindAlbums } from './albums.js';
+import { pageWindow } from '../../pagination.js';
+import { emptyRow, statusTag } from './table.js';
 import {
   escapeHtml, qs, qsa, formatMonthDay
 } from '../../dom.js';
@@ -41,37 +43,11 @@ function pageNav(base, query, data) {
   });
   const prefix = keep.length ? `${base}?${keep.join('&')}&page=` : `${base}?page=`;
 
-  const items = [];
-  for (let p = 1; p <= data.pages; p += 1) {
-
-    const far = data.pages > 9 && Math.abs(p - data.page) > 2 && p !== 1 && p !== data.pages;
-    if (far) {
-      if (p === 2 || p === data.pages - 1) items.push('<span class="pg-gap">…</span>');
-      continue;
-    }
-    items.push(`<a class="pg${p === data.page ? ' is-active' : ''}" href="${prefix}${p}" data-link>${p}</a>`);
-  }
+  const items = pageWindow(data.page, data.pages).map((p) => p === null
+    ? '<span class="pg-gap">…</span>'
+    : `<a class="pg${p === data.page ? ' is-active' : ''}" href="${prefix}${p}" data-link>${p}</a>`);
   return `<nav class="pager" aria-label="分页">${items.join('')}</nav>`;
 }
-
-function emptyRow(colspan, text) {
-  return `<tr><td class="table-empty" colspan="${colspan}">${escapeHtml(text)}</td></tr>`;
-}
-
-function statusTag(status) {
-  const map = {
-    published: ['已发布', 'ok'],
-    draft: ['草稿', 'muted'],
-    pending: ['待审核', 'warn'],
-    approved: ['已通过', 'ok'],
-    rejected: ['已拒绝', 'bad'],
-    spam: ['垃圾', 'bad']
-  };
-  const pair = map[status] || [status, 'muted'];
-  return `<span class="tag tag--${pair[1]}">${escapeHtml(pair[0])}</span>`;
-}
-
-
 
 async function loadPosts(query) {
   return api.get('/api/admin/articles', {
@@ -144,7 +120,7 @@ function noteRowsHtml(data) {
   return rows || emptyRow(3, '还没有说说，点上方按钮从 Memos 同步');
 }
 
-function notesHtml(data) {
+function notesHtml(data, query) {
   return '<div class="admin-head">'
     + '<div><div class="en-label">NOTES</div><h1 class="admin-h1">说说管理</h1></div>'
     + '</div>'
@@ -163,7 +139,7 @@ function notesHtml(data) {
     + '<thead><tr><th>内容</th><th>状态</th><th>日期</th></tr></thead>'
     + `<tbody id="notesTbody">${noteRowsHtml(data)}</tbody>`
     + '</table></div>'
-    + pageNav('/admin/notes', {}, data);
+    + `<div id="notesPager">${pageNav('/admin/notes', query, data)}</div>`;
 }
 
 async function loadComments(query) {
@@ -279,462 +255,10 @@ function taxonomyHtml(data) {
 
 
 
-async function loadLinks() {
-  return api.get('/api/admin/links');
-}
-
-function linkStatusTag(status) {
-  if (status === 'active') return statusTag('published');
-  if (status === 'pending') return statusTag('pending');
-  if (status === 'rejected') return statusTag('rejected');
-  return statusTag('draft');
-}
-
-function linksHtml(data) {
-  const list = data.list || [];
-  const pending = list.filter((item) => item.status === 'pending').length;
-  const rows = list.map((item) => {
-    const review = item.status === 'pending'
-      ? `<button class="op" type="button" data-review-link="${item.id}" data-review-status="active">通过</button>`
-        + `<button class="op op--danger" type="button" data-review-link="${item.id}" data-review-status="rejected">拒绝</button>`
-      : item.status === 'active'
-        ? `<button class="op" type="button" data-review-link="${item.id}" data-review-status="hidden">隐藏</button>`
-        : `<button class="op" type="button" data-review-link="${item.id}" data-review-status="active">恢复</button>`;
-    return '<tr>'
-      + `<td>${escapeHtml(item.name)}</td>`
-      + `<td><a class="table-link" href="${escapeHtml(item.url)}" target="_blank" `
-      + `rel="noopener noreferrer">${escapeHtml(item.url)}</a></td>`
-      + `<td>${item.rssUrl ? `<a class="table-link" href="${escapeHtml(item.rssUrl)}" target="_blank" `
-        + `rel="noopener noreferrer">${escapeHtml(item.rssUrl)}</a>` : '—'}</td>`
-      + `<td>${linkStatusTag(item.status)}</td>`
-      + '<td class="ops">'
-      + review
-      + `<button class="op" type="button" data-edit-link="${item.id}" data-name="${escapeHtml(item.name)}" `
-      + `data-url="${escapeHtml(item.url)}" data-description="${escapeHtml(item.description || '')}" `
-      + `data-logo-text="${escapeHtml(item.logoText || '')}" data-logo-url="${escapeHtml(item.logoUrl || '')}" `
-      + `data-rss-url="${escapeHtml(item.rssUrl || '')}" `
-      + `data-max-posts="${item.maxPosts === undefined ? 5 : item.maxPosts}" `
-      + `data-sort="${item.sortOrder || 0}" data-status="${item.status}">改</button>`
-      + `<button class="op op--danger" type="button" data-del-link="${item.id}">删</button>`
-      + '</td>'
-      + '</tr>';
-  }).join('');
-
-  return '<div class="admin-head">'
-    + '<div><div class="en-label">LINKS</div><h1 class="admin-h1">友链管理</h1></div>'
-    + '</div>'
-    + `<p class="panel__desc">待审核 ${pending} 条；通过后才会在前台 LINKS 页显示，拒绝与隐藏都不公开。</p>`
-    + '<section class="panel">'
-    + '<div class="panel__head"><h2 class="panel__title" id="linkFormTitle">新增友链</h2></div>'
-    + '<form class="inline-form" id="linkForm">'
-    + '<input type="hidden" id="linkId" value="">'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>名称</span><input type="text" id="linkName" maxlength="64" required></label>'
-    + '<label class="side-field"><span>地址</span><input type="url" id="linkUrl" maxlength="500" '
-    + 'placeholder="https://" required></label>'
-    + '</div>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>描述</span><input type="text" id="linkDesc" maxlength="255"></label>'
-    + '<label class="side-field"><span>字标（最多 2 字）</span><input type="text" id="linkLogoText" '
-    + 'maxlength="8"></label>'
-    + '</div>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>Logo 地址</span><input type="url" id="linkLogoUrl" maxlength="500" '
-    + 'placeholder="https://"></label>'
-    + '<label class="side-field"><span>RSS 地址</span><input type="url" id="linkRssUrl" maxlength="500" '
-    + 'placeholder="https://"></label>'
-    + '</div>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>排序</span><input type="number" id="linkSort" value="0"></label>'
-    + '<label class="side-field"><span>朋友圈条数（0–50）</span><input type="number" id="linkMaxPosts" '
-    + 'min="0" max="50" step="1" value="5"></label>'
-    + '</div>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>状态</span><select id="linkStatus">'
-    + '<option value="active">显示</option><option value="pending">待审核</option>'
-    + '<option value="hidden">隐藏</option><option value="rejected">拒绝</option></select></label>'
-    + '</div>'
-    + '<div class="inline-form__actions">'
-    + '<button class="btn-primary" type="submit">保存友链</button>'
-    + '<button class="btn-ghost" type="button" id="linkReset">清空</button>'
-    + '</div>'
-    + '</form>'
-    + '</section>'
-    + '<div class="table-wrap"><table class="admin-table">'
-    + '<thead><tr><th>名称</th><th>地址</th><th>RSS</th><th>状态</th><th>操作</th></tr></thead>'
-    + `<tbody>${rows || emptyRow(5, '还没有友链')}</tbody>`
-    + '</table></div>';
-}
-
-
-
-
-
-async function loadGames() {
-  return api.get('/api/admin/games');
-}
-
-async function loadFootprints() {
-  return api.get('/api/admin/footprints');
-}
-
 async function loadAlbums() {
   return api.get('/api/admin/albums');
 }
 
-async function loadBooks() {
-  return api.get('/api/admin/books');
-}
-
-function footprintsHtml(data) {
-  const list = (data && data.list) || [];
-  const cats = Array.isArray(data && data.categories) ? data.categories : [];
-  const rows = list.map((item) => {
-    const photos = Array.isArray(item.photos) ? item.photos : [];
-    const thumb = photos.length
-      ? `<img class="footprint-photo-thumb" src="${escapeHtml(photos[0])}" alt="" loading="lazy">`
-      : '—';
-    return '<tr>'
-      + `<td><b>${escapeHtml(item.placeName)}</b></td>`
-      + `<td>${escapeHtml(item.visitMonth || item.visitDate)}</td>`
-      + `<td>${escapeHtml(item.city || '—')}</td>`
-      + `<td>${escapeHtml(item.category || '—')}</td>`
-      + `<td>${thumb}</td>`
-      + '<td class="ops">'
-      + `<button class="op" type="button" data-edit-footprint="${item.id}">改</button>`
-      + `<button class="op op--danger" type="button" data-del-footprint="${item.id}">删</button>`
-      + '</td>'
-      + '</tr>';
-  }).join('');
-  const options = ['<option value="">未分类</option>'].concat(cats.map((cat) => (
-    `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`
-  ))).join('');
-
-  return '<div class="admin-head">'
-    + '<div><div class="en-label">FOOTPRINTS</div><h1 class="admin-h1">足迹管理</h1></div>'
-    + '</div>'
-    + '<p class="panel__desc">足迹用于地图打点展示。经纬度请填天地图或 WGS84 坐标，不要用高德/腾讯的 GCJ-02 坐标，否则点位会偏移。</p>'
-    + '<section class="panel">'
-    + '<div class="panel__head"><h2 class="panel__title" id="footprintFormTitle">新增足迹</h2></div>'
-    + '<form class="inline-form" id="footprintForm">'
-    + '<input type="hidden" id="footprintId" value="">'
-    + '<input type="hidden" id="footprintPhotos" value="">'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>地点名</span>'
-    + '<input type="text" id="footprintPlace" maxlength="200" required placeholder="例：西安城墙"></label>'
-    + '<label class="side-field"><span>时间</span>'
-    + '<input type="date" id="footprintDate" required></label>'
-    + '</div>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>城市</span>'
-    + '<input type="text" id="footprintCity" maxlength="100" placeholder="例：西安"></label>'
-    + '<label class="side-field"><span>分类</span>'
-    + `<select id="footprintCategory">${options}</select></label>`
-    + '</div>'
-    + '<div class="side-field"><span>照片（最多 12 张）</span><span class="footprint-photo-row">'
-    + '<input type="file" id="footprintFile" class="file-hidden" accept=".jpg,.jpeg,.png,.webp,.gif" multiple>'
-    + '<button class="btn-ghost" type="button" id="footprintUpload">上传照片</button>'
-    + '</span></div>'
-    + '<div class="footprint-photo-preview" id="footprintPreview"></div>'
-    + '<label class="side-field"><span>去的原因</span>'
-    + '<textarea id="footprintReason" rows="3" maxlength="2000" placeholder="当时为什么去这里"></textarea></label>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>纬度（-90~90）</span>'
-    + '<input type="number" id="footprintLat" step="0.0000001" min="-90" max="90" required></label>'
-    + '<label class="side-field"><span>经度（-180~180）</span>'
-    + '<input type="number" id="footprintLng" step="0.0000001" min="-180" max="180" required></label>'
-    + '</div>'
-    + '<label class="side-field"><span>排序（小在前）</span>'
-    + '<input type="number" id="footprintOrder" value="0" min="-9999" max="9999"></label>'
-    + '<div class="inline-form__actions">'
-    + '<button class="btn-primary" type="submit">保存足迹</button>'
-    + '<button class="btn-ghost" type="button" id="footprintReset">清空</button>'
-    + '</div>'
-    + '</form>'
-    + '</section>'
-    + '<div class="table-wrap"><table class="admin-table">'
-    + '<thead><tr><th>地点名</th><th>时间</th><th>城市</th><th>分类</th><th>照片</th><th>操作</th></tr></thead>'
-    + `<tbody>${rows || emptyRow(6, '还没有足迹记录')}</tbody>`
-    + '</table></div>';
-}
-
-function booksHtml(data) {
-  const list = (data && data.list) || [];
-  const rows = list.map((item) => {
-    const articles = Array.isArray(item.articles) ? item.articles : [];
-    const links = articles.map((article) => (
-      `<a class="table-link" href="${escapeHtml(article.url)}" target="_blank" rel="noopener noreferrer">`
-      + `${escapeHtml(article.title)}</a>`
-    )).join('');
-    const douban = item.doubanUrl
-      ? `<a class="table-link" href="${escapeHtml(item.doubanUrl)}" target="_blank" `
-        + 'rel="noopener noreferrer">访问</a>'
-      : '—';
-    const isFavorite = Boolean(item.isFavorite);
-    const favoriteTag = isFavorite ? '<span class="tag tag--ok">本年最爱</span>' : '—';
-    const favoriteLabel = isFavorite ? '取消最爱' : '设为最爱';
-    return '<tr>'
-      + `<td><b>${escapeHtml(item.title)}</b></td>`
-      + `<td>${escapeHtml(item.author)}</td>`
-      + `<td class="num">${escapeHtml(item.finishDate)}</td>`
-      + `<td>${douban}</td>`
-      + `<td>${favoriteTag}</td>`
-      + `<td class="note-cell">${links}</td>`
-      + '<td class="ops">'
-      + `<button class="op" type="button" data-fav-book="${escapeHtml(item.id)}" `
-      + `data-favorite="${isFavorite ? '1' : '0'}">${favoriteLabel}</button>`
-      + `<button class="op" type="button" data-edit-book="${item.id}">改</button>`
-      + `<button class="op op--danger" type="button" data-del-book="${item.id}">删</button>`
-      + '</td>'
-      + '</tr>';
-  }).join('');
-
-  return '<div class="admin-head">'
-    + '<div><div class="en-label">BOOKS</div><h1 class="admin-h1">书籍管理</h1></div>'
-    + '</div>'
-    + '<p class="panel__desc">书籍用于前台 SPECIAL · READING，按结束阅读时间分年展示。'
-    + '关联文章通过标题搜索选择，可绑定多篇；只有已发布的文章会在前台显示链接。'
-    + '每年最多设一本最爱，只能从同一年的书里选；该年只有一本时前台会自动默认它。</p>'
-    + '<section class="panel">'
-    + '<div class="panel__head"><h2 class="panel__title" id="bookFormTitle">新增书籍</h2></div>'
-    + '<form class="inline-form" id="bookForm">'
-    + '<input type="hidden" id="bookId" value="">'
-    + '<input type="hidden" id="bookArticleIds" value="[]">'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>书名</span>'
-    + '<input type="text" id="bookTitle" maxlength="200" required placeholder="填写书名"></label>'
-    + '<label class="side-field"><span>作者</span>'
-    + '<input type="text" id="bookAuthor" maxlength="200" required placeholder="填写作者"></label>'
-    + '</div>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>结束阅读时间</span>'
-    + '<input type="date" id="bookFinishDate" required></label>'
-    + '<label class="side-field"><span>豆瓣链接</span>'
-    + '<input type="url" id="bookDoubanUrl" maxlength="500" placeholder="https://book.douban.com/..."></label>'
-    + '</div>'
-    + '<div class="side-field"><span>关联文章（可选，可多篇）</span>'
-    + '<div class="book-article-search">'
-    + '<input type="search" id="bookArticleQuery" maxlength="100" placeholder="输入文章标题搜索">'
-    + '<button class="btn-ghost" type="button" id="bookArticleSearch">搜索文章</button>'
-    + '</div>'
-    + '<div class="book-article-results" id="bookArticleResults"></div>'
-    + '<div class="book-article-selected" id="bookArticleSelected"></div>'
-    + '</div>'
-    + '<div class="inline-form__actions">'
-    + '<button class="btn-primary" type="submit">保存书籍</button>'
-    + '<button class="btn-ghost" type="button" id="bookReset">清空</button>'
-    + '</div>'
-    + '</form>'
-    + '</section>'
-    + '<div class="table-wrap" id="booksTableWrap"><table class="admin-table">'
-    + '<thead><tr><th>书名</th><th>作者</th><th>结束阅读时间</th><th>豆瓣链接</th>'
-    + '<th>最爱</th><th>相关文章</th><th>操作</th></tr></thead>'
-    + `<tbody>${rows || emptyRow(7, '还没有书籍记录')}</tbody>`
-    + '</table></div>';
-}
-
-const ALBUM_DEFAULT_COVER = 'https://cdn.jsdelivr.net/gh/ztgd123/picx-images-hosting@main/default/ztgd-default.6c3f00.webp';
-
-function isHttpUrl(value) {
-  return /^https?:\/\//i.test(String(value || '').trim());
-}
-
-function albumTimeText(iso) {
-  const pad = (n) => (n < 10 ? `0${n}` : String(n));
-  const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
-  if (lib && typeof lib.beijingParts === 'function') {
-    const p = lib.beijingParts(iso);
-    if (p) {
-      return `${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}`;
-    }
-  }
-  const ms = Date.parse(String(iso || ''));
-  if (isNaN(ms)) return '—';
-  const d = new Date(ms + 8 * 3600 * 1000);
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} `
-    + `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-}
-
-function albumImgHtml(url, className) {
-  const fallback = ALBUM_DEFAULT_COVER.replace(/'/g, "\\'");
-  return `<img class="${className}" src="${escapeHtml(url)}" alt="" loading="lazy" `
-    + 'referrerpolicy="no-referrer" '
-    + `onerror="if(this.dataset.fallback){this.style.display='none';}`
-    + `else{this.dataset.fallback='1';this.src='${fallback}';}">`;
-}
-
-function albumsHtml(data) {
-  const list = (data && data.list) || [];
-  const cards = list.map((album) => {
-    const items = Array.isArray(album.items) ? album.items : [];
-    const coverUrl = isHttpUrl(album.cover) ? String(album.cover).trim() : ALBUM_DEFAULT_COVER;
-    const cover = albumImgHtml(coverUrl, 'album-admin-cover');
-    const rows = items.map((item) => {
-      const url = String(item.imageUrl || '');
-      const safe = isHttpUrl(url) ? url.trim() : '';
-      const preview = safe ? albumImgHtml(safe, 'album-admin-thumb') : '—';
-      const link = safe
-        ? `<a class="table-link album-admin-url" href="${escapeHtml(safe)}" target="_blank" `
-          + `rel="noopener noreferrer">${escapeHtml(safe)}</a>`
-        : `<span class="album-admin-url">${escapeHtml(url || '—')}</span>`;
-      return '<tr>'
-        + `<td class="album-admin-preview-cell">${preview}</td>`
-        + `<td class="album-admin-url-cell">${link}</td>`
-        + `<td class="album-admin-desc-cell">${escapeHtml(item.description || '—')}</td>`
-        + `<td class="num album-admin-time">${escapeHtml(albumTimeText(item.createdAt))}</td>`
-        + '<td class="ops">'
-        + `<button class="op op--danger" type="button" data-del-album-item="${escapeHtml(item.id)}" `
-        + `data-album-id="${escapeHtml(album.id)}">删除</button>`
-        + '</td>'
-        + '</tr>';
-    }).join('');
-    const empty = '<tr><td class="table-empty" colspan="5">还没有图片，点击「新增图片」添加</td></tr>';
-    const sortOrder = album.sortOrder === undefined || album.sortOrder === null ? 0 : album.sortOrder;
-
-    return `<section class="panel album-admin-card" data-album-id="${escapeHtml(album.id)}">`
-      + '<div class="panel__head album-admin-card__head">'
-      + '<div class="album-admin-card__main">'
-      + cover
-      + '<div class="album-admin-card__info">'
-      + `<h2 class="panel__title">${escapeHtml(album.title)}</h2>`
-      + `<p class="album-admin-card__desc">${escapeHtml(album.description || '—')}</p>`
-      + `<div class="album-admin-card__meta">${items.length} 张照片 · 排序 ${escapeHtml(sortOrder)}</div>`
-      + '</div>'
-      + '</div>'
-      + '<div class="album-admin-card__actions">'
-      + `<button class="op" type="button" data-edit-album="${escapeHtml(album.id)}" `
-      + `data-title="${escapeHtml(album.title || '')}" `
-      + `data-description="${escapeHtml(album.description || '')}" `
-      + `data-sort="${escapeHtml(sortOrder)}">改</button>`
-      + `<button class="op op--danger" type="button" data-del-album="${escapeHtml(album.id)}">删</button>`
-      + `<button class="btn-primary album-admin-add-btn" type="button" `
-      + `data-add-album-item="${escapeHtml(album.id)}">新增图片</button>`
-      + '</div>'
-      + '</div>'
-      + '<div class="table-wrap album-admin-table-wrap"><table class="admin-table">'
-      + '<thead><tr><th>预览</th><th>图片链接</th><th>描述</th><th>上传日期</th><th>操作</th></tr></thead>'
-      + `<tbody>${rows || empty}</tbody>`
-      + '</table></div>'
-      + `<form class="inline-form album-admin-item-form" data-album-item-form `
-      + `data-album-id="${escapeHtml(album.id)}" hidden>`
-      + '<div class="inline-form__row">'
-      + '<label class="side-field"><span>图片 URL</span>'
-      + '<input type="text" inputmode="url" name="imageUrl" placeholder="https://..." '
-      + 'maxlength="1000" required></label>'
-      + '<label class="side-field"><span>描述（选填）</span>'
-      + '<input type="text" name="description" maxlength="500"></label>'
-      + '</div>'
-      + '<p class="side-hint album-admin-item-hint">上传日期自动记录为添加时间，不可修改</p>'
-      + '<div class="inline-form__actions">'
-      + '<button class="btn-primary" type="submit">添加图片</button>'
-      + '<button class="btn-ghost" type="button" data-cancel-album-item>取消</button>'
-      + '</div>'
-      + '</form>'
-      + '</section>';
-  }).join('');
-
-  return '<div class="admin-head">'
-    + '<div><div class="en-label">ALBUMS</div><h1 class="admin-h1">相册管理</h1></div>'
-    + '</div>'
-    + '<p class="panel__desc">封面自动取相册最新一张图片，没有图片时使用默认封面；'
-    + '图片直接填链接添加，上传日期自动记录不可修改。</p>'
-    + '<section class="panel">'
-    + '<div class="panel__head"><h2 class="panel__title" id="albumFormTitle">新增相册</h2></div>'
-    + '<form class="inline-form" id="albumForm">'
-    + '<input type="hidden" id="albumId" value="">'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>相册名称</span>'
-    + '<input type="text" id="albumTitle" maxlength="120" required placeholder="填写相册名称"></label>'
-    + '<label class="side-field"><span>描述（选填）</span>'
-    + '<input type="text" id="albumDesc" maxlength="500"></label>'
-    + '<label class="side-field"><span>排序（选填）</span>'
-    + '<input type="number" id="albumSort" value="0"></label>'
-    + '</div>'
-    + '<div class="inline-form__actions">'
-    + '<button class="btn-primary" type="submit">保存相册</button>'
-    + '<button class="btn-ghost" type="button" id="albumReset">清空</button>'
-    + '</div>'
-    + '</form>'
-    + '</section>'
-    + (cards || '<section class="panel"><p class="muted album-admin-empty">还没有相册，在上方「新增相册」创建一个。</p></section>');
-}
-
-function gamesHtml(data) {
-  const list = (data && data.list) || [];
-  const rows = list.map((item) => {
-    const platforms = Array.isArray(item.platforms) ? item.platforms : [];
-    const badges = platforms.length
-      ? platforms.map((p) => `<span class="game-platform">${escapeHtml(p)}</span>`).join('')
-      : '—';
-    const cover = item.coverUrl
-      ? `<img class="game-admin-cover" src="${escapeHtml(item.coverUrl)}" alt="" loading="lazy">`
-      : '—';
-    const link = item.linkUrl
-      ? `<a class="table-link" href="${escapeHtml(item.linkUrl)}" target="_blank" `
-        + 'rel="noopener noreferrer">访问</a>'
-      : '—';
-    return '<tr>'
-      + `<td><b>${escapeHtml(item.name)}</b></td>`
-      + `<td>${badges}</td>`
-      + `<td>${cover}</td>`
-      + `<td class="note-cell"><div class="note-text">${escapeHtml(item.review || '—')}</div></td>`
-      + `<td>${link}</td>`
-      + '<td class="ops">'
-      + `<button class="op" type="button" data-edit-game="${item.id}">改</button>`
-      + `<button class="op op--danger" type="button" data-del-game="${item.id}">删</button>`
-      + '</td>'
-      + '</tr>';
-  }).join('');
-  const boxes = PLATFORMS.map((p) => (
-    '<label class="game-platform-option">'
-    + `<input type="checkbox" name="gamePlatforms" value="${escapeHtml(p)}">`
-    + `<span>${escapeHtml(p)}</span></label>`
-  )).join('');
-
-  return '<div class="admin-head">'
-    + '<div><div class="en-label">GAMES</div><h1 class="admin-h1">游戏管理</h1></div>'
-    + '</div>'
-    + '<p class="panel__desc">游戏记录只保存名称、平台、封面、短评和外链；'
-    + '封面走现有图片上传，前台以海报瀑布流展示。</p>'
-    + '<section class="panel">'
-    + '<div class="panel__head"><h2 class="panel__title" id="gameFormTitle">新增游戏</h2></div>'
-    + '<form class="inline-form" id="gameForm">'
-    + '<input type="hidden" id="gameId" value="">'
-    + '<input type="hidden" id="gameCoverUrl" value="">'
-    + '<input type="hidden" id="gameCoverWidth" value="0">'
-    + '<input type="hidden" id="gameCoverHeight" value="0">'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>游戏名称</span>'
-    + '<input type="text" id="gameName" maxlength="200" required '
-    + 'placeholder="填写游戏名称"></label>'
-    + '<label class="side-field"><span>外链</span>'
-    + '<input type="url" id="gameLinkUrl" maxlength="500" placeholder="https://"></label>'
-    + '</div>'
-    + '<div class="side-field"><span>平台（可多选）</span>'
-    + `<div class="game-platform-grid">${boxes}</div></div>`
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>封面</span><span class="game-cover-row">'
-    + '<input type="file" id="gameCoverFile" class="file-hidden" '
-    + 'accept=".jpg,.jpeg,.png,.webp,.gif">'
-    + '<button class="btn-ghost" type="button" id="gameCoverBtn">上传封面</button>'
-    + '</span></label>'
-    + '<div class="game-cover-preview" id="gameCoverPreview"><span>未上传封面</span></div>'
-    + '</div>'
-    + '<label class="side-field"><span>短评</span>'
-    + '<textarea id="gameReview" rows="3" maxlength="500" '
-    + 'placeholder="一两句话，写给这张海报"></textarea></label>'
-    + '<div class="inline-form__actions">'
-    + '<button class="btn-primary" type="submit">保存游戏</button>'
-    + '<button class="btn-ghost" type="button" id="gameReset">清空</button>'
-    + '</div>'
-    + '</form>'
-    + '</section>'
-    + '<div class="table-wrap"><table class="admin-table">'
-    + '<thead><tr><th>名称</th><th>平台</th><th>封面</th><th>短评</th><th>外链</th>'
-    + '<th>操作</th></tr></thead>'
-    + `<tbody>${rows || emptyRow(6, '还没有游戏记录')}</tbody>`
-    + '</table></div>';
-}
 
 const SETTINGS_FIELDS = [
   {
@@ -1117,6 +641,13 @@ function mediaHtml(data) {
 
 
 
+const collections = {
+  links: () => import('./links.js'),
+  books: () => import('./books.js'),
+  games: () => import('./games.js'),
+  footprints: () => import('./footprints.js')
+};
+
 export default async function createManage(context) {
   const path = String((context && context.path) || '/admin/posts');
   const query = (context && context.query) || {};
@@ -1124,6 +655,8 @@ export default async function createManage(context) {
 
   let data = null;
   let error = '';
+  let collection = null;
+  let disposed = false;
   let musicQrBinding = null;
 
   try {
@@ -1131,10 +664,10 @@ export default async function createManage(context) {
     else if (section === 'notes') data = await loadNotes(query);
     else if (section === 'comments') data = await loadComments(query);
     else if (section === 'taxonomy') data = await loadTaxonomy();
-    else if (section === 'links') data = await loadLinks();
-    else if (section === 'games') data = await loadGames();
-    else if (section === 'books') data = await loadBooks();
-    else if (section === 'footprints') data = await loadFootprints();
+    else if (collections[section]) {
+      const [mod, result] = await Promise.all([collections[section](), api.get(`/api/admin/${section}`)]);
+      collection = mod.default({ data: result, query, toast, refresh, withConfirm });
+    }
     else if (section === 'albums') data = await loadAlbums();
     else if (section === 'settings') data = await loadSettings();
     else data = await loadMedia();
@@ -1151,8 +684,10 @@ export default async function createManage(context) {
 
   
 
-  async function refresh() {
-    go(path + (Object.keys(query).length ? `?${Object.keys(query).map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(query[k])}`).join('&')}` : ''));
+  function refresh() {
+    if (disposed) return;
+    const params = new URLSearchParams(collection ? collection.params() : query).toString();
+    go(params ? `${path}?${params}` : path);
   }
 
   async function withConfirm(message, action) {
@@ -1205,7 +740,11 @@ export default async function createManage(context) {
         }
         // 只刷新本地镜像列表，不调用 refresh()：整页重绘会把刚展示的统计结果清掉。
         try {
-          const fresh = await loadNotes({ page: query.page || 1 });
+          if (disposed) return;
+          const fresh = await loadNotes(query);
+          if (disposed) return;
+          const pager = qs('#notesPager');
+          if (pager) pager.innerHTML = pageNav('/admin/notes', query, fresh);
           const tbody = qs('#notesTbody');
           if (tbody) tbody.innerHTML = noteRowsHtml(fresh);
         } catch (listErr) {
@@ -1313,686 +852,6 @@ export default async function createManage(context) {
     });
   }
 
-  function resetLinkForm() {
-    const form = qs('#linkForm');
-    if (form) form.reset();
-    if (qs('#linkId')) qs('#linkId').value = '';
-    if (qs('#linkFormTitle')) qs('#linkFormTitle').textContent = '新增友链';
-  }
-
-  function bindLinks() {
-    const form = qs('#linkForm');
-    if (form) {
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const payload = {
-          name: String((qs('#linkName') || {}).value || ''),
-          url: String((qs('#linkUrl') || {}).value || ''),
-          description: String((qs('#linkDesc') || {}).value || ''),
-          logoText: String((qs('#linkLogoText') || {}).value || ''),
-          logoUrl: String((qs('#linkLogoUrl') || {}).value || ''),
-          rssUrl: String((qs('#linkRssUrl') || {}).value || ''),
-          maxPosts: String((qs('#linkMaxPosts') || {}).value || ''),
-          sortOrder: Number((qs('#linkSort') || {}).value || 0),
-          status: String((qs('#linkStatus') || {}).value || 'active')
-        };
-        const id = String((qs('#linkId') || {}).value || '');
-        try {
-          if (id) await api.put(`/api/admin/links/${id}`, payload);
-          else await api.post('/api/admin/links', payload);
-          toast('友链已保存');
-          refresh();
-        } catch (err) {
-          toast(err.message || '保存失败', 'error');
-        }
-      });
-    }
-
-    const reset = qs('#linkReset');
-    if (reset) reset.addEventListener('click', resetLinkForm);
-
-    qsa('[data-edit-link]').forEach((button) => {
-      button.addEventListener('click', () => {
-        if (qs('#linkId')) qs('#linkId').value = button.getAttribute('data-edit-link');
-        if (qs('#linkName')) qs('#linkName').value = button.getAttribute('data-name');
-        if (qs('#linkUrl')) qs('#linkUrl').value = button.getAttribute('data-url');
-        if (qs('#linkDesc')) qs('#linkDesc').value = button.getAttribute('data-description');
-        if (qs('#linkLogoText')) qs('#linkLogoText').value = button.getAttribute('data-logo-text');
-        if (qs('#linkLogoUrl')) qs('#linkLogoUrl').value = button.getAttribute('data-logo-url');
-        if (qs('#linkRssUrl')) qs('#linkRssUrl').value = button.getAttribute('data-rss-url');
-        if (qs('#linkMaxPosts')) qs('#linkMaxPosts').value = button.getAttribute('data-max-posts') || '5';
-        if (qs('#linkSort')) qs('#linkSort').value = button.getAttribute('data-sort');
-        if (qs('#linkStatus')) qs('#linkStatus').value = button.getAttribute('data-status');
-        if (qs('#linkFormTitle')) qs('#linkFormTitle').textContent = '编辑友链';
-        const form = qs('#linkForm');
-        if (form) form.scrollIntoView({ block: 'center' });
-      });
-    });
-
-    qsa('[data-review-link]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        const id = button.getAttribute('data-review-link');
-        const status = button.getAttribute('data-review-status');
-        const label = status === 'active' ? '通过' : status === 'rejected' ? '拒绝' : '隐藏';
-        try {
-          await api.post(`/api/admin/links/${id}/status`, { status });
-          toast(`已${label}该友链`);
-          refresh();
-        } catch (err) {
-          toast(err.message || '操作失败', 'error');
-        }
-      });
-    });
-
-    qsa('[data-del-link]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-del-link');
-        withConfirm('确定删除这条友链？', () => api.del(`/api/admin/links/${id}`));
-      });
-    });
-  }
-
-  function readGameCoverSize(file) {
-    return new Promise((resolve) => {
-      const objectUrl = URL.createObjectURL(file);
-      const image = new Image();
-      image.onload = () => {
-        const width = image.naturalWidth || 0;
-        const height = image.naturalHeight || 0;
-        URL.revokeObjectURL(objectUrl);
-        resolve({ width, height });
-      };
-      image.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
-        resolve({ width: 0, height: 0 });
-      };
-      image.src = objectUrl;
-    });
-  }
-
-  function setGameCover(url, width, height) {
-    if (qs('#gameCoverUrl')) qs('#gameCoverUrl').value = url || '';
-    if (qs('#gameCoverWidth')) qs('#gameCoverWidth').value = String(width || 0);
-    if (qs('#gameCoverHeight')) qs('#gameCoverHeight').value = String(height || 0);
-    const preview = qs('#gameCoverPreview');
-    if (preview) {
-      preview.innerHTML = url
-        ? `<img src="${escapeHtml(url)}" alt="封面预览">`
-        : '<span>未上传封面</span>';
-    }
-  }
-
-  function resetGameForm() {
-    const form = qs('#gameForm');
-    if (form) form.reset();
-    if (qs('#gameId')) qs('#gameId').value = '';
-    setGameCover('', 0, 0);
-    if (qs('#gameFormTitle')) qs('#gameFormTitle').textContent = '新增游戏';
-  }
-
-  function bindGames() {
-    const form = qs('#gameForm');
-    if (form) {
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const name = String((qs('#gameName') || {}).value || '');
-        if (!name.trim()) {
-          toast('名称不能为空', 'error');
-          return;
-        }
-        const boxes = qsa('input[name="gamePlatforms"]:checked');
-        const payload = {
-          name,
-          platforms: boxes.map((box) => box.value),
-          coverUrl: String((qs('#gameCoverUrl') || {}).value || ''),
-          coverWidth: Number((qs('#gameCoverWidth') || {}).value || 0),
-          coverHeight: Number((qs('#gameCoverHeight') || {}).value || 0),
-          review: String((qs('#gameReview') || {}).value || ''),
-          linkUrl: String((qs('#gameLinkUrl') || {}).value || '')
-        };
-        const id = String((qs('#gameId') || {}).value || '');
-        try {
-          if (id) await api.put(`/api/admin/games/${id}`, payload);
-          else await api.post('/api/admin/games', payload);
-          toast('游戏已保存');
-          refresh();
-        } catch (err) {
-          toast(err.message || '保存失败', 'error');
-        }
-      });
-    }
-
-    const coverBtn = qs('#gameCoverBtn');
-    const coverInput = qs('#gameCoverFile');
-    if (coverBtn && coverInput) {
-      coverBtn.addEventListener('click', () => coverInput.click());
-      coverInput.addEventListener('change', async () => {
-        const file = coverInput.files && coverInput.files[0];
-        if (!file) return;
-        coverBtn.disabled = true;
-        try {
-          const size = await readGameCoverSize(file);
-          const formData = new FormData();
-          formData.append('file', file);
-          formData.append('dir', 'games');
-          const saved = await api.request('/api/admin/upload/image', { method: 'POST', body: formData });
-          setGameCover(saved.url || '', size.width, size.height);
-          toast('封面已上传');
-        } catch (err) {
-          toast(err.message || '上传失败', 'error');
-        } finally {
-          coverBtn.disabled = false;
-          coverInput.value = '';
-        }
-      });
-    }
-
-    const reset = qs('#gameReset');
-    if (reset) reset.addEventListener('click', resetGameForm);
-
-    qsa('[data-edit-game]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-edit-game');
-        const found = ((data && data.list) || []).filter((item) => String(item.id) === String(id))[0];
-        if (!found) return;
-        if (qs('#gameId')) qs('#gameId').value = String(found.id);
-        if (qs('#gameName')) qs('#gameName').value = found.name || '';
-        const selected = Array.isArray(found.platforms) ? found.platforms : [];
-        qsa('input[name="gamePlatforms"]').forEach((box) => {
-          box.checked = selected.indexOf(box.value) !== -1;
-        });
-        setGameCover(found.coverUrl || '', found.coverWidth || 0, found.coverHeight || 0);
-        if (qs('#gameReview')) qs('#gameReview').value = found.review || '';
-        if (qs('#gameLinkUrl')) qs('#gameLinkUrl').value = found.linkUrl || '';
-        if (qs('#gameFormTitle')) qs('#gameFormTitle').textContent = `编辑游戏 #${found.id}`;
-        const target = qs('#gameForm');
-        if (target) target.scrollIntoView({ block: 'center' });
-      });
-    });
-
-    qsa('[data-del-game]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-del-game');
-        withConfirm('删除后无法恢复，确认删除？', () => api.del(`/api/admin/games/${id}`));
-      });
-    });
-  }
-
-  function setFootprintPhotos(urls) {
-    const hidden = qs('#footprintPhotos');
-    const preview = qs('#footprintPreview');
-    const photos = Array.isArray(urls) ? urls.filter((url) => typeof url === 'string' && url) : [];
-    if (hidden) hidden.value = JSON.stringify(photos);
-    if (preview) {
-      preview.innerHTML = photos.map((url, index) => (
-        `<span class="footprint-photo-item"><img src="${escapeHtml(url)}" alt="">`
-        + `<button type="button" data-remove-footprint-photo="${index}">×</button></span>`
-      )).join('');
-    }
-  }
-
-  function bindFootprints() {
-    const form = qs('#footprintForm');
-    if (form) {
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        let photos = [];
-        try {
-          photos = JSON.parse(String((qs('#footprintPhotos') || {}).value || '[]'));
-        } catch (err) {
-          photos = [];
-        }
-        const payload = {
-          placeName: String((qs('#footprintPlace') || {}).value || ''),
-          visitDate: String((qs('#footprintDate') || {}).value || ''),
-          city: String((qs('#footprintCity') || {}).value || ''),
-          category: String((qs('#footprintCategory') || {}).value || ''),
-          photos,
-          reason: String((qs('#footprintReason') || {}).value || ''),
-          latitude: String((qs('#footprintLat') || {}).value || ''),
-          longitude: String((qs('#footprintLng') || {}).value || ''),
-          sortOrder: Number((qs('#footprintOrder') || {}).value || 0)
-        };
-        const id = String((qs('#footprintId') || {}).value || '');
-        try {
-          if (id) await api.put(`/api/admin/footprints/${id}`, payload);
-          else await api.post('/api/admin/footprints', payload);
-          toast('足迹已保存');
-          refresh();
-        } catch (err) {
-          toast(err.message || '保存失败', 'error');
-        }
-      });
-    }
-
-    const uploadBtn = qs('#footprintUpload');
-    const fileInput = qs('#footprintFile');
-    if (uploadBtn && fileInput) {
-      uploadBtn.addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', async () => {
-        const files = Array.from(fileInput.files || []);
-        if (!files.length) return;
-        let current = [];
-        try {
-          current = JSON.parse(String((qs('#footprintPhotos') || {}).value || '[]'));
-        } catch (err) {
-          current = [];
-        }
-        if (current.length + files.length > 12) {
-          toast('照片最多 12 张', 'error');
-          fileInput.value = '';
-          return;
-        }
-        uploadBtn.disabled = true;
-        try {
-          for (const file of files) {
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('dir', 'footprints');
-            const saved = await api.request('/api/admin/upload/image', { method: 'POST', body: formData });
-            if (saved && saved.url) current.push(saved.url);
-          }
-          setFootprintPhotos(current);
-          toast('照片已上传');
-        } catch (err) {
-          toast(err.message || '上传失败', 'error');
-        } finally {
-          uploadBtn.disabled = false;
-          fileInput.value = '';
-        }
-      });
-    }
-
-    qsa('[data-remove-footprint-photo]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const index = Number(button.getAttribute('data-remove-footprint-photo'));
-        let current = [];
-        try {
-          current = JSON.parse(String((qs('#footprintPhotos') || {}).value || '[]'));
-        } catch (err) {
-          current = [];
-        }
-        current.splice(index, 1);
-        setFootprintPhotos(current);
-      });
-    });
-
-    const reset = qs('#footprintReset');
-    if (reset) {
-      reset.addEventListener('click', () => {
-        if (form) form.reset();
-        if (qs('#footprintId')) qs('#footprintId').value = '';
-        setFootprintPhotos([]);
-        if (qs('#footprintFormTitle')) qs('#footprintFormTitle').textContent = '新增足迹';
-      });
-    }
-
-    qsa('[data-edit-footprint]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-edit-footprint');
-        const found = ((data && data.list) || []).filter((item) => String(item.id) === String(id))[0];
-        if (!found) return;
-        if (qs('#footprintId')) qs('#footprintId').value = String(found.id);
-        if (qs('#footprintPlace')) qs('#footprintPlace').value = found.placeName || '';
-        if (qs('#footprintDate')) qs('#footprintDate').value = found.visitDate || '';
-        if (qs('#footprintCity')) qs('#footprintCity').value = found.city || '';
-        if (qs('#footprintCategory')) qs('#footprintCategory').value = found.category || '';
-        if (qs('#footprintReason')) qs('#footprintReason').value = found.reason || '';
-        if (qs('#footprintLat')) qs('#footprintLat').value = String(found.latitude || '');
-        if (qs('#footprintLng')) qs('#footprintLng').value = String(found.longitude || '');
-        if (qs('#footprintOrder')) qs('#footprintOrder').value = String(found.sortOrder || 0);
-        setFootprintPhotos(Array.isArray(found.photos) ? found.photos : []);
-        if (qs('#footprintFormTitle')) qs('#footprintFormTitle').textContent = `编辑足迹 #${found.id}`;
-        const target = qs('#footprintForm');
-        if (target) target.scrollIntoView({ block: 'center' });
-      });
-    });
-
-    qsa('[data-del-footprint]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-del-footprint');
-        withConfirm('删除后无法恢复，确认删除？', () => api.del(`/api/admin/footprints/${id}`));
-      });
-    });
-  }
-
-  function resetAlbumForm() {
-    const form = qs('#albumForm');
-    if (form) form.reset();
-    if (qs('#albumId')) qs('#albumId').value = '';
-    if (qs('#albumSort')) qs('#albumSort').value = '0';
-    if (qs('#albumFormTitle')) qs('#albumFormTitle').textContent = '新增相册';
-  }
-
-  function bindAlbums() {
-    const form = qs('#albumForm');
-    if (form) {
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const title = String((qs('#albumTitle') || {}).value || '').trim();
-        if (!title) {
-          toast('请填写相册名称', 'error');
-          return;
-        }
-        const payload = {
-          title,
-          description: String((qs('#albumDesc') || {}).value || '').trim(),
-          sortOrder: Number((qs('#albumSort') || {}).value || 0)
-        };
-        const id = String((qs('#albumId') || {}).value || '');
-        const submit = form.querySelector('button[type="submit"]');
-        if (submit) submit.disabled = true;
-        try {
-          if (id) await api.put(`/api/admin/albums/${id}`, payload);
-          else await api.post('/api/admin/albums', payload);
-          toast('相册已保存');
-          refresh();
-        } catch (err) {
-          toast(err.message || '保存失败', 'error');
-        } finally {
-          if (submit) submit.disabled = false;
-        }
-      });
-    }
-
-    const reset = qs('#albumReset');
-    if (reset) reset.addEventListener('click', resetAlbumForm);
-
-    qsa('[data-edit-album]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-edit-album') || '';
-        if (qs('#albumId')) qs('#albumId').value = id;
-        if (qs('#albumTitle')) qs('#albumTitle').value = button.getAttribute('data-title') || '';
-        if (qs('#albumDesc')) qs('#albumDesc').value = button.getAttribute('data-description') || '';
-        if (qs('#albumSort')) qs('#albumSort').value = button.getAttribute('data-sort') || '0';
-        if (qs('#albumFormTitle')) qs('#albumFormTitle').textContent = `编辑相册 #${id}`;
-        const target = qs('#albumForm');
-        if (target && typeof target.scrollIntoView === 'function') {
-          target.scrollIntoView({ block: 'center' });
-        }
-      });
-    });
-
-    qsa('[data-del-album]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-del-album');
-        withConfirm('删除相册会同时删除其中的全部图片，确认删除？', () => api.del(`/api/admin/albums/${id}`));
-      });
-    });
-
-    function closeItemForms(except) {
-      qsa('[data-album-item-form]').forEach((itemForm) => {
-        if (itemForm === except) return;
-        itemForm.hidden = true;
-        itemForm.reset();
-      });
-    }
-
-    qsa('[data-add-album-item]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const card = button.closest ? button.closest('.album-admin-card') : null;
-        const itemForm = card ? card.querySelector('[data-album-item-form]') : null;
-        if (!itemForm) return;
-        closeItemForms(itemForm);
-        itemForm.hidden = false;
-        const urlInput = itemForm.querySelector('input[name="imageUrl"]');
-        if (urlInput && typeof urlInput.focus === 'function') urlInput.focus();
-      });
-    });
-
-    qsa('[data-album-item-form]').forEach((itemForm) => {
-      const cancel = itemForm.querySelector('[data-cancel-album-item]');
-      if (cancel) {
-        cancel.addEventListener('click', () => {
-          itemForm.hidden = true;
-          itemForm.reset();
-        });
-      }
-      itemForm.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const urlInput = itemForm.querySelector('input[name="imageUrl"]');
-        const descInput = itemForm.querySelector('input[name="description"]');
-        const imageUrl = String((urlInput && urlInput.value) || '').trim();
-        const description = String((descInput && descInput.value) || '').trim();
-        if (!/^https?:\/\//i.test(imageUrl)) {
-          toast('图片链接必须是完整的 http:// 或 https:// 地址，不能使用相对路径', 'error');
-          return;
-        }
-        const albumId = itemForm.getAttribute('data-album-id') || '';
-        const submit = itemForm.querySelector('button[type="submit"]');
-        if (submit) submit.disabled = true;
-        try {
-          await api.post(`/api/admin/albums/${albumId}/items`, { imageUrl, description });
-          toast('图片已添加');
-          refresh();
-        } catch (err) {
-          toast(err.message || '添加失败', 'error');
-        } finally {
-          if (submit) submit.disabled = false;
-        }
-      });
-    });
-
-    qsa('[data-del-album-item]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const albumId = button.getAttribute('data-album-id') || '';
-        const itemId = button.getAttribute('data-del-album-item') || '';
-        withConfirm('删除后无法恢复，确认删除这张图片？', () => (
-          api.del(`/api/admin/albums/${albumId}/items/${itemId}`)
-        ));
-      });
-    });
-  }
-
-  function bindBooks() {
-    const form = qs('#bookForm');
-    const input = qs('#bookArticleQuery');
-    const searchButton = qs('#bookArticleSearch');
-    const resultsHost = qs('#bookArticleResults');
-    const selectedHost = qs('#bookArticleSelected');
-    let selected = [];
-    let lastResults = [];
-    let timer = null;
-
-    function paintSelected() {
-      if (selectedHost) {
-        selectedHost.innerHTML = selected.length
-          ? selected.map((article) => (
-            `<span class="book-article-chip">${escapeHtml(article.title)}`
-            + `<button type="button" data-remove-book-article="${article.id}" aria-label="移除">×</button></span>`
-          )).join('')
-          : '<span class="book-article-empty">未绑定文章</span>';
-      }
-      const hidden = qs('#bookArticleIds');
-      if (hidden) hidden.value = JSON.stringify(selected.map((article) => Number(article.id)));
-    }
-
-    function paintResults(results) {
-      lastResults = Array.isArray(results) ? results : [];
-      if (!resultsHost) return;
-      const available = lastResults.filter((item) => (
-        !selected.some((chosen) => Number(chosen.id) === Number(item.id))
-      ));
-      resultsHost.innerHTML = available.length
-        ? available.map((item) => (
-          `<button class="book-article-option" type="button" `
-          + `data-add-book-article="${item.id}">${escapeHtml(item.title)}</button>`
-        )).join('')
-        : '<span class="book-article-empty">没有匹配的文章</span>';
-    }
-
-    async function searchArticles() {
-      const keyword = String((input && input.value) || '').trim();
-      if (!keyword) {
-        paintResults([]);
-        return;
-      }
-      try {
-        const data = await api.get('/api/admin/articles', { keyword, page: 1, pageSize: 20 });
-        paintResults((data && data.list) || []);
-      } catch (err) {
-        toast(err.message || '文章搜索失败', 'error');
-      }
-    }
-
-    if (input) {
-      input.addEventListener('input', () => {
-        if (timer) window.clearTimeout(timer);
-        timer = window.setTimeout(() => { searchArticles(); }, 220);
-      });
-      input.addEventListener('keydown', (event) => {
-        if (event && event.key === 'Enter') {
-          event.preventDefault();
-          if (timer) window.clearTimeout(timer);
-          searchArticles();
-        }
-      });
-    }
-    if (searchButton) {
-      searchButton.addEventListener('click', () => {
-        if (timer) window.clearTimeout(timer);
-        searchArticles();
-      });
-    }
-
-    if (resultsHost) {
-      resultsHost.addEventListener('click', (event) => {
-        const target = event && event.target ? event.target : null;
-        const button = target && typeof target.closest === 'function'
-          ? target.closest('[data-add-book-article]')
-          : null;
-        if (!button) return;
-        const id = Number(button.getAttribute('data-add-book-article'));
-        const found = lastResults.filter((item) => Number(item.id) === id)[0];
-        if (!found || selected.some((article) => Number(article.id) === id)) return;
-        if (selected.length >= 20) {
-          toast('最多绑定 20 篇文章', 'error');
-          return;
-        }
-        selected.push({ id, title: String(found.title || '') });
-        paintSelected();
-        paintResults(lastResults);
-        if (input) input.value = '';
-      });
-    }
-
-    if (selectedHost) {
-      selectedHost.addEventListener('click', (event) => {
-        const target = event && event.target ? event.target : null;
-        const button = target && typeof target.closest === 'function'
-          ? target.closest('[data-remove-book-article]')
-          : null;
-        if (!button) return;
-        const id = Number(button.getAttribute('data-remove-book-article'));
-        selected = selected.filter((article) => Number(article.id) !== id);
-        paintSelected();
-        paintResults(lastResults);
-      });
-    }
-
-    if (form) {
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        let articleIds = [];
-        try {
-          articleIds = JSON.parse(String((qs('#bookArticleIds') || {}).value || '[]'));
-        } catch (err) {
-          articleIds = [];
-        }
-        const payload = {
-          title: String((qs('#bookTitle') || {}).value || ''),
-          author: String((qs('#bookAuthor') || {}).value || ''),
-          finishDate: String((qs('#bookFinishDate') || {}).value || ''),
-          doubanUrl: String((qs('#bookDoubanUrl') || {}).value || ''),
-          articleIds
-        };
-        const id = String((qs('#bookId') || {}).value || '');
-        try {
-          if (id) await api.put(`/api/admin/books/${id}`, payload);
-          else await api.post('/api/admin/books', payload);
-          toast('书籍已保存');
-          refresh();
-        } catch (err) {
-          toast(err.message || '保存失败', 'error');
-        }
-      });
-    }
-
-    const reset = qs('#bookReset');
-    if (reset) {
-      reset.addEventListener('click', () => {
-        if (form) form.reset();
-        if (qs('#bookId')) qs('#bookId').value = '';
-        selected = [];
-        paintSelected();
-        paintResults([]);
-        if (input) input.value = '';
-        if (qs('#bookFormTitle')) qs('#bookFormTitle').textContent = '新增书籍';
-      });
-    }
-
-    qsa('[data-edit-book]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-edit-book');
-        const found = ((data && data.list) || []).filter((item) => String(item.id) === String(id))[0];
-        if (!found) return;
-        if (qs('#bookId')) qs('#bookId').value = String(found.id);
-        if (qs('#bookTitle')) qs('#bookTitle').value = found.title || '';
-        if (qs('#bookAuthor')) qs('#bookAuthor').value = found.author || '';
-        if (qs('#bookFinishDate')) qs('#bookFinishDate').value = found.finishDate || '';
-        if (qs('#bookDoubanUrl')) qs('#bookDoubanUrl').value = found.doubanUrl || '';
-        selected = Array.isArray(found.articles)
-          ? found.articles.map((article) => ({
-            id: Number(article.id), title: String(article.title || '')
-          }))
-          : [];
-        paintSelected();
-        paintResults([]);
-        if (qs('#bookFormTitle')) qs('#bookFormTitle').textContent = `编辑书籍 #${found.id}`;
-        const target = qs('#bookForm');
-        if (target && typeof target.scrollIntoView === 'function') {
-          target.scrollIntoView({ block: 'center' });
-        }
-      });
-    });
-
-    qsa('[data-del-book]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-del-book');
-        withConfirm('删除后无法恢复，确认删除？', () => api.del(`/api/admin/books/${id}`));
-      });
-    });
-
-    async function toggleFavorite(event) {
-      const target = event && event.target ? event.target : null;
-      const button = target && typeof target.closest === 'function'
-        ? target.closest('[data-fav-book]')
-        : (target && typeof target.getAttribute === 'function'
-          && target.getAttribute('data-fav-book') ? target : null);
-      if (!button || typeof button.getAttribute !== 'function') return;
-      if (event && event.__favoriteHandled) return;
-      if (event) event.__favoriteHandled = true;
-      const id = String(button.getAttribute('data-fav-book') || '');
-      if (!id) return;
-      const favorite = button.getAttribute('data-favorite') !== '1';
-      try {
-        await api.put(`/api/admin/books/${id}/favorite`, { favorite });
-        toast(favorite ? '已设为本年最爱' : '已取消本年最爱');
-        refresh();
-      } catch (err) {
-        toast(err.message || '操作失败', 'error');
-      }
-    }
-
-    const tableWrap = qs('#booksTableWrap');
-    if (tableWrap) tableWrap.addEventListener('click', toggleFavorite);
-    qsa('[data-fav-book]').forEach((button) => {
-      button.addEventListener('click', toggleFavorite);
-    });
-
-    paintSelected();
-  }
-
   function bindSettings() {
     const button = qs('#settingsSave');
     if (!button) return;
@@ -2090,14 +949,11 @@ export default async function createManage(context) {
           + `<p class="admin-error">${escapeHtml(error)}</p>`;
       }
       if (section === 'posts') return postsHtml(data, query);
-      if (section === 'notes') return notesHtml(data);
+      if (section === 'notes') return notesHtml(data, query);
       if (section === 'comments') return commentsHtml(data, query);
       if (section === 'taxonomy') return taxonomyHtml(data);
-      if (section === 'links') return linksHtml(data);
-      if (section === 'games') return gamesHtml(data);
-      if (section === 'books') return booksHtml(data);
-      if (section === 'footprints') return footprintsHtml(data);
-      if (section === 'albums') return albumsHtml(data);
+      if (collection) return collection.render();
+      if (section === 'albums') return albumsHtml();
       if (section === 'settings') return settingsHtml(data);
       return mediaHtml(data);
     },
@@ -2108,19 +964,17 @@ export default async function createManage(context) {
       else if (section === 'notes') bindNotes();
       else if (section === 'comments') bindComments();
       else if (section === 'taxonomy') bindTaxonomy();
-      else if (section === 'links') bindLinks();
-      else if (section === 'games') bindGames();
-      else if (section === 'books') bindBooks();
-      else if (section === 'footprints') bindFootprints();
-      else if (section === 'albums') bindAlbums();
+      else if (collection) collection.mount();
+      else if (section === 'albums') bindAlbums(data, toast, loadAlbums);
       else if (section === 'settings') {
         bindSettings();
         import('../../components/admin/musicQr.js')
           .then((mod) => {
-            if (!qs('#musicQrPanel')) return;
+            if (disposed || !qs('#musicQrPanel')) return;
             musicQrBinding = mod.bindMusicQr(qs('#musicQrPanel'), { toast });
           })
           .catch(() => {
+            if (disposed) return;
             const body = qs('#musicQrPanel .music-qr-body');
             if (body) body.textContent = '扫码面板加载失败，请刷新重试';
           });
@@ -2128,6 +982,8 @@ export default async function createManage(context) {
     },
 
     destroy() {
+      disposed = true;
+      if (collection) collection.destroy();
       if (musicQrBinding && typeof musicQrBinding.destroy === 'function') musicQrBinding.destroy();
       musicQrBinding = null;
     }

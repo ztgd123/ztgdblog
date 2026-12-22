@@ -83,8 +83,8 @@ function archiveRange(rows) {
 
 
 
-function loadNavStats() {
-  Promise.all([
+function loadNavStats(initialStats) {
+  Promise.all(initialStats || [
     api.get('/api/articles', { pageSize: 1 }).catch(() => null),
     api.get('/api/notes/stats').catch(() => null),
     api.get('/api/archive/years').catch(() => null)
@@ -106,7 +106,7 @@ function loadNavStats() {
   });
 }
 
-export function initLeftNav() {
+export function initLeftNav(initialStats) {
   navLinks = qsa('#lnMenu a[data-nav]');
   renderCounts(store.getState());
   syncNav(store.getState().route.path);
@@ -117,7 +117,7 @@ export function initLeftNav() {
     if (state.categories) renderCounts(state);
   });
 
-  loadNavStats();
+  loadNavStats(initialStats);
 }
 
 export default { initLeftNav };

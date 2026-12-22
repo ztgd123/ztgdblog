@@ -14,34 +14,45 @@ import { initFloating } from './components/floating.js';
 import { initMusicPlayer } from './components/musicPlayer.js';
 import { initImagePreview } from './components/imagePreview.js';
 
-import createHome from './views/home.js';
-import createArticles from './views/articles.js';
-import createCategories from './views/categories.js';
-import createRecent from './views/recent.js';
-import createNotice from './views/notice.js';
-import createTopics from './views/topics.js';
-import createGameTopics from './views/gameTopics.js';
-import createReadingTopics from './views/readingTopics.js';
-import createStoryTopics from './views/storyTopics.js';
-import createEncryptedTopics from './views/encryptedTopics.js';
-import createArticleDetail from './views/articleDetail.js';
-import createArchive from './views/archive.js';
-import createNotes from './views/notes.js';
-import createAbout from './views/about.js';
-import createLinks from './views/links.js';
-import createFriends from './views/friends.js';
-import createFootprints from './views/footprints.js';
-import createAlbums from './views/albums.js';
-import createSearch from './views/search.js';
-import createNotFound from './views/notFound.js';
+import createHome, { loadHomeStats } from './views/home.js';
+const createArticles = lazy(() => import('./views/articles.js'));
+const createCategories = lazy(() => import('./views/categories.js'));
+const createRecent = lazy(() => import('./views/recent.js'));
+const createNotice = lazy(() => import('./views/notice.js'));
+const createTopics = lazy(() => import('./views/topics.js'));
+const createGameTopics = lazy(() => import('./views/gameTopics.js'));
+const createReadingTopics = lazy(() => import('./views/readingTopics.js'));
+const createStoryTopics = lazy(() => import('./views/storyTopics.js'));
+const createEncryptedTopics = lazy(() => import('./views/encryptedTopics.js'));
+const createArticleDetail = lazy(() => import('./views/articleDetail.js'));
+const createArchive = lazy(() => import('./views/archive.js'));
+const createNotes = lazy(() => import('./views/notes.js'));
+const createAbout = lazy(() => import('./views/about.js'));
+const createLinks = lazy(() => import('./views/links.js'));
+const createFriends = lazy(() => import('./views/friends.js'));
+const createFootprints = lazy(() => import('./views/footprints.js'));
+const createAlbums = lazy(() => import('./views/albums.js'));
+const createSearch = lazy(() => import('./views/search.js'));
+const createNotFound = lazy(() => import('./views/notFound.js'));
+
+function lazy(load) {
+  return async (context) => {
+    const mod = await load();
+    return context.isCurrent() ? mod.default(context) : null;
+  };
+}
 
 function isAdminPath() {
   return window.location.pathname.indexOf('/admin') === 0;
 }
 
-function registerViews() {
+function registerViews(home) {
 
-  router.register('/', createHome, 'site');
+  router.register('/', () => {
+    const view = createHome(home);
+    home = null;
+    return view;
+  }, 'site');
   router.register('/articles', createArticles, 'site');
   router.register('/recent', createRecent, 'site');
   router.register('/notice', createNotice, 'site');
@@ -63,12 +74,13 @@ function registerViews() {
   router.register('/albums', createAlbums, 'album');
   router.register('/search', createSearch, 'site');
 
-  router.setFallback(() => createNotFound());
+  router.setFallback(createNotFound);
 }
 
 function boot() {
   scroll.start();
-  initLeftNav();
+  const home = window.location.pathname === '/' ? loadHomeStats() : null;
+  initLeftNav(home);
   initSiteIdentity();
   initMenu();
   initSearchPanel();
@@ -78,7 +90,7 @@ function boot() {
   initMusicPlayer();
   initImagePreview();
 
-  registerViews();
+  registerViews(home);
   router.start();
   router.navigate(`${window.location.pathname}${window.location.search}${window.location.hash}`, {
     replace: true,

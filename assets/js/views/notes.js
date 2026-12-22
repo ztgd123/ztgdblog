@@ -1,4 +1,5 @@
 
+import { pagerHtml, bindPager } from '../pagination.js';
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
@@ -35,34 +36,29 @@ function noteCard(note) {
 }
 
 export default function createNotes() {
-  const state = { page: 1, pageData: null, destroyed: false, cleanups: [] };
+  const state = { pageData: null, destroyed: false, cleanups: [] };
 
-  async function fetchPage() {
-    state.pageData = await api.get('/api/notes', { page: state.page, pageSize: 10 });
-  }
+  let disposeRows = null;
+  let disposeImages = null;
 
-  function pagerHtml() {
-    const p = state.pageData;
-    if (p.pages <= 1) return '';
-    let html = '<div class="pager">';
-    for (let i = 1; i <= p.pages; i += 1) {
-      html += `<button type="button" class="chip${i === p.page ? ' is-active' : ''}" data-page="${i}">${i}</button>`;
-    }
-    return `${html}</div>`;
+  function fetchPage(page, signal) {
+    return api.get('/api/notes', { page, pageSize: 10 }, signal);
   }
 
   function paint() {
     const host = document.getElementById('noteList');
     if (!host || state.destroyed) return;
     host.innerHTML = state.pageData.list.map(noteCard).join('') || '<p class="muted">还没有说说。</p>';
-    document.getElementById('notePager').innerHTML = pagerHtml();
-    MotionKit.observeList(host.querySelectorAll('.note'), { batch: 8, step: 70 });
-    MotionKit.observeImages(host.querySelectorAll('.note-image'));
+    document.getElementById('notePager').innerHTML = pagerHtml(state.pageData);
+    if (disposeRows) disposeRows();
+    disposeRows = MotionKit.observeList(host.querySelectorAll('.note'), { batch: 8, step: 70 });
+    if (disposeImages) disposeImages();
+    disposeImages = MotionKit.observeImages(host.querySelectorAll('.note-image'));
   }
 
   return {
     async render() {
-      await fetchPage();
+      state.pageData = await fetchPage(1);
       // 说明不写死 Memos 地址：URL 由后台配置且不下发前台，写死会失效，文案不带链接即可。
       return '<section class="notes-view">'
         + '<h2 class="page-title">NOTES</h2>'
@@ -86,28 +82,17 @@ export default function createNotes() {
         MotionKit.expand(content, open);
         btn.textContent = open ? '收起 ▴' : '展开 ▾';
       };
-      const onPage = (event) => {
-        const btn = event.target.closest ? event.target.closest('[data-page]') : null;
-        if (!btn) return;
-        state.page = Number(btn.getAttribute('data-page')) || 1;
-        fetchPage().then(() => {
-          paint();
-          MotionKit.stagger(document.querySelectorAll('#noteList .note'), { step: 70 });
-        });
-      };
       if (list) {
         list.addEventListener('click', onListClick);
         state.cleanups.push(() => list.removeEventListener('click', onListClick));
       }
-      if (pager) {
-        pager.addEventListener('click', onPage);
-        state.cleanups.push(() => pager.removeEventListener('click', onPage));
-      }
-
+      if (pager) state.cleanups.push(bindPager(pager, state, fetchPage, paint));
       paint();
     },
     destroy() {
       state.destroyed = true;
+      if (disposeRows) disposeRows();
+      if (disposeImages) disposeImages();
       state.cleanups.forEach((fn) => fn());
       state.cleanups = [];
     }

@@ -140,6 +140,7 @@ async function ensureUser(force) {
 function guarded(factory, activeKey) {
   return async (context) => {
     const user = await ensureUser();
+    if (!context.isCurrent()) return emptyView();
     if (!user) {
 
       adminRouter.navigate('/admin/login', { replace: true });

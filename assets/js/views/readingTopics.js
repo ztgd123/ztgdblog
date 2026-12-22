@@ -2,45 +2,19 @@ import api from '../api.js';
 import MotionKit from '../motion.js';
 import { escapeHtml } from '../dom.js';
 
-function yearsOf(items) {
-  const years = [];
+function groupBooks(items) {
+  const groups = new Map();
   items.forEach((item) => {
-    const matched = /^(\d{4})-\d{2}-\d{2}$/.exec(String(item.finishDate || ''));
-    if (matched && years.indexOf(matched[1]) === -1) years.push(matched[1]);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(item && item.finishDate || ''));
+    if (!match) return;
+    const [, year, month, day] = match;
+    if (!groups.has(year)) groups.set(year, { books: [], counts: Array(12).fill(0), favorite: null });
+    const group = groups.get(year);
+    group.books.push(item);
+    if (!group.favorite && Number(item.isFavorite) === 1) group.favorite = item;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) group.counts[month - 1] += 1;
   });
-  years.sort((a, b) => (a < b ? 1 : (a > b ? -1 : 0)));
-  return years;
-}
-
-function countsOf(items, years) {
-  const counts = {};
-  years.forEach((year) => {
-    counts[year] = items.filter((item) => String(item.finishDate || '').indexOf(`${year}-`) === 0).length;
-  });
-  return counts;
-}
-
-function monthlyCounts(items, year) {
-  const counts = [];
-  for (let i = 0; i < 12; i += 1) counts.push(0);
-  items.forEach((item) => {
-    const raw = String((item && item.finishDate) || '');
-    const matched = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
-    if (!matched || matched[1] !== year) return;
-    const month = Number(matched[2]);
-    const day = Number(matched[3]);
-    if (month < 1 || month > 12 || day < 1 || day > 31) return;
-    counts[month - 1] += 1;
-  });
-  return counts;
-}
-
-function favoriteOf(items, year) {
-  const current = items.filter((item) => String((item && item.finishDate) || '').indexOf(`${year}-`) === 0);
-  for (let i = 0; i < current.length; i += 1) {
-    if (Number(current[i] && current[i].isFavorite) === 1) return current[i];
-  }
-  return null;
+  return groups;
 }
 
 function lineSvg(counts, year) {
@@ -90,24 +64,22 @@ function favoriteHtml(favorite, year) {
     + '</aside>';
 }
 
-function summaryHtml(items, year) {
-  const counts = monthlyCounts(items, year);
+function summaryHtml({ counts, favorite }, year) {
   return '<div class="reading-summary">'
     + '<figure class="reading-chart">'
     + `<figcaption class="reading-chart__title">${escapeHtml(year)} 年阅读完成数量</figcaption>`
     + lineSvg(counts, year)
     + '</figure>'
-    + favoriteHtml(favoriteOf(items, year), year)
+    + favoriteHtml(favorite, year)
     + '</div>';
 }
 
-function tabsHtml(years, activeYear, counts) {
+function tabsHtml(years, activeYear, groups) {
   if (!years.length) return '';
   const buttons = years.map((year) => {
     const active = year === activeYear ? ' is-active' : '';
     const pressed = year === activeYear ? 'true' : 'false';
-    const count = counts && typeof counts[year] === 'number' ? counts[year] : 0;
-    const countText = String(count);
+    const countText = String(groups.get(year).books.length);
     const label = `${year} 年，共 ${countText} 本`;
     return `<button class="reading-year${active}" type="button" data-year="${escapeHtml(year)}" `
       + `aria-pressed="${pressed}" aria-label="${escapeHtml(label)}">${escapeHtml(year)}`
@@ -167,8 +139,8 @@ export default async function createReadingTopics() {
     error = err.message || '阅读记录加载失败';
   }
 
-  const years = yearsOf(items);
-  const counts = countsOf(items, years);
+  const groups = groupBooks(items);
+  const years = Array.from(groups.keys()).sort().reverse();
   let activeYear = years.length ? years[0] : '';
   let tabsHost = null;
   let tableHost = null;
@@ -185,29 +157,23 @@ export default async function createReadingTopics() {
     }
   }
 
-  function draw() {
-    if (!tabsHost || !tableHost) return;
-    tabsHost.innerHTML = tabsHtml(years, activeYear, counts);
-    const current = items.filter((item) => String(item.finishDate || '').indexOf(`${activeYear}-`) === 0);
-    const prefix = years.length ? summaryHtml(items, activeYear) : '';
-    tableHost.innerHTML = prefix + tableHtml(current);
-    observeRows();
+  function content() {
+    const group = groups.get(activeYear);
+    return group ? summaryHtml(group, activeYear) + tableHtml(group.books) : '';
   }
 
   return {
     render() {
-      const notice = error ? emptyHtml(error) : (items.length ? '' : emptyHtml('还没有阅读记录'));
-      const current = items.filter((item) => String(item.finishDate || '').indexOf(`${activeYear}-`) === 0);
-      const prefix = years.length ? summaryHtml(items, activeYear) : '';
+      const notice = error ? emptyHtml(error) : (years.length ? '' : emptyHtml('还没有阅读记录'));
       return '<section class="reading-view">'
         + '<h2 class="page-title">READING</h2>'
         + '<p class="page-sub">阅读记录 · 一年一张表</p>'
         + '<p class="reading-note">过往阅读记录尚未录入完成</p>'
         + '<a class="reading-back" href="/topics" data-link>返回专题</a>'
         + notice
-        + tabsHtml(years, activeYear, counts)
+        + tabsHtml(years, activeYear, groups)
         + '<div class="reading-table-host" id="readingTableHost">'
-        + (items.length ? prefix + tableHtml(current) : '')
+        + content()
         + '</div>'
         + '</section>';
     },
@@ -223,9 +189,15 @@ export default async function createReadingTopics() {
           : null;
         if (!button || typeof button.getAttribute !== 'function') return;
         const year = String(button.getAttribute('data-year') || '');
-        if (years.indexOf(year) === -1 || year === activeYear) return;
+        if (!groups.has(year) || year === activeYear) return;
         activeYear = year;
-        draw();
+        const previous = tabsHost.querySelector('.is-active');
+        previous.classList.remove('is-active');
+        previous.setAttribute('aria-pressed', 'false');
+        button.classList.add('is-active');
+        button.setAttribute('aria-pressed', 'true');
+        tableHost.innerHTML = content();
+        observeRows();
       };
       tabsHost.addEventListener('click', onClick);
     },

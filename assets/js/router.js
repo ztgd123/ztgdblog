@@ -61,7 +61,7 @@ export class Router {
         console.error('[router] destroy error', err);
       }
     }
-    await wait(MotionKit.isReduced() ? 0 : 180);
+    if (view && !MotionKit.isReduced()) await wait(180);
   }
 
   swap(html, layout) {
@@ -72,12 +72,13 @@ export class Router {
     window.scrollTo(0, 0);
   }
 
-  enter(view) {
+  enter(view, token) {
     if (!this.root) return;
     this.root.classList.add('is-entering');
 
     void this.root.offsetWidth;
     window.requestAnimationFrame(() => {
+      if (token !== this.navToken) return;
       this.root.classList.remove('is-entering');
       this.root.classList.add('is-ready');
       if (view && typeof view.mount === 'function') {
@@ -109,26 +110,32 @@ export class Router {
     url.searchParams.forEach((value, key) => { query[key] = value; });
 
     document.body.dataset.layout = route.layout;
-    await this.beforeLeave(this.currentView);
+    const previous = this.currentView;
+    this.currentView = null;
+    await this.beforeLeave(previous);
     if (token !== this.navToken) return;
 
     let view = null;
-    if (typeof route.factory === 'function') {
-      try {
-        view = await route.factory({ path: url.pathname, query, params: route.params });
-      } catch (err) {
-        console.error('[router] factory error', err);
+    let html = '';
+    const isCurrent = () => token === this.navToken;
+    try {
+      if (typeof route.factory === 'function') {
+        view = await route.factory({ path: url.pathname, query, params: route.params, isCurrent });
       }
+      if (!isCurrent()) return;
+      if (view && typeof view.render === 'function') html = await view.render();
+    } catch (err) {
+      if (!isCurrent()) return;
+      console.error('[router] load error', err);
+      view = null;
+      html = '<section class="view-placeholder" role="alert">页面加载失败，请刷新重试。</section>';
     }
-    if (token !== this.navToken) return;
-
-    const html = view && typeof view.render === 'function' ? await view.render() : '';
-    if (token !== this.navToken) return;
+    if (!isCurrent()) return;
 
     this.swap(html, route.layout);
     this.currentView = view;
     this.currentPath = url.pathname;
-    this.enter(view);
+    this.enter(view, token);
 
     store.setState({ route: { path: url.pathname, layout: route.layout, query } });
   }
