@@ -61,7 +61,8 @@ function buildColumns(state) {
     column('ARTICLES', [{ label: '全部文章', url: '/articles' }].concat(categories)),
 
     column('NOTES', [
-      { label: '碎碎念', url: '/notes' }
+      { label: '碎碎念', url: '/notes' },
+      { label: '相册', url: '/albums' }
     ]),
     column('ARCHIVE', years),
 

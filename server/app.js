@@ -20,6 +20,7 @@ if (config.trustProxy > 0) app.set('trust proxy', config.trustProxy);
 app.use(cacheHeaders.globalHeaders);
 app.use('/api', cacheHeaders.apiNoStore);
 app.use('/rss.xml', cacheHeaders.rssShortCache);
+app.use('/article-rss.xml', cacheHeaders.rssShortCache);
 
 
 app.use(express.json({ limit: '2mb' }));
@@ -69,7 +70,9 @@ if (fs.existsSync(routesFile)) {
 
 const rssFile = path.join(__dirname, 'routes', 'rss.js');
 if (fs.existsSync(rssFile)) {
-  app.get('/rss.xml', require(rssFile));
+  const rssRoute = require(rssFile);
+  app.get('/rss.xml', rssRoute);
+  app.get('/article-rss.xml', rssRoute.articleOnly);
 }
 
 

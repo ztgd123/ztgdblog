@@ -12,6 +12,7 @@ import { initSearchPanel } from './components/searchPanel.js';
 import { initFooter } from './components/footer.js';
 import { initFloating } from './components/floating.js';
 import { initMusicPlayer } from './components/musicPlayer.js';
+import { initImagePreview } from './components/imagePreview.js';
 
 import createHome from './views/home.js';
 import createArticles from './views/articles.js';
@@ -30,6 +31,7 @@ import createAbout from './views/about.js';
 import createLinks from './views/links.js';
 import createFriends from './views/friends.js';
 import createFootprints from './views/footprints.js';
+import createAlbums from './views/albums.js';
 import createSearch from './views/search.js';
 import createNotFound from './views/notFound.js';
 
@@ -58,6 +60,7 @@ function registerViews() {
   router.register('/links', createLinks, 'site');
   router.register('/friends', createFriends, 'site');
   router.register('/footprints', createFootprints, 'site');
+  router.register('/albums', createAlbums, 'album');
   router.register('/search', createSearch, 'site');
 
   router.setFallback(() => createNotFound());
@@ -73,6 +76,7 @@ function boot() {
   initRails();
   initFloating();
   initMusicPlayer();
+  initImagePreview();
 
   registerViews();
   router.start();

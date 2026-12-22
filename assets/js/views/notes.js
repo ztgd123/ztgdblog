@@ -2,10 +2,6 @@
 import api from '../api.js';
 import { escapeHtml } from '../dom.js';
 import MotionKit from '../motion.js';
-import Comments from '../components/comments.js';
-
-
-
 
 function fmt(iso) {
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
@@ -22,79 +18,27 @@ function fmt(iso) {
   return `${m[1]}.${m[2]}.${m[3]}${m[4] ? ` ${m[4]}:${m[5]}` : ''}`;
 }
 
-
-
-
-
-
-const COMMENT_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
-  + '<path d="M4 5.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-4.5 3V17.5H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"/>'
-  + '</svg>';
-
 function noteCard(note) {
   const images = (note.images || []).map((src) => (
     `<img class="note-image" src="${escapeHtml(src)}" alt="" loading="lazy">`
   )).join('');
   const long = String(note.contentHtml || '').length > 220;
+  // 不再渲染评论按钮、评论容器和右上角 ✦：碎碎念要精简，评论引导到 Memos，
+  // 卡片里也就没有需要 mounted/销毁的评论实例了。
   return `<article class="note" id="note-${note.id}" data-note-id="${note.id}">`
     + `<time>${escapeHtml(fmt(note.publishedAt))}</time>`
     + `<div class="note-content${long ? ' is-collapsible' : ''}" data-note-content>${note.contentHtml}</div>`
     + (long ? '<button class="chip note-more" type="button" data-expand>展开 ▾</button>' : '')
     + (images ? `<div class="note-images">${images}</div>` : '')
-    + '<div class="meta">'
-    + (note.label ? `<span>${escapeHtml(note.label)}</span>` : '')
-    + `<button class="note-comment-toggle" type="button" data-comment-toggle aria-label="评论" `
-    + `aria-expanded="false" title="评论">${COMMENT_ICON}</button>`
-    + '</div>'
-    + '<div class="note-comments" data-comments hidden></div>'
-    + '<span class="corner-star" aria-hidden="true">✦</span>'
+    + (note.label ? `<div class="meta"><span>${escapeHtml(note.label)}</span></div>` : '')
     + '</article>';
 }
 
 export default function createNotes() {
-  const state = { page: 1, pageData: null, destroyed: false, cleanups: [], openComments: {} };
+  const state = { page: 1, pageData: null, destroyed: false, cleanups: [] };
 
   async function fetchPage() {
     state.pageData = await api.get('/api/notes', { page: state.page, pageSize: 10 });
-  }
-
-  function closeComments(card) {
-    if (!card) return;
-    const id = card.getAttribute('data-note-id');
-    if (!id) return;
-    const instance = state.openComments[id];
-    if (instance && typeof instance.destroy === 'function') instance.destroy();
-    delete state.openComments[id];
-    const box = card.querySelector('[data-comments]');
-    const button = card.querySelector('[data-comment-toggle]');
-    if (box) {
-      box.innerHTML = '';
-      box.hidden = true;
-    }
-    if (button) button.setAttribute('aria-expanded', 'false');
-  }
-
-  function openComments(card) {
-    const id = card.getAttribute('data-note-id');
-    if (!id) return;
-    const box = card.querySelector('[data-comments]');
-    if (!box) return;
-    box.hidden = false;
-    state.openComments[id] = Comments.mount({
-      host: box,
-      targetType: 'note',
-      targetId: Number(id)
-    });
-    const button = card.querySelector('[data-comment-toggle]');
-    if (button) button.setAttribute('aria-expanded', 'true');
-  }
-
-  function closeAllComments() {
-    Object.keys(state.openComments).forEach((id) => {
-      const instance = state.openComments[id];
-      if (instance && typeof instance.destroy === 'function') instance.destroy();
-      delete state.openComments[id];
-    });
   }
 
   function pagerHtml() {
@@ -118,11 +62,12 @@ export default function createNotes() {
 
   return {
     async render() {
-      
       await fetchPage();
+      // 说明不写死 Memos 地址：URL 由后台配置且不下发前台，写死会失效，文案不带链接即可。
       return '<section class="notes-view">'
         + '<h2 class="page-title">NOTES</h2>'
         + '<p class="page-sub">就是一些碎碎念</p>'
+        + '<p class="note-notice">碎碎念来自 Memos；想评论请到 Memos 留言。</p>'
         + '<div class="note-list" id="noteList"></div>'
         + '<div id="notePager"></div>'
         + '</section>';
@@ -132,15 +77,6 @@ export default function createNotes() {
       const pager = document.getElementById('notePager');
 
       const onListClick = (event) => {
-        const commentBtn = event.target.closest ? event.target.closest('[data-comment-toggle]') : null;
-        if (commentBtn) {
-          const card = commentBtn.closest('.note');
-          if (!card) return;
-          const id = card.getAttribute('data-note-id');
-          if (state.openComments[id]) closeComments(card);
-          else openComments(card);
-          return;
-        }
         const btn = event.target.closest ? event.target.closest('[data-expand]') : null;
         if (!btn) return;
         const card = btn.closest('.note');
@@ -153,7 +89,6 @@ export default function createNotes() {
       const onPage = (event) => {
         const btn = event.target.closest ? event.target.closest('[data-page]') : null;
         if (!btn) return;
-        closeAllComments();
         state.page = Number(btn.getAttribute('data-page')) || 1;
         fetchPage().then(() => {
           paint();
@@ -173,7 +108,6 @@ export default function createNotes() {
     },
     destroy() {
       state.destroyed = true;
-      closeAllComments();
       state.cleanups.forEach((fn) => fn());
       state.cleanups = [];
     }

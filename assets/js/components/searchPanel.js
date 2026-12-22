@@ -83,7 +83,9 @@ export function initSearchPanel() {
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && isOpen) close();
 
-    if (event.key === '/' && !isOpen && document.activeElement !== input) {
+    // 为什么预览层打开时禁用 /：预览层 z-index 1300 在最上层，此时打开搜索面板会被盖住还会抢焦点。
+    if (event.key === '/' && !isOpen && document.activeElement !== input
+      && !document.querySelector('.img-preview.is-open')) {
       event.preventDefault();
       open();
     }

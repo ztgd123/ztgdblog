@@ -2,6 +2,8 @@
 
 const config = require('../config');
 const articleService = require('../services/articleService');
+const noteService = require('../services/noteService');
+const markdown = require('../markdown');
 
 function xml(value) {
   return String(value === null || value === undefined ? '' : value)
@@ -55,49 +57,130 @@ function requestBaseUrl(req) {
   return `${protocol}://${host}`;
 }
 
-module.exports = async function rss(req, res, next) {
+function absoluteUrl(baseUrl, target) {
+  const value = String(target === null || target === undefined ? '' : target).trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  if (value.charAt(0) === '/') return `${baseUrl}${value}`;
+  return `${baseUrl}/${value}`;
+}
+
+function noteTitle(note) {
+  const plain = markdown.stripTags(note.contentHtml || note.content || '')
+    .replace(/\s+/g, ' ').trim();
+  const text = plain || '碎碎念';
+  return text.length > 60 ? `${text.slice(0, 60)}…` : text;
+}
+
+function noteDescription(note, baseUrl) {
+  const images = Array.isArray(note.images)
+    ? note.images.map((src) => `<img src="${xml(absoluteUrl(baseUrl, src))}" alt="" />`).join('')
+    : '';
+  const html = `${note.contentHtml || ''}${images}`.replace(/\]\]>/g, ']]]]><![CDATA[>');
+  return `<![CDATA[${html}]]>`;
+}
+
+function articleItem(article, baseUrl) {
+  const link = `${baseUrl}${article.url}`;
+  return [
+    '    <item>',
+    `      <title>${xml(article.title)}</title>`,
+    `      <link>${xml(link)}</link>`,
+    `      <guid isPermaLink="true">${xml(link)}</guid>`,
+    `      <pubDate>${xml(rfc822(article.publishedAt))}</pubDate>`,
+    `      <description>${xml(article.summary)}</description>`,
+    '    </item>'
+  ].join('\n');
+}
+
+function noteItem(note, baseUrl) {
+  const link = `${baseUrl}/notes#note-${note.id}`;
+  return [
+    '    <item>',
+    `      <title>${xml(noteTitle(note))}</title>`,
+    `      <link>${xml(link)}</link>`,
+    `      <guid isPermaLink="true">${xml(link)}</guid>`,
+    `      <pubDate>${xml(rfc822(note.publishedAt))}</pubDate>`,
+    `      <description>${noteDescription(note, baseUrl)}</description>`,
+    '    </item>'
+  ].join('\n');
+}
+
+function isoValue(item) {
+  return String(item && item.publishedAt ? item.publishedAt : '').replace(' ', 'T');
+}
+
+function buildItems(articles, notes, baseUrl) {
+  const items = [];
+  (articles || []).forEach((article) => {
+    items.push({ at: isoValue(article), xml: articleItem(article, baseUrl) });
+  });
+  (notes || []).forEach((note) => {
+    items.push({ at: isoValue(note), xml: noteItem(note, baseUrl) });
+  });
+  items.sort((a, b) => {
+    if (a.at > b.at) return -1;
+    if (a.at < b.at) return 1;
+    return 0;
+  });
+  return items.map((item) => item.xml).join('\n');
+}
+
+function renderFeed(baseUrl, itemsXml, options) {
+  const opts = options || {};
+  const title = opts.title || 'ZTGD 的小窝';
+  const description = opts.description || '关于生活、读书、前端与偶尔的胡思乱想。';
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0">',
+    '  <channel>',
+    `    <title>${xml(title)}</title>`,
+    `    <link>${xml(baseUrl + '/')}</link>`,
+    `    <description>${xml(description)}</description>`,
+    `    <language>zh-CN</language>`,
+    `    <lastBuildDate>${xml(new Date().toUTCString())}</lastBuildDate>`,
+    itemsXml,
+    '  </channel>',
+    '</rss>',
+    ''
+  ].join('\n');
+}
+
+async function renderRss(req, res, includeNotes) {
+  const baseUrl = requestBaseUrl(req);
+  const withNotes = includeNotes === true;
+  const [articleResult, noteResult] = await Promise.all([
+    articleService.list({ page: 1, pageSize: 20 }),
+    withNotes ? noteService.list({ page: 1, pageSize: 20 }) : Promise.resolve({ list: [] })
+  ]);
+  const itemsXml = buildItems(articleResult.list, noteResult.list, baseUrl);
+  const options = withNotes
+    ? { title: 'ZTGD 的小窝', description: '关于生活、读书、前端与偶尔的胡思乱想。' }
+    : { title: 'ZTGD 的小窝 · 文章', description: '仅文章更新。' };
+  const body = renderFeed(baseUrl, itemsXml, options);
+  res.status(200);
+  res.type('application/rss+xml; charset=utf-8');
+  return res.send(body);
+}
+
+async function rss(req, res, next) {
   try {
-    const result = await articleService.list({ page: 1, pageSize: 20 });
-    const baseUrl = requestBaseUrl(req);
-    const title = 'ZTGD 的小窝';
-    const description = '关于生活、读书、前端与偶尔的胡思乱想。';
-
-    const items = result.list.map((article) => {
-      const link = `${baseUrl}${article.url}`;
-      return [
-        '    <item>',
-        `      <title>${xml(article.title)}</title>`,
-        `      <link>${xml(link)}</link>`,
-        `      <guid isPermaLink="true">${xml(link)}</guid>`,
-        `      <pubDate>${xml(rfc822(article.publishedAt))}</pubDate>`,
-        `      <description>${xml(article.summary)}</description>`,
-        '    </item>'
-      ].join('\n');
-    }).join('\n');
-
-    const body = [
-      '<?xml version="1.0" encoding="UTF-8"?>',
-      '<rss version="2.0">',
-      '  <channel>',
-      `    <title>${xml(title)}</title>`,
-      `    <link>${xml(baseUrl + '/')}</link>`,
-      `    <description>${xml(description)}</description>`,
-      `    <language>zh-CN</language>`,
-      `    <lastBuildDate>${xml(new Date().toUTCString())}</lastBuildDate>`,
-      items,
-      '  </channel>',
-      '</rss>',
-      ''
-    ].join('\n');
-
-    res.status(200);
-    res.type('application/rss+xml; charset=utf-8');
-    return res.send(body);
+    return await renderRss(req, res, true);
   } catch (err) {
     return next(err);
   }
-};
+}
 
+async function articleOnly(req, res, next) {
+  try {
+    return await renderRss(req, res, false);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+module.exports = rss;
+module.exports.articleOnly = articleOnly;
 module.exports.xml = xml;
 module.exports.rfc822 = rfc822;
 module.exports.requestBaseUrl = requestBaseUrl;

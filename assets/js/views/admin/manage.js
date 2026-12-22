@@ -2,7 +2,7 @@
 import api from '../../api.js';
 import { PLATFORMS } from '../../gamePlatforms.js';
 import {
-  escapeHtml, qs, qsa, formatMonthDay, beijingInputValue, beijingInputToUtcIso
+  escapeHtml, qs, qsa, formatMonthDay
 } from '../../dom.js';
 
 
@@ -24,6 +24,7 @@ function sectionOf(path) {
   if (path.indexOf('/admin/games') === 0) return 'games';
   if (path.indexOf('/admin/books') === 0) return 'books';
   if (path.indexOf('/admin/footprints') === 0) return 'footprints';
+  if (path.indexOf('/admin/albums') === 0) return 'albums';
   if (path.indexOf('/admin/settings') === 0) return 'settings';
   if (path.indexOf('/admin/media') === 0 || path.indexOf('/admin/backup') === 0) return 'media';
   return 'posts';
@@ -129,7 +130,8 @@ async function loadNotes(query) {
   });
 }
 
-function notesHtml(data) {
+// 列表行渲染抽成公共函数：首次渲染与同步后原地刷新共用，避免两处各写一份导致不一致。
+function noteRowsHtml(data) {
   const rows = (data.list || []).map((item) => (
     '<tr>'
     + `<td class="note-cell"><div class="note-text">${escapeHtml(item.content)}</div>`
@@ -137,46 +139,29 @@ function notesHtml(data) {
     + `${(item.images || []).length} 张图</div></td>`
     + `<td>${statusTag(item.status || 'published')}</td>`
     + `<td class="num">${escapeHtml(formatMonthDay(item.publishedAt))}</td>`
-
-    + '<td class="ops">'
-    + `<button class="op" type="button" data-edit-note="${item.id}">编辑</button>`
-    + `<button class="op op--danger" type="button" data-del-note="${item.id}">删除</button>`
-    + '</td>'
     + '</tr>'
   )).join('');
+  return rows || emptyRow(3, '还没有说说，点上方按钮从 Memos 同步');
+}
 
+function notesHtml(data) {
   return '<div class="admin-head">'
     + '<div><div class="en-label">NOTES</div><h1 class="admin-h1">说说管理</h1></div>'
     + '</div>'
+    // 碎碎念改为 memos 的只读镜像：不再提供手动新建/编辑，只保留手动同步入口。
     + '<section class="panel">'
-    + '<div class="panel__head"><h2 class="panel__title" id="noteFormTitle">新建说说</h2></div>'
-    + '<form class="inline-form" id="noteForm">'
-    + '<input type="hidden" id="noteId" value="">'
-    + '<label class="side-field"><span>内容（支持 Markdown）</span>'
-    + '<textarea id="noteContent" rows="3" maxlength="5000" required '
-    + 'placeholder="随手记一句…"></textarea></label>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>标签</span>'
-    + '<input type="text" id="noteLabel" maxlength="64" placeholder="随便啦（十）"></label>'
-    + '<label class="side-field"><span>图片地址（逗号分隔）</span>'
-    + '<input type="text" id="noteImages" placeholder="/uploads/images/xxx.jpg"></label>'
-    + '</div>'
-    + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>发布时间（北京时间）</span>'
-    + '<input type="datetime-local" id="noteDate"></label>'
-    + '<label class="side-field"><span>状态</span>'
-    + '<select id="noteStatus"><option value="published">已发布</option>'
-    + '<option value="draft">草稿</option></select></label>'
-    + '</div>'
+    + '<div class="panel__head"><h2 class="panel__title">从 Memos 同步</h2></div>'
+    + '<p class="panel__desc">碎碎念来自 Memos，点同步拉取访客可见的内容。'
+    + '只同步访客可见（PUBLIC）的碎碎念，私密、需密码、空间内的内容会被拦截，不会同步过来。</p>'
     + '<div class="inline-form__actions">'
-    + '<button class="btn-primary" type="submit" id="noteSubmit">保存说说</button>'
-    + '<button class="btn-ghost" type="button" id="noteReset">清空</button>'
+    + '<button class="btn-primary" type="button" id="memosSyncBtn">从 Memos 同步</button>'
     + '</div>'
-    + '</form>'
+    + '<p class="muted">需要先在「站点设置」配置 Memos 站点地址与访问令牌。</p>'
+    + '<div class="panel__desc" id="memosSyncResult" hidden></div>'
     + '</section>'
     + '<div class="table-wrap"><table class="admin-table">'
-    + '<thead><tr><th>内容</th><th>状态</th><th>日期</th><th>操作</th></tr></thead>'
-    + `<tbody>${rows || emptyRow(4, '还没有说说')}</tbody>`
+    + '<thead><tr><th>内容</th><th>状态</th><th>日期</th></tr></thead>'
+    + `<tbody id="notesTbody">${noteRowsHtml(data)}</tbody>`
     + '</table></div>'
     + pageNav('/admin/notes', {}, data);
 }
@@ -393,6 +378,10 @@ async function loadFootprints() {
   return api.get('/api/admin/footprints');
 }
 
+async function loadAlbums() {
+  return api.get('/api/admin/albums');
+}
+
 async function loadBooks() {
   return api.get('/api/admin/books');
 }
@@ -542,6 +531,132 @@ function booksHtml(data) {
     + '<th>最爱</th><th>相关文章</th><th>操作</th></tr></thead>'
     + `<tbody>${rows || emptyRow(7, '还没有书籍记录')}</tbody>`
     + '</table></div>';
+}
+
+const ALBUM_DEFAULT_COVER = 'https://cdn.jsdelivr.net/gh/ztgd123/picx-images-hosting@main/default/ztgd-default.6c3f00.webp';
+
+function isHttpUrl(value) {
+  return /^https?:\/\//i.test(String(value || '').trim());
+}
+
+function albumTimeText(iso) {
+  const pad = (n) => (n < 10 ? `0${n}` : String(n));
+  const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
+  if (lib && typeof lib.beijingParts === 'function') {
+    const p = lib.beijingParts(iso);
+    if (p) {
+      return `${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}`;
+    }
+  }
+  const ms = Date.parse(String(iso || ''));
+  if (isNaN(ms)) return '—';
+  const d = new Date(ms + 8 * 3600 * 1000);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} `
+    + `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+
+function albumImgHtml(url, className) {
+  const fallback = ALBUM_DEFAULT_COVER.replace(/'/g, "\\'");
+  return `<img class="${className}" src="${escapeHtml(url)}" alt="" loading="lazy" `
+    + 'referrerpolicy="no-referrer" '
+    + `onerror="if(this.dataset.fallback){this.style.display='none';}`
+    + `else{this.dataset.fallback='1';this.src='${fallback}';}">`;
+}
+
+function albumsHtml(data) {
+  const list = (data && data.list) || [];
+  const cards = list.map((album) => {
+    const items = Array.isArray(album.items) ? album.items : [];
+    const coverUrl = isHttpUrl(album.cover) ? String(album.cover).trim() : ALBUM_DEFAULT_COVER;
+    const cover = albumImgHtml(coverUrl, 'album-admin-cover');
+    const rows = items.map((item) => {
+      const url = String(item.imageUrl || '');
+      const safe = isHttpUrl(url) ? url.trim() : '';
+      const preview = safe ? albumImgHtml(safe, 'album-admin-thumb') : '—';
+      const link = safe
+        ? `<a class="table-link album-admin-url" href="${escapeHtml(safe)}" target="_blank" `
+          + `rel="noopener noreferrer">${escapeHtml(safe)}</a>`
+        : `<span class="album-admin-url">${escapeHtml(url || '—')}</span>`;
+      return '<tr>'
+        + `<td class="album-admin-preview-cell">${preview}</td>`
+        + `<td class="album-admin-url-cell">${link}</td>`
+        + `<td class="album-admin-desc-cell">${escapeHtml(item.description || '—')}</td>`
+        + `<td class="num album-admin-time">${escapeHtml(albumTimeText(item.createdAt))}</td>`
+        + '<td class="ops">'
+        + `<button class="op op--danger" type="button" data-del-album-item="${escapeHtml(item.id)}" `
+        + `data-album-id="${escapeHtml(album.id)}">删除</button>`
+        + '</td>'
+        + '</tr>';
+    }).join('');
+    const empty = '<tr><td class="table-empty" colspan="5">还没有图片，点击「新增图片」添加</td></tr>';
+    const sortOrder = album.sortOrder === undefined || album.sortOrder === null ? 0 : album.sortOrder;
+
+    return `<section class="panel album-admin-card" data-album-id="${escapeHtml(album.id)}">`
+      + '<div class="panel__head album-admin-card__head">'
+      + '<div class="album-admin-card__main">'
+      + cover
+      + '<div class="album-admin-card__info">'
+      + `<h2 class="panel__title">${escapeHtml(album.title)}</h2>`
+      + `<p class="album-admin-card__desc">${escapeHtml(album.description || '—')}</p>`
+      + `<div class="album-admin-card__meta">${items.length} 张照片 · 排序 ${escapeHtml(sortOrder)}</div>`
+      + '</div>'
+      + '</div>'
+      + '<div class="album-admin-card__actions">'
+      + `<button class="op" type="button" data-edit-album="${escapeHtml(album.id)}" `
+      + `data-title="${escapeHtml(album.title || '')}" `
+      + `data-description="${escapeHtml(album.description || '')}" `
+      + `data-sort="${escapeHtml(sortOrder)}">改</button>`
+      + `<button class="op op--danger" type="button" data-del-album="${escapeHtml(album.id)}">删</button>`
+      + `<button class="btn-primary album-admin-add-btn" type="button" `
+      + `data-add-album-item="${escapeHtml(album.id)}">新增图片</button>`
+      + '</div>'
+      + '</div>'
+      + '<div class="table-wrap album-admin-table-wrap"><table class="admin-table">'
+      + '<thead><tr><th>预览</th><th>图片链接</th><th>描述</th><th>上传日期</th><th>操作</th></tr></thead>'
+      + `<tbody>${rows || empty}</tbody>`
+      + '</table></div>'
+      + `<form class="inline-form album-admin-item-form" data-album-item-form `
+      + `data-album-id="${escapeHtml(album.id)}" hidden>`
+      + '<div class="inline-form__row">'
+      + '<label class="side-field"><span>图片 URL</span>'
+      + '<input type="text" inputmode="url" name="imageUrl" placeholder="https://..." '
+      + 'maxlength="1000" required></label>'
+      + '<label class="side-field"><span>描述（选填）</span>'
+      + '<input type="text" name="description" maxlength="500"></label>'
+      + '</div>'
+      + '<p class="side-hint album-admin-item-hint">上传日期自动记录为添加时间，不可修改</p>'
+      + '<div class="inline-form__actions">'
+      + '<button class="btn-primary" type="submit">添加图片</button>'
+      + '<button class="btn-ghost" type="button" data-cancel-album-item>取消</button>'
+      + '</div>'
+      + '</form>'
+      + '</section>';
+  }).join('');
+
+  return '<div class="admin-head">'
+    + '<div><div class="en-label">ALBUMS</div><h1 class="admin-h1">相册管理</h1></div>'
+    + '</div>'
+    + '<p class="panel__desc">封面自动取相册最新一张图片，没有图片时使用默认封面；'
+    + '图片直接填链接添加，上传日期自动记录不可修改。</p>'
+    + '<section class="panel">'
+    + '<div class="panel__head"><h2 class="panel__title" id="albumFormTitle">新增相册</h2></div>'
+    + '<form class="inline-form" id="albumForm">'
+    + '<input type="hidden" id="albumId" value="">'
+    + '<div class="inline-form__row">'
+    + '<label class="side-field"><span>相册名称</span>'
+    + '<input type="text" id="albumTitle" maxlength="120" required placeholder="填写相册名称"></label>'
+    + '<label class="side-field"><span>描述（选填）</span>'
+    + '<input type="text" id="albumDesc" maxlength="500"></label>'
+    + '<label class="side-field"><span>排序（选填）</span>'
+    + '<input type="number" id="albumSort" value="0"></label>'
+    + '</div>'
+    + '<div class="inline-form__actions">'
+    + '<button class="btn-primary" type="submit">保存相册</button>'
+    + '<button class="btn-ghost" type="button" id="albumReset">清空</button>'
+    + '</div>'
+    + '</form>'
+    + '</section>'
+    + (cards || '<section class="panel"><p class="muted album-admin-empty">还没有相册，在上方「新增相册」创建一个。</p></section>');
 }
 
 function gamesHtml(data) {
@@ -848,6 +963,17 @@ const SETTINGS_FIELDS = [
     key: 'ai_summary_max_chars', label: 'AI 总结正文截断长度', type: 'number',
     hint: '送入模型的正文最多保留多少字符，默认 20000，可填 500–60000。为什么要截断：防止超长文章超出模型上下文或产生超额费用；不影响缓存 hash 的计算。',
     example: '20000'
+  },
+  // 碎碎念改为 memos 的只读镜像：这两项是服务端拉取 memos 的凭据，和 SMTP/AI Key 一样只存服务端。
+  {
+    key: 'memos_url', label: 'Memos 站点地址', type: 'string',
+    hint: '填 Memos 站点根地址（不带 /api，例如 https://memos.example.com）；后台会自己拼 /api。同步时只拉取访客可见（PUBLIC）的碎碎念，私密、需密码、空间内的内容不会同步过来。',
+    example: 'https://memos.example.com'
+  },
+  {
+    key: 'memos_token', label: 'Memos 访问令牌', type: 'string', password: true,
+    hint: '在 Memos 账号设置里创建的访问令牌，只保存在服务端。后台始终显示掩码 ******，留空或保持掩码都不会覆盖已保存的令牌；鉴权失败时同步会报「请检查令牌」。',
+    example: '服务端专用，不要填到前台'
   }
 ];
 
@@ -1009,6 +1135,7 @@ export default async function createManage(context) {
     else if (section === 'games') data = await loadGames();
     else if (section === 'books') data = await loadBooks();
     else if (section === 'footprints') data = await loadFootprints();
+    else if (section === 'albums') data = await loadAlbums();
     else if (section === 'settings') data = await loadSettings();
     else data = await loadMedia();
   } catch (err) {
@@ -1018,6 +1145,7 @@ export default async function createManage(context) {
   const titles = {
     posts: '文章管理', notes: '说说管理', comments: '评论管理', taxonomy: '分类与标签',
     links: '友链管理', games: '游戏管理', books: '书籍管理', footprints: '足迹管理',
+    albums: '相册管理',
     settings: '站点设置', media: '媒体与备份'
   };
 
@@ -1047,78 +1175,54 @@ export default async function createManage(context) {
     });
   }
 
-  function resetNoteForm() {
-    const form = qs('#noteForm');
-    if (form) form.reset();
-    const id = qs('#noteId');
-    if (id) id.value = '';
-    const title = qs('#noteFormTitle');
-    if (title) title.textContent = '新建说说';
-  }
-
   function bindNotes() {
-    const form = qs('#noteForm');
-    if (form) {
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        const rawDate = String((qs('#noteDate') || {}).value || '').trim();
-        
-        
-        const payload = {
-          content: String((qs('#noteContent') || {}).value || ''),
-          label: String((qs('#noteLabel') || {}).value || ''),
-          images: String((qs('#noteImages') || {}).value || ''),
-          publishedAt: beijingInputToUtcIso(rawDate),
-          status: String((qs('#noteStatus') || {}).value || 'published')
-        };
-        if (rawDate && !payload.publishedAt) {
-          toast('发布时间无法解析，请刷新页面后重试', 'error');
-          return;
+    const btn = qs('#memosSyncBtn');
+    if (!btn) return;
+    btn.addEventListener('click', async () => {
+      const result = qs('#memosSyncResult');
+      const originalText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '同步中…';
+      if (result) {
+        result.hidden = true;
+        result.innerHTML = '';
+      }
+      try {
+        const stats = await api.post('/api/admin/memos/sync');
+        // skippedPrivate 是被 PUBLIC 门禁拦下的非公开 memo，醒目展示供管理员核对「没有把私密内容同步过来」。
+        const n = stats || {};
+        const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+        if (result) {
+          result.hidden = false;
+          result.innerHTML = '<div class="filters">'
+            + `<span class="tag tag--muted">拉取 ${num(n.fetched)}</span>`
+            + `<span class="tag tag--ok">新建 ${num(n.created)}</span>`
+            + `<span class="tag tag--ok">更新 ${num(n.updated)}</span>`
+            + `<span class="tag tag--warn">跳过 ${num(n.skipped)}</span>`
+            + `<span class="tag tag--bad">私密未同步 ${num(n.skippedPrivate)}</span>`
+            + `<span class="tag tag--warn">失败 ${num(n.failed)}</span>`
+            + '</div>';
         }
-        const id = String((qs('#noteId') || {}).value || '');
+        // 只刷新本地镜像列表，不调用 refresh()：整页重绘会把刚展示的统计结果清掉。
         try {
-          if (id) await api.put(`/api/admin/notes/${id}`, payload);
-          else await api.post('/api/admin/notes', payload);
-          toast('说说已保存');
-          refresh();
-        } catch (err) {
-          toast(err.message || '保存失败', 'error');
+          const fresh = await loadNotes({ page: query.page || 1 });
+          const tbody = qs('#notesTbody');
+          if (tbody) tbody.innerHTML = noteRowsHtml(fresh);
+        } catch (listErr) {
+          toast(listErr.message || '列表刷新失败', 'error');
         }
-      });
-    }
-
-    const reset = qs('#noteReset');
-    if (reset) reset.addEventListener('click', resetNoteForm);
-
-    qsa('[data-edit-note]').forEach((button) => {
-      button.addEventListener('click', async () => {
-        const id = button.getAttribute('data-edit-note');
-        try {
-          
-          const list = await api.get('/api/admin/notes', { page: 1, pageSize: 100 });
-          const found = (list.list || []).filter((item) => String(item.id) === String(id))[0];
-          if (!found) return;
-          if (qs('#noteId')) qs('#noteId').value = String(found.id);
-          if (qs('#noteContent')) qs('#noteContent').value = found.content || '';
-          if (qs('#noteLabel')) qs('#noteLabel').value = found.label || '';
-          if (qs('#noteImages')) qs('#noteImages').value = (found.images || []).join(', ');
-          
-          if (qs('#noteDate')) qs('#noteDate').value = beijingInputValue(found.publishedAt);
-          if (qs('#noteStatus')) qs('#noteStatus').value = found.status || 'published';
-          if (qs('#noteFormTitle')) qs('#noteFormTitle').textContent = `编辑说说 #${found.id}`;
-          const form = qs('#noteForm');
-          if (form) form.scrollIntoView({ block: 'center' });
-        } catch (err) {
-          toast(err.message || '读取失败', 'error');
+        toast('同步完成');
+      } catch (err) {
+        // 未配置/鉴权失败等由后端抛业务错误，按现有风格 toast + 结果区提示，不静默失败。
+        if (result) {
+          result.hidden = false;
+          result.innerHTML = `<span class="tag tag--bad">同步失败：${escapeHtml(err.message || '请稍后重试')}</span>`;
         }
-      });
-    });
-
-    qsa('[data-del-note]').forEach((button) => {
-      button.addEventListener('click', () => {
-        const id = button.getAttribute('data-del-note');
-        withConfirm('确定删除这条说说？其评论也会一并删除。', () => api.del(`/api/admin/notes/${id}`));
-      });
+        toast(err.message || '同步失败', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = originalText;
+      }
     });
   }
 
@@ -1552,6 +1656,134 @@ export default async function createManage(context) {
     });
   }
 
+  function resetAlbumForm() {
+    const form = qs('#albumForm');
+    if (form) form.reset();
+    if (qs('#albumId')) qs('#albumId').value = '';
+    if (qs('#albumSort')) qs('#albumSort').value = '0';
+    if (qs('#albumFormTitle')) qs('#albumFormTitle').textContent = '新增相册';
+  }
+
+  function bindAlbums() {
+    const form = qs('#albumForm');
+    if (form) {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const title = String((qs('#albumTitle') || {}).value || '').trim();
+        if (!title) {
+          toast('请填写相册名称', 'error');
+          return;
+        }
+        const payload = {
+          title,
+          description: String((qs('#albumDesc') || {}).value || '').trim(),
+          sortOrder: Number((qs('#albumSort') || {}).value || 0)
+        };
+        const id = String((qs('#albumId') || {}).value || '');
+        const submit = form.querySelector('button[type="submit"]');
+        if (submit) submit.disabled = true;
+        try {
+          if (id) await api.put(`/api/admin/albums/${id}`, payload);
+          else await api.post('/api/admin/albums', payload);
+          toast('相册已保存');
+          refresh();
+        } catch (err) {
+          toast(err.message || '保存失败', 'error');
+        } finally {
+          if (submit) submit.disabled = false;
+        }
+      });
+    }
+
+    const reset = qs('#albumReset');
+    if (reset) reset.addEventListener('click', resetAlbumForm);
+
+    qsa('[data-edit-album]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-edit-album') || '';
+        if (qs('#albumId')) qs('#albumId').value = id;
+        if (qs('#albumTitle')) qs('#albumTitle').value = button.getAttribute('data-title') || '';
+        if (qs('#albumDesc')) qs('#albumDesc').value = button.getAttribute('data-description') || '';
+        if (qs('#albumSort')) qs('#albumSort').value = button.getAttribute('data-sort') || '0';
+        if (qs('#albumFormTitle')) qs('#albumFormTitle').textContent = `编辑相册 #${id}`;
+        const target = qs('#albumForm');
+        if (target && typeof target.scrollIntoView === 'function') {
+          target.scrollIntoView({ block: 'center' });
+        }
+      });
+    });
+
+    qsa('[data-del-album]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const id = button.getAttribute('data-del-album');
+        withConfirm('删除相册会同时删除其中的全部图片，确认删除？', () => api.del(`/api/admin/albums/${id}`));
+      });
+    });
+
+    function closeItemForms(except) {
+      qsa('[data-album-item-form]').forEach((itemForm) => {
+        if (itemForm === except) return;
+        itemForm.hidden = true;
+        itemForm.reset();
+      });
+    }
+
+    qsa('[data-add-album-item]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const card = button.closest ? button.closest('.album-admin-card') : null;
+        const itemForm = card ? card.querySelector('[data-album-item-form]') : null;
+        if (!itemForm) return;
+        closeItemForms(itemForm);
+        itemForm.hidden = false;
+        const urlInput = itemForm.querySelector('input[name="imageUrl"]');
+        if (urlInput && typeof urlInput.focus === 'function') urlInput.focus();
+      });
+    });
+
+    qsa('[data-album-item-form]').forEach((itemForm) => {
+      const cancel = itemForm.querySelector('[data-cancel-album-item]');
+      if (cancel) {
+        cancel.addEventListener('click', () => {
+          itemForm.hidden = true;
+          itemForm.reset();
+        });
+      }
+      itemForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const urlInput = itemForm.querySelector('input[name="imageUrl"]');
+        const descInput = itemForm.querySelector('input[name="description"]');
+        const imageUrl = String((urlInput && urlInput.value) || '').trim();
+        const description = String((descInput && descInput.value) || '').trim();
+        if (!/^https?:\/\//i.test(imageUrl)) {
+          toast('图片链接必须是完整的 http:// 或 https:// 地址，不能使用相对路径', 'error');
+          return;
+        }
+        const albumId = itemForm.getAttribute('data-album-id') || '';
+        const submit = itemForm.querySelector('button[type="submit"]');
+        if (submit) submit.disabled = true;
+        try {
+          await api.post(`/api/admin/albums/${albumId}/items`, { imageUrl, description });
+          toast('图片已添加');
+          refresh();
+        } catch (err) {
+          toast(err.message || '添加失败', 'error');
+        } finally {
+          if (submit) submit.disabled = false;
+        }
+      });
+    });
+
+    qsa('[data-del-album-item]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const albumId = button.getAttribute('data-album-id') || '';
+        const itemId = button.getAttribute('data-del-album-item') || '';
+        withConfirm('删除后无法恢复，确认删除这张图片？', () => (
+          api.del(`/api/admin/albums/${albumId}/items/${itemId}`)
+        ));
+      });
+    });
+  }
+
   function bindBooks() {
     const form = qs('#bookForm');
     const input = qs('#bookArticleQuery');
@@ -1865,6 +2097,7 @@ export default async function createManage(context) {
       if (section === 'games') return gamesHtml(data);
       if (section === 'books') return booksHtml(data);
       if (section === 'footprints') return footprintsHtml(data);
+      if (section === 'albums') return albumsHtml(data);
       if (section === 'settings') return settingsHtml(data);
       return mediaHtml(data);
     },
@@ -1879,6 +2112,7 @@ export default async function createManage(context) {
       else if (section === 'games') bindGames();
       else if (section === 'books') bindBooks();
       else if (section === 'footprints') bindFootprints();
+      else if (section === 'albums') bindAlbums();
       else if (section === 'settings') {
         bindSettings();
         import('../../components/admin/musicQr.js')

@@ -65,7 +65,7 @@ function resetCache() {
 
 const STATIC_PREFIXES = [
   '/', '/articles', '/recent', '/notice', '/topics', '/notes', '/archive', '/about',
-  '/links', '/friends', '/footprints', '/search', '/category', '/tag', '/admin', '/rss.xml'
+  '/links', '/friends', '/footprints', '/albums', '/search', '/category', '/tag', '/admin', '/rss.xml'
 ];
 
 

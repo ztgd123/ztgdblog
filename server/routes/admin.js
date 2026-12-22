@@ -16,6 +16,7 @@ const logger = require('../logger');
 const mailConstants = require('../services/mailConstants');
 const musicConstants = require('../services/musicConstants');
 const aiConstants = require('../services/aiConstants');
+const memosConstants = require('../services/memosConstants');
 
 const metaService = require('../services/metaService');
 const articleService = require('../services/articleService');
@@ -25,7 +26,9 @@ const linkService = require('../services/linkService');
 const gameService = require('../services/gameService');
 const bookService = require('../services/bookService');
 const footprintService = require('../services/footprintService');
+const albumService = require('../services/albumService');
 const mailService = require('../services/mailService');
+const memosService = require('../services/memosService');
 
 
 
@@ -168,6 +171,16 @@ router.put('/notes/:id', async (req, res, next) => {
 router.delete('/notes/:id', async (req, res, next) => {
   try {
     response.sendOk(res, await noteService.remove(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+// 挂在已有 requireAuth 之下（与 /notes 同组），拒绝匿名调用。
+// 同步是普通管理员 POST、天然幂等：upsert 重复点击结果一致。
+router.post('/memos/sync', async (req, res, next) => {
+  try {
+    response.sendOk(res, await memosService.sync());
   } catch (err) {
     next(err);
   }
@@ -500,6 +513,54 @@ router.delete('/footprints/:id', async (req, res, next) => {
   }
 });
 
+router.get('/albums', async (req, res, next) => {
+  try {
+    response.sendOk(res, await albumService.adminList());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/albums', async (req, res, next) => {
+  try {
+    response.sendOk(res, await albumService.create(req.body || {}), 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/albums/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await albumService.update(req.params.id, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/albums/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await albumService.remove(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/albums/:id/items', async (req, res, next) => {
+  try {
+    response.sendOk(res, await albumService.addItem(req.params.id, req.body || {}), 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/albums/:id/items/:itemId', async (req, res, next) => {
+  try {
+    response.sendOk(res, await albumService.removeItem(req.params.id, req.params.itemId));
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/books', async (req, res, next) => {
   try {
     response.sendOk(res, await bookService.adminList());
@@ -607,6 +668,13 @@ router.get('/config', async (req, res, next) => {
         item.masked = true;
         item.configured = Boolean(row.value);
       }
+      // memos 令牌与 AI Key 同理：只回显掩码 + 是否已配置，明文绝不下发前端。
+      // memos_url 不在敏感键之列，保持明文回显，方便管理员核对站点地址。
+      if (memosConstants.isMemosSensitiveKey(row.cfg_key)) {
+        item.value = memosConstants.MEMOS_TOKEN_MASK;
+        item.masked = true;
+        item.configured = Boolean(row.value);
+      }
       list.push(item);
     }
     response.sendOk(res, { list });
@@ -651,6 +719,14 @@ router.put('/config', async (req, res, next) => {
       if (aiConstants.isApiKeyKey(key)) {
         const raw = String(items[key] === null || items[key] === undefined ? '' : items[key]);
         if (raw === aiConstants.MASK || raw.trim() === '') {
+          skipped.push(key);
+          continue;
+        }
+      }
+      // memos 令牌同理：掩码或空串都跳过保存，保留库中真实令牌。
+      if (memosConstants.isMemosSensitiveKey(key)) {
+        const raw = String(items[key] === null || items[key] === undefined ? '' : items[key]);
+        if (raw === memosConstants.MEMOS_TOKEN_MASK || raw.trim() === '') {
           skipped.push(key);
           continue;
         }
@@ -760,7 +836,7 @@ router.get('/media', (req, res, next) => {
 
 
 
-const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint', 'book', 'story_book'];
+const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint', 'album', 'album_item', 'book', 'story_book'];
 
 router.get('/backup', async (req, res, next) => {
   try {
@@ -770,10 +846,12 @@ router.get('/backup', async (req, res, next) => {
       const name = BACKUP_TABLES[i];
       const [rows] = await db.query(`SELECT * FROM ${name}`);
       if (name === 'config') {
-        // 备份脱敏：Cookie 与 AI Key 替换为占位符，保留其它配置行。
+        // 备份脱敏：Cookie、AI Key 与 memos 令牌替换为占位符，保留其它配置行。
+        // 为什么连备份也要脱敏：备份文件常被下载到本地或发给他人排查，令牌一旦导出等于泄露。
         for (let i = 0; i < rows.length; i += 1) {
           if (rows[i] && (rows[i].cfg_key === musicConstants.CONFIG_KEYS.SESSION_COOKIE
-            || aiConstants.isApiKeyKey(rows[i].cfg_key))) {
+            || aiConstants.isApiKeyKey(rows[i].cfg_key)
+            || memosConstants.isMemosSensitiveKey(rows[i].cfg_key))) {
             rows[i].value = '[REDACTED]';
           }
         }

@@ -1057,3 +1057,102 @@ body[data-layout="login"] .view {
   left: 1px;
   top: -5px;
 }
+
+/* ===== 相册管理 ===== */
+.album-admin-empty { margin: 0; font-size: 12px; }
+.album-admin-card { padding-bottom: 18px; }
+.album-admin-card__head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.album-admin-card__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.album-admin-cover {
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--paper-deep);
+}
+.album-admin-card__info { min-width: 0; }
+.album-admin-card__desc {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+  word-break: break-word;
+}
+.album-admin-card__meta {
+  margin-top: 5px;
+  font-family: var(--font-en);
+  font-size: 10px;
+  letter-spacing: .08em;
+  color: var(--ink-soft);
+}
+.album-admin-card__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.album-admin-add-btn { padding: 6px 14px; font-size: 10px; }
+.album-admin-table-wrap { margin-bottom: 0; }
+.album-admin-preview-cell { width: 72px; }
+.album-admin-thumb {
+  display: block;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--paper-deep);
+}
+.album-admin-url-cell { min-width: 180px; max-width: 340px; }
+.album-admin-url {
+  display: block;
+  font-family: var(--font-code);
+  font-size: 11px;
+  line-height: 1.6;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.album-admin-desc-cell {
+  min-width: 120px;
+  max-width: 260px;
+  word-break: break-word;
+  line-height: 1.7;
+}
+.album-admin-time { white-space: nowrap; }
+.album-admin-item-form {
+  margin-top: 14px;
+  padding: 14px 14px 12px;
+  border: 1px solid var(--rose-a30);
+  border-radius: 2px;
+  background: var(--paper-deep);
+}
+.album-admin-item-form .side-field { margin-bottom: 10px; }
+.album-admin-item-hint { margin: -2px 0 10px; }
+
+@media (max-width: 860px) {
+  .album-admin-card__actions { width: 100%; }
+}
+@media (max-width: 560px) {
+  .album-admin-card__head { flex-direction: column; }
+  .album-admin-card__actions { width: 100%; justify-content: flex-start; }
+  .album-admin-table-wrap .admin-table th:nth-child(n+4),
+  .album-admin-table-wrap .admin-table td:nth-child(n+4) { display: table-cell; }
+  .album-admin-url-cell { min-width: 160px; max-width: 200px; }
+  .album-admin-desc-cell { min-width: 90px; max-width: 140px; }
+  .album-admin-item-form .inline-form__row { grid-template-columns: minmax(0, 1fr); }
+}

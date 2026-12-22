@@ -1,6 +1,6 @@
 -- ============================================================
 -- ZTGD 的小窝 · 数据库结构 (MySQL 8.4.4)
--- 15 张物理表 = 14 个实体 + 1 张文章标签关联表
+-- 17 张物理表 = 16 个实体 + 1 张文章标签关联表
 -- 统一 utf8mb4 / utf8mb4_0900_ai_ci：中文 slug 必须 4 字节字符集
 -- 所有 DATETIME 按 UTC 存储；接口层转成 ISO 8601 带 Z 输出
 -- ============================================================
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS tag (
   UNIQUE KEY uk_slug   (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
--- 3b. 文章-标签关联（第 11 张物理表；唯一使用真外键的地方）
+-- 3b. 文章-标签关联（第 11 张物理表；与 album_item 一样使用真外键）
 CREATE TABLE IF NOT EXISTS article_tag (
   article_id BIGINT UNSIGNED NOT NULL,
   tag_id     BIGINT UNSIGNED NOT NULL,
@@ -248,4 +248,28 @@ CREATE TABLE IF NOT EXISTS visit_record (
   UNIQUE KEY uk_dedupe (dedupe_key),
   KEY idx_lookup (kind, ip_hash, target_type, target_id, created_at),
   KEY idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 相册
+CREATE TABLE IF NOT EXISTS album (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  title       VARCHAR(120)    NOT NULL,
+  description VARCHAR(500)    NOT NULL DEFAULT '',
+  sort_order  INT             NOT NULL DEFAULT 0,
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_sort (sort_order, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- 相册图片
+CREATE TABLE IF NOT EXISTS album_item (
+  id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  album_id    BIGINT UNSIGNED NOT NULL,
+  image_url   VARCHAR(1000)   NOT NULL,
+  description VARCHAR(500)    NOT NULL DEFAULT '',
+  created_at  DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '上传时间（UTC），创建后不可修改',
+  PRIMARY KEY (id),
+  KEY idx_album_time (album_id, created_at DESC, id DESC),
+  CONSTRAINT fk_album_item_album FOREIGN KEY (album_id) REFERENCES album (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
