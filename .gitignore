@@ -4,8 +4,6 @@
 .env.*.local
 
 # 依赖与日志
-deliverables/
-.diff_prev/
 node_modules/
 logs/
 *.log
@@ -25,5 +23,3 @@ Thumbs.db
 
 # AI 工作区元数据
 .workbuddy-ai/
-
-/*.diff

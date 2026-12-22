@@ -6,8 +6,6 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "verify": "node scripts/verify-node16.js",
-    "verify:full": "node scripts/verify-node16.js --full",
     "seed": "node server/scripts/seed-admin.js"
   },
   "engines": {
