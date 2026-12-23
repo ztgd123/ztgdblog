@@ -6,6 +6,11 @@ const errors = require('../errors');
 
 const STATUSES = ['pending', 'active', 'hidden', 'rejected'];
 
+function normalizeRelation(value = 'mutual') {
+  if (value !== 'mutual' && value !== 'following') throw errors.badRequest('链接关系不合法');
+  return value;
+}
+
 function normalizeStatus(value) {
   const status = String(value === null || value === undefined ? '' : value);
   if (STATUSES.indexOf(status) === -1) throw errors.badRequest('友链状态不合法');
@@ -66,6 +71,7 @@ function toAdminDto(row) {
     rssUrl: row.rss_url || '',
     maxPosts: maxPosts(row.max_posts),
     sortOrder: Number(row.sort_order) || 0,
+    relation: row.relation || 'mutual',
     status: row.status
   };
 }
@@ -93,4 +99,4 @@ async function createApplication(payload) {
   return { id: Number(result.insertId), status: 'pending' };
 }
 
-module.exports = { STATUSES, normalizeStatus, httpUrl, text, maxPosts, toAdminDto, createApplication };
+module.exports = { STATUSES, normalizeStatus, normalizeRelation, httpUrl, text, maxPosts, toAdminDto, createApplication };

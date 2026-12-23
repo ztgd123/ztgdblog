@@ -1,5 +1,6 @@
 
 import api from '../api.js';
+import { pagerHtml } from '../pagination.js';
 import { escapeHtml, formatDotDate } from '../dom.js';
 
 const GUEST_KEY = 'atblog_comment_guest';
@@ -93,6 +94,7 @@ export function mount(options) {
 
   host.innerHTML = '<h4 class="comments-title">COMMENTS</h4>'
     + '<div class="comment-list" id="commentList"><p class="muted">评论载入中…</p></div>'
+    + '<div id="commentPager"></div>'
     + '<form class="comment-form" id="commentForm">'
     + '<div class="comment-replying" id="commentReplying" hidden></div>'
     + '<div class="comment-fields">'
@@ -108,9 +110,13 @@ export function mount(options) {
     + '</form>';
 
   const listNode = host.querySelector('#commentList');
+  const pagerNode = host.querySelector('#commentPager');
   const form = host.querySelector('#commentForm');
   const tip = host.querySelector('#commentTip');
   const banner = host.querySelector('#commentReplying');
+  let currentPage = 1;
+  let pageCount = 1;
+  let loading = false;
 
   const guest = readGuest();
   GUEST_FIELDS.forEach((key) => {
@@ -149,18 +155,35 @@ export function mount(options) {
     updateReplyBanner();
   }
 
-  async function load() {
+  async function load(page) {
+    const requestedPage = Math.max(1, Number(page) || 1);
+    loading = true;
+    pagerNode.setAttribute('aria-busy', 'true');
     try {
-      const data = await api.get('/api/comments', Object.assign({}, base, { page: 1 }));
+      const data = await api.get('/api/comments', Object.assign({}, base, { page: requestedPage }));
       if (destroyed) return;
+      currentPage = Number(data.page) || requestedPage;
+      pageCount = Number(data.pages) || 1;
       host.querySelector('.comments-title').textContent = `COMMENTS (${data.total})`;
       const roots = buildTree(data.list);
       listNode.innerHTML = roots.length
         ? roots.map((node) => itemHtml(node, 0)).join('')
         : '<p class="muted">还没有评论，来留下第一条吧。</p>';
+      pagerNode.innerHTML = pagerHtml({ page: currentPage, pages: pageCount });
     } catch (err) {
       if (!destroyed) listNode.innerHTML = `<p class="muted">${escapeHtml(err.message)}</p>`;
+    } finally {
+      loading = false;
+      pagerNode.removeAttribute('aria-busy');
     }
+  }
+
+  function onPagerClick(event) {
+    const button = event.target && event.target.closest ? event.target.closest('[data-page]') : null;
+    if (!button || !pagerNode.contains(button) || loading) return;
+    const page = Number(button.getAttribute('data-page')) || 1;
+    if (page === currentPage) return;
+    load(page);
   }
 
   const onSubmit = (event) => {
@@ -191,7 +214,7 @@ export function mount(options) {
         tip.textContent = result && result.isReply
           ? '回复已发布。'
           : '已提交，审核通过后显示。';
-        return load();
+        return load(currentPage);
       })
       .catch((err) => {
         if (!destroyed) tip.textContent = err.message;
@@ -202,12 +225,14 @@ export function mount(options) {
   };
 
   listNode.addEventListener('click', onListClick);
+  pagerNode.addEventListener('click', onPagerClick);
   banner.addEventListener('click', onBannerClick);
   form.addEventListener('submit', onSubmit);
   cleanups.push(() => listNode.removeEventListener('click', onListClick));
+  cleanups.push(() => pagerNode.removeEventListener('click', onPagerClick));
   cleanups.push(() => banner.removeEventListener('click', onBannerClick));
   cleanups.push(() => form.removeEventListener('submit', onSubmit));
-  load();
+  load(1);
 
   return {
     destroy() {

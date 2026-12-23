@@ -53,6 +53,7 @@ async function list(targetType, targetId, page) {
   const current = Math.max(1, Number.parseInt(page, 10) || 1);
   const pageSize = 10;
   const params = [targetType, Number(targetId) || 0, 'approved'];
+  const fields = 'id, parent_id, author_name, author_url, author_avatar, content, created_at';
 
   const [countRows] = await db.query(
     'SELECT COUNT(*) AS total FROM comment WHERE target_type = ? AND target_id = ? AND status = ?',
@@ -60,18 +61,40 @@ async function list(targetType, targetId, page) {
   );
   const total = Number(countRows[0].total) || 0;
 
-  const [rows] = await db.query(
-    'SELECT id, parent_id, author_name, author_url, author_avatar, content, created_at FROM comment '
-    + 'WHERE target_type = ? AND target_id = ? AND status = ? '
-    + 'ORDER BY created_at ASC, id ASC LIMIT ? OFFSET ?',
+  const [rootCountRows] = await db.query(
+    'SELECT COUNT(*) AS total FROM comment WHERE target_type = ? AND target_id = ? AND status = ? '
+    + 'AND (parent_id IS NULL OR parent_id = 0)',
+    params
+  );
+  const rootTotal = Number(rootCountRows[0].total) || 0;
+  const pages = Math.max(1, Math.ceil(rootTotal / pageSize));
+  const [rootRows] = await db.query(
+    `SELECT ${fields} FROM comment WHERE target_type = ? AND target_id = ? AND status = ? `
+    + 'AND (parent_id IS NULL OR parent_id = 0) ORDER BY created_at ASC, id ASC LIMIT ? OFFSET ?',
     params.concat([pageSize, (current - 1) * pageSize])
   );
+
+  const rows = rootRows.slice();
+  let parentIds = rootRows.map((row) => Number(row.id)).filter(Boolean);
+  while (parentIds.length) {
+    const placeholders = parentIds.map(() => '?').join(', ');
+    const [children] = await db.query(
+      `SELECT ${fields} FROM comment WHERE target_type = ? AND target_id = ? AND status = ? `
+      + `AND parent_id IN (${placeholders}) ORDER BY created_at ASC, id ASC`,
+      params.concat(parentIds)
+    );
+    if (!children.length) break;
+    rows.push(...children);
+    parentIds = children.map((row) => Number(row.id)).filter(Boolean);
+  }
+
   return {
     list: rows.map(toDto),
     total,
     page: current,
     pageSize,
-    pages: Math.max(1, Math.ceil(total / pageSize))
+    pages,
+    rootTotal
   };
 }
 

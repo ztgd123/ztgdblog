@@ -76,27 +76,31 @@ function setMessage(node, text, type) {
   node.className = `link-apply-msg${type ? ` is-${type}` : ''}`;
 }
 
-export default function createLinks() {
-  let list = [];
+function linkCard(link) {
+  return `<a class="link-card" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">`
+    + `<div class="lg">${logoOf(link)}</div>`
+    + `<b>${escapeHtml(link.name)}</b>`
+    + `<small>${escapeHtml(link.description || '')}</small>`
+    + '</a>';
+}
 
+export default function createLinks() {
   return {
     async render() {
-      list = await api.get('/api/links');
-      const cards = list.map((link) => (
-        `<a class="link-card" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">`
-        + `<div class="lg">${logoOf(link)}</div>`
-        + `<b>${escapeHtml(link.name)}</b>`
-        + `<small>${escapeHtml(link.description || '')}</small>`
-        + '</a>'
-      )).join('');
+      const list = await api.get('/api/links');
+      const mutual = list.filter((link) => link.relation !== 'following');
+      const following = list.filter((link) => link.relation === 'following');
       return '<section class="links-view">'
         + '<h2 class="page-title">LINKS</h2>'
         + '<p class="page-sub">一些值得常去的地方</p>'
-        + '<p class="friends-entry">看看朋友们都<a href="/friends" data-link class="friends-entry__link">更新</a>了些什么吧</p>'
-        + `<div class="link-grid">${cards}`
+        + '<p class="friends-entry">看看这些站点的<a href="/friends" data-link class="friends-entry__link">最近更新</a></p>'
+        + '<h3 class="section-title">相互友链</h3>'
+        + `<div class="link-grid">${mutual.map(linkCard).join('')}`
         + '<button class="link-card link-apply" type="button" id="linkApplyOpen">'
         + '<div class="lg">+</div><b>申请友链</b><small>填写信息吧~</small></button>'
         + '</div>'
+        + (following.length ? '<h3 class="section-title">单向关注</h3>'
+          + `<div class="link-grid">${following.map(linkCard).join('')}</div>` : '')
         + applyModalHtml()
         + '</section>';
     },
@@ -173,7 +177,6 @@ export default function createLinks() {
     },
     destroy() {
       if (this._cleanup) this._cleanup();
-      list = [];
     }
   };
 }

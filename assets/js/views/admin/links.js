@@ -11,6 +11,10 @@ function linkStatusTag(status) {
 }
 
 
+function relationLabel(item) {
+  return item.relation === 'following' ? '单向关注' : '相互友链';
+}
+
 function renderRows(list) {
   const rows = list.map((item) => {
     const review = item.status === 'pending'
@@ -25,6 +29,7 @@ function renderRows(list) {
       + `rel="noopener noreferrer">${escapeHtml(item.url)}</a></td>`
       + `<td>${item.rssUrl ? `<a class="table-link" href="${escapeHtml(item.rssUrl)}" target="_blank" `
         + `rel="noopener noreferrer">${escapeHtml(item.rssUrl)}</a>` : '—'}</td>`
+      + `<td>${relationLabel(item)}</td>`
       + `<td>${linkStatusTag(item.status)}</td>`
       + '<td class="ops">'
       + review
@@ -33,13 +38,13 @@ function renderRows(list) {
       + '</td>'
       + '</tr>';
   }).join('');
-  return rows || emptyRow(5, '还没有友链');
+  return rows || emptyRow(6, '还没有链接');
 }
 
 export default function createLinks({ data, query, toast, refresh, withConfirm }) {
   const list = data.list || [];
   const table = createTable(list, (item) => [
-    item.name, item.url, item.rssUrl, item.description, item.status
+    item.name, item.url, item.rssUrl, item.description, item.status, relationLabel(item)
   ], renderRows, query);
 
   function render() {
@@ -75,6 +80,8 @@ export default function createLinks({ data, query, toast, refresh, withConfirm }
       + 'min="0" max="50" step="1" value="5"></label>'
       + '</div>'
       + '<div class="inline-form__row">'
+      + '<label class="side-field"><span>关系</span><select id="linkRelation">'
+      + '<option value="mutual">相互友链</option><option value="following">单向关注</option></select></label>'
       + '<label class="side-field"><span>状态</span><select id="linkStatus">'
       + '<option value="active">显示</option><option value="pending">待审核</option>'
       + '<option value="hidden">隐藏</option><option value="rejected">拒绝</option></select></label>'
@@ -87,7 +94,7 @@ export default function createLinks({ data, query, toast, refresh, withConfirm }
       + '</section>'
       + table.toolbar()
       + '<div class="table-wrap"><table class="admin-table">'
-      + '<thead><tr><th>名称</th><th>地址</th><th>RSS</th><th>状态</th><th>操作</th></tr></thead>'
+      + '<thead><tr><th>名称</th><th>地址</th><th>RSS</th><th>关系</th><th>状态</th><th>操作</th></tr></thead>'
       + `<tbody id="tableBody">${table.rows()}</tbody>`
       + '</table></div>'
       + table.pager();
@@ -114,6 +121,7 @@ export default function createLinks({ data, query, toast, refresh, withConfirm }
           rssUrl: String((qs('#linkRssUrl') || {}).value || ''),
           maxPosts: String((qs('#linkMaxPosts') || {}).value || ''),
           sortOrder: Number((qs('#linkSort') || {}).value || 0),
+          relation: qs('#linkRelation').value,
           status: String((qs('#linkStatus') || {}).value || 'active')
         };
         const id = String((qs('#linkId') || {}).value || '');
@@ -136,6 +144,7 @@ export default function createLinks({ data, query, toast, refresh, withConfirm }
       if (!item) return;
       fillForm({ linkId: item.id, linkName: item.name, linkUrl: item.url, linkDesc: item.description,
         linkLogoText: item.logoText, linkLogoUrl: item.logoUrl, linkRssUrl: item.rssUrl,
+        linkRelation: item.relation || 'mutual',
         linkMaxPosts: item.maxPosts ?? 5, linkSort: item.sortOrder ?? 0, linkStatus: item.status });
       if (qs('#linkFormTitle')) qs('#linkFormTitle').textContent = '编辑友链';
       const form = qs('#linkForm');

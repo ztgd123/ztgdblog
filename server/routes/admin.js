@@ -346,7 +346,7 @@ function normalizeLinkUrl(value) {
 router.get('/links', async (req, res, next) => {
   try {
     const [rows] = await db.query(
-      'SELECT id, name, url, description, logo_text, logo_url, rss_url, max_posts, sort_order, status '
+      'SELECT id, name, url, description, logo_text, logo_url, rss_url, max_posts, sort_order, relation, status '
       + "FROM link ORDER BY (status = 'pending') DESC, sort_order ASC, id ASC"
     );
     response.sendOk(res, { list: rows.map(linkService.toAdminDto) });
@@ -360,8 +360,8 @@ router.post('/links', async (req, res, next) => {
     const body = req.body || {};
     const name = linkService.text(body.name, 64, '友链名称', 1);
     const [result] = await db.query(
-      'INSERT INTO link (name, url, description, logo_text, logo_url, rss_url, max_posts, sort_order, status) '
-      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO link (name, url, description, logo_text, logo_url, rss_url, max_posts, sort_order, relation, status) '
+      + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         name,
         normalizeLinkUrl(body.url),
@@ -371,6 +371,7 @@ router.post('/links', async (req, res, next) => {
         String(body.rssUrl || '').slice(0, 500),
         linkService.maxPosts(body.maxPosts),
         Number(body.sortOrder) || 0,
+        linkService.normalizeRelation(body.relation),
         linkService.normalizeStatus(body.status || 'active')
       ]
     );
@@ -388,7 +389,7 @@ router.put('/links/:id', async (req, res, next) => {
     const name = linkService.text(body.name, 64, '友链名称', 1);
     const [result] = await db.query(
       'UPDATE link SET name = ?, url = ?, description = ?, logo_text = ?, logo_url = ?, '
-      + 'rss_url = ?, max_posts = ?, sort_order = ?, status = ? WHERE id = ?',
+      + 'rss_url = ?, max_posts = ?, sort_order = ?, relation = COALESCE(?, relation), status = ? WHERE id = ?',
       [
         name,
         normalizeLinkUrl(body.url),
@@ -398,6 +399,7 @@ router.put('/links/:id', async (req, res, next) => {
         String(body.rssUrl || '').slice(0, 500),
         linkService.maxPosts(body.maxPosts),
         Number(body.sortOrder) || 0,
+        body.relation === undefined ? null : linkService.normalizeRelation(body.relation),
         linkService.normalizeStatus(body.status || 'active'),
         id
       ]

@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS link (
   logo_text   VARCHAR(8)   NOT NULL DEFAULT '',
   logo_url    VARCHAR(500) NOT NULL DEFAULT '',
   rss_url     VARCHAR(500) NOT NULL DEFAULT '',
+  relation    ENUM('mutual','following') NOT NULL DEFAULT 'mutual',
   max_posts   SMALLINT UNSIGNED NOT NULL DEFAULT 5,
   sort_order  SMALLINT     NOT NULL DEFAULT 0,
   status      ENUM('pending','active','hidden','rejected') NOT NULL DEFAULT 'active',
