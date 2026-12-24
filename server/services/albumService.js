@@ -12,7 +12,15 @@ const DESCRIPTION_LIMIT = 500;
 const URL_LIMIT = 1000;
 const SORT_MIN = -9999;
 const SORT_MAX = 9999;
-const URL_MESSAGE = '图片链接必须是完整的 http:// 或 https:// 地址，不能使用相对路径';
+// 不改数据库结构，继续复用 image_url 字段存链接：按 URL 后缀自动区分图片与视频，
+// 判断前忽略 ?query 和 #hash，避免带参数的视频链接被误判成图片。
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i;
+
+function mediaTypeOf(url) {
+  return VIDEO_EXT_RE.test(text(url)) ? 'video' : 'image';
+}
+
+const URL_MESSAGE = '图片或视频链接必须是完整的 http:// 或 https:// 地址，不能使用相对路径';
 
 function text(value) {
   return String(value === null || value === undefined ? '' : value).trim();
@@ -36,8 +44,8 @@ function parseId(value) {
 // 避免把危险 scheme 或依赖前端域名拼接的路径写进数据库。
 function normalizeImageUrl(value) {
   const url = text(value);
-  if (!url) throw errors.badRequest('请填写图片链接');
-  if (url.length > URL_LIMIT) throw errors.badRequest(`图片链接不能超过 ${URL_LIMIT} 个字符`);
+  if (!url) throw errors.badRequest('请填写图片或视频链接');
+  if (url.length > URL_LIMIT) throw errors.badRequest(`图片或视频链接不能超过 ${URL_LIMIT} 个字符`);
   if (!/^https?:\/\//i.test(url)) throw errors.badRequest(URL_MESSAGE);
   if (/[\u0000-\u001F\u007F\s\\]/.test(url)) throw errors.badRequest(URL_MESSAGE);
   let parsed;
@@ -122,13 +130,17 @@ async function loadAlbums() {
       imageUrl: row.image_url || '',
       description: row.description || '',
       descriptionHtml: descriptionHtml(row.description),
+      mediaType: mediaTypeOf(row.image_url),
       createdAt: db.toIso(row.created_at)
     });
   });
 
   list.forEach((album) => {
     album.count = album.items.length;
-    album.cover = album.items.length ? album.items[0].imageUrl : DEFAULT_COVER;
+    // items 已按时间倒序，封面取最新的一张图片：视频不能直接当 <img> 封面，
+    // 纯视频相册退回默认封面，避免封面裂图。
+    const coverItem = album.items.find((item) => item.mediaType === 'image');
+    album.cover = coverItem ? coverItem.imageUrl : DEFAULT_COVER;
   });
   return list;
 }
@@ -211,6 +223,7 @@ async function addItem(albumId, body) {
     imageUrl: data.imageUrl,
     description: data.description,
     descriptionHtml: descriptionHtml(data.description),
+    mediaType: mediaTypeOf(data.imageUrl),
     createdAt: db.toIso(createdAt)
   };
 }
@@ -230,6 +243,7 @@ async function removeItem(albumId, itemId) {
 module.exports = {
   DEFAULT_COVER,
   normalizeImageUrl,
+  mediaTypeOf,
   listPublic,
   adminList,
   create,

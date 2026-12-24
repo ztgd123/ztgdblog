@@ -7,6 +7,27 @@ function isHttpUrl(value) {
   return /^https?:\/\//i.test(String(value || '').trim());
 }
 
+// 与后端 VIDEO_EXT_RE 一致：后台列表即使拿到旧数据也能识别视频并显示播放占位。
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i;
+
+function isVideoUrl(url) {
+  return VIDEO_EXT_RE.test(String(url || '').trim());
+}
+
+function mediaCountLabel(album) {
+  const items = Array.isArray(album.items) ? album.items : [];
+  let photoCount = 0;
+  let videoCount = 0;
+  items.forEach((item) => {
+    if (item && (item.mediaType === 'video' || isVideoUrl(item.imageUrl))) videoCount += 1;
+    else photoCount += 1;
+  });
+  const parts = [];
+  if (photoCount || !videoCount) parts.push(`${photoCount} 张照片`);
+  if (videoCount) parts.push(`${videoCount} 个视频`);
+  return parts.join(' · ');
+}
+
 function albumTimeText(iso) {
   const pad = (n) => (n < 10 ? `0${n}` : String(n));
   const lib = typeof window !== 'undefined' ? window.BeijingTime : null;
@@ -34,7 +55,13 @@ function albumImgHtml(url, className) {
 function imageRow(item) {
   const url = String(item.imageUrl || '');
   const safe = isHttpUrl(url) ? url.trim() : '';
-  const preview = safe ? albumImgHtml(safe, 'album-admin-thumb') : '—';
+  // 视频链接不能放进 <img>（会裂图），预览列用统一的播放符号占位。
+  const isVideo = item.mediaType === 'video' || isVideoUrl(safe || url);
+  const preview = safe
+    ? (isVideo
+      ? '<span class="album-admin-thumb album-admin-thumb--video" aria-label="视频">▶</span>'
+      : albumImgHtml(safe, 'album-admin-thumb'))
+    : '—';
   const link = safe
     ? `<a class="table-link album-admin-url" href="${escapeHtml(safe)}" target="_blank" `
       + `rel="noopener noreferrer">${escapeHtml(safe)}</a>`
@@ -51,7 +78,6 @@ function imageRow(item) {
 }
 
 function albumCard(album, open) {
-  const items = Array.isArray(album.items) ? album.items : [];
   const coverUrl = isHttpUrl(album.cover) ? String(album.cover).trim() : ALBUM_DEFAULT_COVER;
   const cover = albumImgHtml(coverUrl, 'album-admin-cover');
   const sortOrder = album.sortOrder ?? 0;
@@ -62,14 +88,14 @@ function albumCard(album, open) {
     + '<div class="album-admin-card__info">'
     + `<h2 class="panel__title">${escapeHtml(album.title)}</h2>`
     + `<p class="album-admin-card__desc">${escapeHtml(album.description || '—')}</p>`
-    + `<div class="album-admin-card__meta">${items.length} 张照片 · 排序 ${escapeHtml(sortOrder)}</div>`
+    + `<div class="album-admin-card__meta">${mediaCountLabel(album)} · 排序 ${escapeHtml(sortOrder)}</div>`
     + '</div>'
     + '</div>'
     + '<div class="album-admin-card__actions">'
     + `<button class="op" type="button" data-toggle aria-expanded="${open}">${open ? '收起' : '查看图片'}</button>`
     + '<button class="op" type="button" data-edit>编辑</button>'
     + '<button class="op op--danger" type="button" data-delete>删除</button>'
-    + '<button class="btn-primary album-admin-add-btn" type="button" data-add>新增图片</button>'
+    + '<button class="btn-primary album-admin-add-btn" type="button" data-add>新增图片 / 视频</button>'
     + '</div></div>'
     + (open ? '<div data-images></div>' : '')
     + '</section>';
@@ -80,7 +106,7 @@ export function albumsHtml() {
     + '<div><div class="en-label">ALBUMS</div><h1 class="admin-h1">相册管理</h1></div>'
     + '</div>'
     + '<p class="panel__desc">封面自动取相册最新一张图片，没有图片时使用默认封面；'
-    + '图片直接填链接添加，上传日期自动记录不可修改。描述支持 Markdown，可换行和添加链接。</p>'
+    + '图片或视频直接填链接添加，视频按链接后缀识别（.mp4 / .webm / .mov / .m4v / .ogv），上传日期自动记录不可修改。描述支持 Markdown，可换行和添加链接。</p>'
     + '<section class="panel">'
     + '<div class="panel__head"><h2 class="panel__title" id="albumFormTitle">新增相册</h2></div>'
     + '<form class="inline-form" id="albumForm">'
@@ -103,7 +129,7 @@ export function albumsHtml() {
     + '<section class="panel" id="imagePanel" hidden><h2 class="panel__title"></h2>'
     + '<form class="inline-form album-admin-item-form">'
     + '<div class="inline-form__row">'
-    + '<label class="side-field"><span>图片 URL</span>'
+    + '<label class="side-field"><span>图片 / 视频 URL</span>'
     + '<input type="text" inputmode="url" name="imageUrl" placeholder="https://..." '
     + 'maxlength="1000" required></label>'
     + '<label class="side-field"><span>描述（选填，支持 Markdown）</span>'
@@ -112,7 +138,7 @@ export function albumsHtml() {
     + '</div>'
     + '<p class="side-hint album-admin-item-hint">上传日期自动记录为添加时间，不可修改</p>'
     + '<div class="inline-form__actions">'
-    + '<button class="btn-primary" type="submit">添加图片</button>'
+    + '<button class="btn-primary" type="submit">添加图片 / 视频</button>'
     + '<button class="btn-ghost" type="button" data-cancel-album-item>取消</button>'
     + '</div>'
     + '</form>'
@@ -166,10 +192,10 @@ export function bindAlbums(data, toast, loadAlbums) {
     if (!host) return;
     const result = pageOf(images, imagePage, 20);
     imagePage = result.page;
-    const empty = imageQuery.trim() ? '没有匹配的图片' : '还没有图片，点击「新增图片」添加';
+    const empty = imageQuery.trim() ? '没有匹配的图片或视频' : '还没有内容，点击「新增图片 / 视频」添加';
     host.innerHTML = `<div class="album-admin-tools">${result.controls}</div>`
       + '<div class="table-wrap album-admin-table-wrap"><table class="admin-table">'
-      + '<thead><tr><th>预览</th><th>图片链接</th><th>描述</th><th>上传日期</th><th>操作</th></tr></thead>'
+      + '<thead><tr><th>预览</th><th>链接</th><th>描述</th><th>上传日期</th><th>操作</th></tr></thead>'
       + `<tbody>${result.rows.map(imageRow).join('') || `<tr><td class="table-empty" colspan="5">${empty}</td></tr>`}</tbody>`
       + '</table></div>';
   }
@@ -189,8 +215,8 @@ export function bindAlbums(data, toast, loadAlbums) {
       || `<p class="muted album-admin-empty">${list.length ? '没有匹配的相册' : '还没有相册'}</p>`;
     const host = cards.querySelector('[data-images]');
     if (!host) return;
-    host.innerHTML = '<label class="side-field"><input type="search" placeholder="搜索图片链接或描述" '
-      + 'aria-label="搜索图片链接或描述"></label><div data-image-results></div>';
+    host.innerHTML = '<label class="side-field"><input type="search" placeholder="搜索链接或描述" '
+      + 'aria-label="搜索链接或描述"></label><div data-image-results></div>';
     const input = host.querySelector('input');
     input.value = imageQuery;
     input.addEventListener('input', () => {
@@ -252,7 +278,7 @@ export function bindAlbums(data, toast, loadAlbums) {
     event.preventDefault();
     const imageUrl = imageForm.elements.imageUrl.value.trim();
     const description = imageForm.elements.description.value.trim();
-    if (!isHttpUrl(imageUrl)) return toast('请填写完整的 HTTP 或 HTTPS 图片链接', 'error');
+    if (!isHttpUrl(imageUrl)) return toast('请填写完整的 HTTP 或 HTTPS 图片或视频链接', 'error');
     const id = imagePanel.dataset.id;
     save(() => api.post(`${base}/${id}/items`, { imageUrl, description }), resetImage);
   });
@@ -293,20 +319,20 @@ export function bindAlbums(data, toast, loadAlbums) {
       get('albumTitle').focus();
     } else if ('add' in action) {
       if (imagePanel.dataset.id !== id) {
-        if (!imagePanel.hidden && !window.confirm('放弃尚未添加的图片？')) return;
+        if (!imagePanel.hidden && !window.confirm('放弃尚未添加的内容？')) return;
         imageForm.reset();
         imagePanel.dataset.id = id;
       }
-      imagePanel.querySelector('h2').textContent = `新增图片 · ${album.title} #${id}`;
+      imagePanel.querySelector('h2').textContent = `新增图片 / 视频 · ${album.title} #${id}`;
       imagePanel.hidden = false;
       imageForm.elements.imageUrl.focus();
-    } else if ('delete' in action && window.confirm(`确认删除相册「${album.title}」和其中的全部图片？`)) {
+    } else if ('delete' in action && window.confirm(`确认删除相册「${album.title}」和其中的全部图片 / 视频？`)) {
       save(() => api.del(`${base}/${id}`), () => {
         if (id === albumId.value) resetAlbum();
         if (id === imagePanel.dataset.id) resetImage();
         if (id === openId) openId = '';
       });
-    } else if (action.delAlbumItem && window.confirm('删除后无法恢复，确认删除这张图片？')) {
+    } else if (action.delAlbumItem && window.confirm('删除后无法恢复，确认删除这条内容？')) {
       save(() => api.del(`${base}/${id}/items/${action.delAlbumItem}`));
     }
   });

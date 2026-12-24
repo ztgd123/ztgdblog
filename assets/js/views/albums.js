@@ -5,6 +5,12 @@ import { escapeHtml } from '../dom.js';
 const LIST_API = '/api/albums/list';
 const DEFAULT_COVER = 'https://cdn.jsdelivr.net/gh/ztgd123/picx-images-hosting@main/default/ztgd-default.6c3f00.webp';
 const BEIJING_OFFSET_MS = 8 * 3600 * 1000;
+// 与后端 VIDEO_EXT_RE 保持一致：前端兜底识别旧数据（无 mediaType 字段时）也能正确按视频渲染。
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|ogv)(?:[?#].*)?$/i;
+
+function isVideoUrl(url) {
+  return VIDEO_EXT_RE.test(text(url).trim());
+}
 
 function text(value) {
   return value === null || value === undefined ? '' : String(value);
@@ -73,6 +79,7 @@ function normalizeAlbum(raw) {
       imageUrl: text(item.imageUrl).trim(),
       description: text(item.description).trim(),
       descriptionHtml: text(item.descriptionHtml),
+      mediaType: item.mediaType === 'video' || isVideoUrl(item.imageUrl) ? 'video' : 'image',
       createdAt: text(item.createdAt)
     }));
 
@@ -93,12 +100,27 @@ function albumDateLabel(album) {
   return yearSeason(latest) || yearSeason(album.createdAt);
 }
 
+// 相册里图片和视频混排，数量文案按实际组成展示；空相册仍沿用「0 张照片」。
+function mediaCountLabel(album) {
+  const items = album && Array.isArray(album.items) ? album.items : [];
+  let photoCount = 0;
+  let videoCount = 0;
+  items.forEach((item) => {
+    if (item && item.mediaType === 'video') videoCount += 1;
+    else photoCount += 1;
+  });
+  const parts = [];
+  if (photoCount || !videoCount) parts.push(`${photoCount} 张照片`);
+  if (videoCount) parts.push(`${videoCount} 个视频`);
+  return parts.join(' · ');
+}
+
 function cardHtml(album, index) {
-  const count = album.items.length;
+  const countLabel = mediaCountLabel(album);
   const dateLabel = albumDateLabel(album);
   const cover = album.cover || DEFAULT_COVER;
   const pattern = index % 9;
-  const ariaLabel = `打开相册：${album.title}（${count} 张照片）`;
+  const ariaLabel = `打开相册：${album.title}（${countLabel}）`;
   // 服务端已对 Markdown 渲染结果做过 sanitize，优先直接用；缺失时回退为转义后的纯文本。
   const descContent = album.descriptionHtml || (album.description ? escapeHtml(album.description) : '');
   const descHtml = descContent
@@ -107,7 +129,7 @@ function cardHtml(album, index) {
   const dateHtml = dateLabel
     ? `<span>${escapeHtml(dateLabel)}</span><i aria-hidden="true"></i>`
     : '';
-  const infoHtml = `<p class="album-card__info">${dateHtml}<span>${count} 张照片</span></p>`;
+  const infoHtml = `<p class="album-card__info">${dateHtml}<span>${countLabel}</span></p>`;
 
   return `<article class="album-card album-card--c${pattern}" role="button" tabindex="0"`
     + ` data-album-index="${index}" aria-label="${escapeHtml(ariaLabel)}">`
@@ -259,15 +281,16 @@ export default function createAlbums(context) {
     }
   }
 
-  function showImageError(url) {
+  function showMediaError(url, kind) {
     if (!els || !els.media) return;
+    const label = kind || '图片';
     els.media.innerHTML = '';
     const p = document.createElement('p');
     p.className = 'album-viewer__error';
-    p.appendChild(document.createTextNode('图片加载失败：'));
+    p.appendChild(document.createTextNode(`${label}加载失败：`));
     p.appendChild(document.createTextNode(url));
     p.appendChild(document.createElement('br'));
-    p.appendChild(document.createTextNode('请检查图片链接是否有效。'));
+    p.appendChild(document.createTextNode(`请检查${label}链接是否有效。`));
     els.media.appendChild(p);
   }
 
@@ -308,19 +331,29 @@ export default function createAlbums(context) {
       button.className = 'album-thumb';
       button.setAttribute('aria-label', `第 ${i + 1} 张照片`);
 
-      const img = document.createElement('img');
-      img.src = item.imageUrl || DEFAULT_COVER;
-      img.alt = '';
-      img.draggable = false;
-      img.loading = 'lazy';
-      img.referrerPolicy = 'no-referrer';
-      img.addEventListener('error', () => {
-        if (img.getAttribute('data-fallback') === '1') return;
-        img.setAttribute('data-fallback', '1');
-        img.src = DEFAULT_COVER;
-      });
+      if (item.mediaType === 'video') {
+        // 视频不做首帧截图（避免额外解码和跨域问题），用播放符号占位。
+        button.classList.add('album-thumb--video');
+        const play = document.createElement('span');
+        play.className = 'album-thumb__play';
+        play.setAttribute('aria-hidden', 'true');
+        play.textContent = '▶';
+        button.appendChild(play);
+      } else {
+        const img = document.createElement('img');
+        img.src = item.imageUrl || DEFAULT_COVER;
+        img.alt = '';
+        img.draggable = false;
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.addEventListener('error', () => {
+          if (img.getAttribute('data-fallback') === '1') return;
+          img.setAttribute('data-fallback', '1');
+          img.src = DEFAULT_COVER;
+        });
+        button.appendChild(img);
+      }
 
-      button.appendChild(img);
       button.addEventListener('click', () => jumpTo(i));
       fragment.appendChild(button);
     });
@@ -352,7 +385,7 @@ export default function createAlbums(context) {
       cover.referrerPolicy = 'no-referrer';
       cover.addEventListener('error', () => {
         if (token !== renderToken || !cover.parentNode) return;
-        showImageError(DEFAULT_COVER);
+        showMediaError(DEFAULT_COVER, '图片');
       });
       els.media.appendChild(cover);
 
@@ -364,7 +397,7 @@ export default function createAlbums(context) {
         els.no.hidden = true;
         els.no.textContent = '';
       }
-      if (els.cap) els.cap.textContent = '这个相册还没有照片';
+      if (els.cap) els.cap.textContent = '这个相册还没有照片或视频';
       return;
     }
 
@@ -378,16 +411,32 @@ export default function createAlbums(context) {
     if (els.no) els.no.hidden = false;
 
     const url = item.imageUrl || DEFAULT_COVER;
-    const img = document.createElement('img');
-    img.src = url;
-    img.alt = item.description || album.title;
-    img.draggable = false;
-    img.referrerPolicy = 'no-referrer';
-    img.addEventListener('error', () => {
-      if (token !== renderToken || !img.parentNode) return;
-      showImageError(url);
-    });
-    els.media.appendChild(img);
+    if (item.mediaType === 'video') {
+      // 不自动播放：避免打开相册就突然出声或消耗流量，由用户手动点击播放。
+      const video = document.createElement('video');
+      video.src = url;
+      video.controls = true;
+      video.playsInline = true;
+      video.preload = 'metadata';
+      video.setAttribute('playsinline', '');
+      video.setAttribute('webkit-playsinline', '');
+      video.addEventListener('error', () => {
+        if (token !== renderToken || !video.parentNode) return;
+        showMediaError(url, '视频');
+      });
+      els.media.appendChild(video);
+    } else {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = item.description || album.title;
+      img.draggable = false;
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => {
+        if (token !== renderToken || !img.parentNode) return;
+        showMediaError(url, '图片');
+      });
+      els.media.appendChild(img);
+    }
 
     if (els.no) els.no.textContent = `No.${pad2(state.index + 1)}`;
     setCaption(item);
@@ -492,7 +541,8 @@ export default function createAlbums(context) {
   }
 
   function onTouchStart(event) {
-    if (!state.open || event.touches.length !== 1) {
+    // 触摸落在视频控件上时不记手势起点，否则拖动进度条会被误判为左右翻页。
+    if (!state.open || event.touches.length !== 1 || (event.target && event.target.closest && event.target.closest('video'))) {
       touchX = null;
       touchY = null;
       return;

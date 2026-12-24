@@ -2750,6 +2750,15 @@ body.album-locked { overflow: hidden; }
   max-width: min(72vw, 900px);
   max-height: 51vh;
 }
+/* 视频尺寸与图片一致，黑底避免竖屏/宽高比不匹配时露出舞台底色。 */
+.album-viewer__media video {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(72vw, 900px);
+  max-height: 51vh;
+  background: #000;
+}
 .album-viewer__error {
   margin: 0;
   padding: 48px 32px;
@@ -2871,6 +2880,17 @@ body.album-locked { overflow: hidden; }
   display: block;
   pointer-events: none;
 }
+/* 视频缩略图没有真实图片，用居中的播放符号铺满按钮作为占位。 */
+.album-thumb__play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gold);
+  font-size: 13px;
+  line-height: 1;
+}
 .album-thumb:hover { opacity: .85; }
 .album-thumb.is-active { opacity: 1; border-color: var(--gold); transform: translateY(-2px); }
 .album-viewer__hint {
@@ -2881,7 +2901,8 @@ body.album-locked { overflow: hidden; }
 
 /* ---------- 响应式：≤980px 单列错落 ---------- */
 @media (max-width: 1180px) {
-  .album-viewer__media img { max-width: 100%; }
+  .album-viewer__media img,
+  .album-viewer__media video { max-width: 100%; }
 }
 @media (max-width: 980px) {
   .album-wall {
@@ -2935,7 +2956,8 @@ body.album-locked { overflow: hidden; }
   .album-viewer__nav--prev { left: 8px; }
   .album-viewer__nav--next { right: 8px; }
   .album-viewer__frame { max-width: 100%; }
-  .album-viewer__media img { max-width: 100%; max-height: 52vh; }
+  .album-viewer__media img,
+  .album-viewer__media video { max-width: 100%; max-height: 52vh; }
   .album-viewer__captext { font-size: 14px; }
   .album-viewer__hint { display: none; }
   .album-viewer__foot { padding: 4px 12px 14px; }

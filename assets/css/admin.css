@@ -1140,6 +1140,14 @@ body[data-layout="login"] .view {
   border-radius: 2px;
   background: var(--paper-deep);
 }
+/* 视频条目没有缩略图，沿用同一尺寸和边框，居中显示播放符号。 */
+.album-admin-thumb--video {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--rose-deep);
+  font-size: 13px;
+}
 .album-admin-url-cell { min-width: 180px; max-width: 340px; }
 .album-admin-url {
   display: block;
