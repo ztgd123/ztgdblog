@@ -2,6 +2,7 @@
 
 const db = require('../db');
 const errors = require('../errors');
+const markdown = require('../markdown');
 
 // 空相册没有图片时的兜底封面（外链图床默认图）。
 const DEFAULT_COVER = 'https://cdn.jsdelivr.net/gh/ztgd123/picx-images-hosting@main/default/ztgd-default.6c3f00.webp';
@@ -15,6 +16,12 @@ const URL_MESSAGE = '图片链接必须是完整的 http:// 或 https:// 地址�
 
 function text(value) {
   return String(value === null || value === undefined ? '' : value).trim();
+}
+
+// 描述以 Markdown 源码存储（后台编辑需要原文），展示用的 HTML 统一在服务端渲染并 sanitize。
+function descriptionHtml(value) {
+  const source = text(value);
+  return source ? markdown.renderSnippet(source) : '';
 }
 
 function parseId(value) {
@@ -95,6 +102,7 @@ async function loadAlbums() {
       id: Number(row.id),
       title: row.title || '',
       description: row.description || '',
+      descriptionHtml: descriptionHtml(row.description),
       sortOrder: Number(row.sort_order) || 0,
       cover: DEFAULT_COVER,
       count: 0,
@@ -113,6 +121,7 @@ async function loadAlbums() {
       id: Number(row.id),
       imageUrl: row.image_url || '',
       description: row.description || '',
+      descriptionHtml: descriptionHtml(row.description),
       createdAt: db.toIso(row.created_at)
     });
   });
@@ -144,6 +153,7 @@ async function create(body) {
     id: Number(result && result.insertId) || 0,
     title: data.title,
     description: data.description,
+    descriptionHtml: descriptionHtml(data.description),
     sortOrder: data.sortOrder,
     createdAt: db.toIso(now)
   };
@@ -165,6 +175,7 @@ async function update(id, body) {
     id: albumId,
     title: data.title,
     description: data.description,
+    descriptionHtml: descriptionHtml(data.description),
     sortOrder: data.sortOrder,
     updatedAt: db.toIso(now)
   };
@@ -199,6 +210,7 @@ async function addItem(albumId, body) {
     albumId: id,
     imageUrl: data.imageUrl,
     description: data.description,
+    descriptionHtml: descriptionHtml(data.description),
     createdAt: db.toIso(createdAt)
   };
 }

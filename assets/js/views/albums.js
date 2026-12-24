@@ -72,6 +72,7 @@ function normalizeAlbum(raw) {
       id: item.id,
       imageUrl: text(item.imageUrl).trim(),
       description: text(item.description).trim(),
+      descriptionHtml: text(item.descriptionHtml),
       createdAt: text(item.createdAt)
     }));
 
@@ -79,6 +80,7 @@ function normalizeAlbum(raw) {
     id: source.id,
     title: text(source.title).trim() || '未命名相册',
     description: text(source.description).trim(),
+    descriptionHtml: text(source.descriptionHtml),
     cover: text(source.cover).trim() || DEFAULT_COVER,
     createdAt: text(source.createdAt),
     updatedAt: text(source.updatedAt),
@@ -97,8 +99,10 @@ function cardHtml(album, index) {
   const cover = album.cover || DEFAULT_COVER;
   const pattern = index % 9;
   const ariaLabel = `打开相册：${album.title}（${count} 张照片）`;
-  const descHtml = album.description
-    ? `<p class="album-card__desc">${escapeHtml(album.description)}</p>`
+  // 服务端已对 Markdown 渲染结果做过 sanitize，优先直接用；缺失时回退为转义后的纯文本。
+  const descContent = album.descriptionHtml || (album.description ? escapeHtml(album.description) : '');
+  const descHtml = descContent
+    ? `<div class="album-card__desc">${descContent}</div>`
     : '';
   const dateHtml = dateLabel
     ? `<span>${escapeHtml(dateLabel)}</span><i aria-hidden="true"></i>`
@@ -274,7 +278,8 @@ export default function createAlbums(context) {
     if (item.description) {
       const main = document.createElement('span');
       main.className = 'album-viewer__capmain';
-      main.textContent = item.description;
+      // descriptionHtml 由服务端渲染并 sanitize，可直接注入以支持换行和链接。
+      main.innerHTML = item.descriptionHtml || escapeHtml(item.description);
       els.cap.appendChild(main);
       if (date) {
         const small = document.createElement('span');
@@ -520,6 +525,9 @@ export default function createAlbums(context) {
       retryAlbums(retry);
       return;
     }
+    // 描述里的链接必须能正常跳转，不能被整卡点击劫持成打开相册；
+    // 站内链接由 router 在 document 级拦截 a[data-link]，这里直接放行即可。
+    if (event.target.closest('a')) return;
     const card = event.target.closest('.album-card');
     if (!card || !wall || !wall.contains(card)) return;
     const index = Number(card.getAttribute('data-album-index'));
@@ -530,6 +538,8 @@ export default function createAlbums(context) {
   function onWallKeydown(event) {
     if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
     if (!event.target || !event.target.closest) return;
+    // 焦点落在卡片内链接上时回车应触发链接，而不是同时打开相册。
+    if (event.target.closest('a')) return;
     const card = event.target.closest('.album-card');
     if (!card) return;
     event.preventDefault();

@@ -2492,6 +2492,15 @@ body.album-locked { overflow: hidden; }
   color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
+/* 描述由 Markdown 渲染成 <p> 片段，去掉浏览器默认外边距以免撑开卡片。 */
+.album-card__desc p { margin: 0; }
+.album-card__desc p + p { margin-top: .35em; }
+.album-card__desc a {
+  color: var(--rose-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.album-card__desc a:hover { color: var(--ink); }
 .album-card__info {
   margin: 12px 0 0;
   display: flex;
@@ -2779,6 +2788,15 @@ body.album-locked { overflow: hidden; }
   letter-spacing: .04em;
   color: var(--ink);
   overflow-wrap: anywhere;
+}
+/* 说明区位于 inline-flex 的 .album-viewer__captext 中，min-width: 0 允许多行内容正常收缩换行。 */
+.album-viewer__capmain { min-width: 0; }
+.album-viewer__capmain p { margin: 0; }
+.album-viewer__capmain p + p { margin-top: .25em; }
+.album-viewer__capmain a {
+  color: var(--rose-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .album-viewer__capdate {
   font-family: var(--font-en);

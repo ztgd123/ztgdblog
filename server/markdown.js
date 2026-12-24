@@ -98,6 +98,34 @@ function sanitize(html) {
   return sanitizeHtml(String(html || ''), SANITIZE_OPTIONS);
 }
 
+// 相册描述这类短文本不需要标题锚点和 TOC，单独走一份配置：
+// 在原有白名单上额外允许 a[data-link]，让站内相对链接能交给前端 router 拦截做 SPA 跳转。
+const SNIPPET_SANITIZE_OPTIONS = Object.assign({}, SANITIZE_OPTIONS, {
+  allowedAttributes: Object.assign({}, SANITIZE_OPTIONS.allowedAttributes, {
+    a: SANITIZE_OPTIONS.allowedAttributes.a.concat(['data-link'])
+  }),
+  transformTags: Object.assign({}, SANITIZE_OPTIONS.transformTags, {
+    a: (tagName, attribs) => {
+      const next = Object.assign({}, attribs);
+      const href = String(next.href || '');
+      if (/^https?:\/\//i.test(href)) {
+        next.target = '_blank';
+        next.rel = 'noopener noreferrer nofollow';
+      } else if (href.startsWith('/')) {
+        // router.js 只拦截 a[data-link]，站内链接需要这个标记才会走前端路由而不是整页刷新。
+        next['data-link'] = '1';
+      }
+      return { tagName, attribs: next };
+    }
+  })
+});
+
+// 复用模块级 marked 配置（breaks: true），换行会变成 <br>；输出经 sanitize-html 过滤后再注入页面。
+function renderSnippet(md) {
+  const rawHtml = marked.parse(String(md || ''));
+  return sanitizeHtml(rawHtml, SNIPPET_SANITIZE_OPTIONS);
+}
+
 
 function createIdAllocator() {
   const used = Object.create(null);
@@ -143,4 +171,4 @@ function render(md) {
   return { contentHtml, tocJson: toc, html: contentHtml, toc };
 }
 
-module.exports = { render, sanitize, stripTags, slugifyHeading, SANITIZE_OPTIONS };
+module.exports = { render, renderSnippet, sanitize, stripTags, slugifyHeading, SANITIZE_OPTIONS };
