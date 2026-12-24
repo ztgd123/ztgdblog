@@ -57,6 +57,7 @@ function registerViews(home) {
   router.register('/recent', createRecent, 'site');
   router.register('/notice', createNotice, 'site');
   router.register('/topics', createTopics, 'site');
+  router.register('/topics/movie', lazy(() => import('./views/movies.js')), 'site');
   router.register('/topics/game', createGameTopics, 'site');
   router.register('/topics/reading', createReadingTopics, 'site');
   router.register('/topics/story', createStoryTopics, 'site');

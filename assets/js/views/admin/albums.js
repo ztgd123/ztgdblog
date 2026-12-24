@@ -14,6 +14,13 @@ function isVideoUrl(url) {
   return VIDEO_EXT_RE.test(String(url || '').trim());
 }
 
+// 与前台一致：给封面视频拼 #t=0.1 尽量显示首帧，仅用于封面预览，不改真实链接。
+function videoPosterSrc(url) {
+  const raw = String(url || '').trim();
+  if (!raw || raw.includes('#')) return raw;
+  return `${raw}#t=0.1`;
+}
+
 function mediaCountLabel(album) {
   const items = Array.isArray(album.items) ? album.items : [];
   let photoCount = 0;
@@ -79,7 +86,14 @@ function imageRow(item) {
 
 function albumCard(album, open) {
   const coverUrl = isHttpUrl(album.cover) ? String(album.cover).trim() : ALBUM_DEFAULT_COVER;
-  const cover = albumImgHtml(coverUrl, 'album-admin-cover');
+  // 封面可能是视频：用静音 <video> 显示首帧；加载失败时换回默认封面图，避免后台出现裂图/黑块。
+  const coverIsVideo = album.coverType === 'video' || isVideoUrl(coverUrl);
+  const coverFallback = ALBUM_DEFAULT_COVER.replace(/'/g, "\\'");
+  const cover = coverIsVideo
+    ? `<video class="album-admin-cover" src="${escapeHtml(videoPosterSrc(coverUrl))}" muted playsinline`
+      + ' preload="metadata" referrerpolicy="no-referrer"'
+      + ` onerror="this.onerror=null;this.outerHTML='&lt;img class=&quot;album-admin-cover&quot; src=&quot;${coverFallback}&quot; alt=&quot;&quot; referrerpolicy=&quot;no-referrer&quot;&gt;'"></video>`
+    : albumImgHtml(coverUrl, 'album-admin-cover');
   const sortOrder = album.sortOrder ?? 0;
   return `<section class="panel album-admin-card" data-album-id="${escapeHtml(album.id)}">`
     + '<div class="panel__head album-admin-card__head">'
@@ -105,7 +119,7 @@ export function albumsHtml() {
   return '<div class="admin-head">'
     + '<div><div class="en-label">ALBUMS</div><h1 class="admin-h1">相册管理</h1></div>'
     + '</div>'
-    + '<p class="panel__desc">封面自动取相册最新一张图片，没有图片时使用默认封面；'
+    + '<p class="panel__desc">封面自动取相册最新一项（图片或视频），没有内容时使用默认封面；'
     + '图片或视频直接填链接添加，视频按链接后缀识别（.mp4 / .webm / .mov / .m4v / .ogv），上传日期自动记录不可修改。描述支持 Markdown，可换行和添加链接。</p>'
     + '<section class="panel">'
     + '<div class="panel__head"><h2 class="panel__title" id="albumFormTitle">新增相册</h2></div>'

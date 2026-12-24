@@ -25,12 +25,12 @@ function topicsBodyHtml() {
     + '<span class="topic-card__desc">阅读记录 · 年度书单</span>'
     + '<span class="topic-card__arrow">→</span>'
     + '</a>'
-    + '<div class="topic-card is-disabled" aria-disabled="true">'
+    + '<a class="topic-card" href="/topics/movie" data-link>'
     + '<span class="topic-card__en">MOVIE</span>'
     + '<b class="topic-card__name">影视库</b>'
-    + '<span class="topic-card__desc">筹备中</span>'
-    + '<span class="topic-card__arrow">···</span>'
-    + '</div>'
+    + '<span class="topic-card__desc">个人观影记录 · 海报与随笔</span>'
+    + '<span class="topic-card__arrow">→</span>'
+    + '</a>'
     + '</div>';
 }
 

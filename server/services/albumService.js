@@ -92,7 +92,7 @@ function normalizeItem(body) {
 }
 
 // 一次查相册、一次查图片后在内存按 album_id 分组，避免每个相册再查一次图片（N+1）。
-// 封面不存字段而是动态取 items[0]：新增/删除图片后封面自动跟着最新一张变化，不会出现封面与图片不一致。
+// 封面不存字段而是动态取 items[0]：新增/删除图片或视频后封面自动跟着最新一项变化，不会出现封面与内容不一致。
 async function loadAlbums() {
   const [albumRows] = await db.query(
     'SELECT id, title, description, sort_order, created_at, updated_at '
@@ -137,10 +137,11 @@ async function loadAlbums() {
 
   list.forEach((album) => {
     album.count = album.items.length;
-    // items 已按时间倒序，封面取最新的一张图片：视频不能直接当 <img> 封面，
-    // 纯视频相册退回默认封面，避免封面裂图。
-    const coverItem = album.items.find((item) => item.mediaType === 'image');
+    // items 已按时间倒序，封面取最新一项（图片或视频）；coverType 交给前端决定用 <img> 还是 <video> 渲染，
+    // 不改数据库结构也能让纯视频相册拥有真实封面。
+    const coverItem = album.items[0];
     album.cover = coverItem ? coverItem.imageUrl : DEFAULT_COVER;
+    album.coverType = coverItem ? coverItem.mediaType : 'image';
   });
   return list;
 }

@@ -1097,6 +1097,7 @@ body[data-layout="login"] .view {
   flex: 1 1 260px;
 }
 .album-admin-cover {
+  display: block;
   width: 52px;
   height: 52px;
   flex: 0 0 52px;

@@ -12,6 +12,14 @@ function isVideoUrl(url) {
   return VIDEO_EXT_RE.test(text(url).trim());
 }
 
+// 给封面视频拼 #t=0.1，让浏览器预加载元数据时尽量定位到首帧作为静态画面；
+// 只用于封面 <video> 的 src，播放地址本身仍保持原链接，避免影响查看器里的进度。
+function videoPosterSrc(url) {
+  const raw = text(url).trim();
+  if (!raw || raw.includes('#')) return raw;
+  return `${raw}#t=0.1`;
+}
+
 function text(value) {
   return value === null || value === undefined ? '' : String(value);
 }
@@ -89,6 +97,8 @@ function normalizeAlbum(raw) {
     description: text(source.description).trim(),
     descriptionHtml: text(source.descriptionHtml),
     cover: text(source.cover).trim() || DEFAULT_COVER,
+    // 兼容旧接口数据（无 coverType 时按链接后缀兜底判断），保证视频封面始终走 <video> 渲染。
+    coverType: source.coverType === 'video' || isVideoUrl(source.cover) ? 'video' : 'image',
     createdAt: text(source.createdAt),
     updatedAt: text(source.updatedAt),
     items
@@ -130,14 +140,20 @@ function cardHtml(album, index) {
     ? `<span>${escapeHtml(dateLabel)}</span><i aria-hidden="true"></i>`
     : '';
   const infoHtml = `<p class="album-card__info">${dateHtml}<span>${countLabel}</span></p>`;
+  // 视频封面用静音 <video> 渲染首帧，播放按钮角标提示可悬停预览；图片封面沿用原有 <img> 与兜底逻辑。
+  const coverHtml = album.coverType === 'video'
+    ? `<video class="album-card__video" src="${escapeHtml(videoPosterSrc(cover))}" muted loop playsinline`
+      + ' preload="metadata" tabindex="-1" aria-hidden="true"></video>'
+      + '<span class="album-card__play" aria-hidden="true">▶</span>'
+    : `<img src="${escapeHtml(cover)}" alt="${escapeHtml(album.title)}" loading="lazy" decoding="async"`
+      + ' referrerpolicy="no-referrer" draggable="false"'
+      + ` onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">`;
 
   return `<article class="album-card album-card--c${pattern}" role="button" tabindex="0"`
     + ` data-album-index="${index}" aria-label="${escapeHtml(ariaLabel)}">`
     + '<span class="album-tape" aria-hidden="true"></span>'
     + '<div class="album-card__photo">'
-    + `<img src="${escapeHtml(cover)}" alt="${escapeHtml(album.title)}" loading="lazy" decoding="async"`
-    + ' referrerpolicy="no-referrer" draggable="false"'
-    + ` onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">`
+    + coverHtml
     + '</div>'
     + '<div class="album-card__meta">'
     + `<h2 class="album-card__title">${escapeHtml(album.title)}</h2>`
@@ -475,6 +491,18 @@ export default function createAlbums(context) {
     state.index = 0;
     state.lastCard = card || document.activeElement;
 
+    // 打开查看器时暂停所有封面视频，避免背景里多个视频同时播放分散注意力/耗流量。
+    if (wall) {
+      Array.prototype.forEach.call(wall.querySelectorAll('.album-card__video'), (video) => {
+        video.pause();
+        try {
+          video.currentTime = 0;
+        } catch (err) {
+          void 0;
+        }
+      });
+    }
+
     if (els.title) els.title.textContent = album.title;
     if (els.kicker) {
       const dateLabel = albumDateLabel(album);
@@ -598,6 +626,65 @@ export default function createAlbums(context) {
     openAlbum(index, card);
   }
 
+  function prefersReducedMotion() {
+    return typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  // 视频封面的 error 事件不冒泡，且 retryAlbums 会整块重绘 wall，
+  // 因此每次渲染后都重新给新节点绑定：加载失败就换回默认封面图，避免留下黑块。
+  function bindCoverVideos() {
+    if (!wall) return;
+    Array.prototype.forEach.call(wall.querySelectorAll('.album-card__video'), (video) => {
+      if (video.getAttribute('data-cover-bound') === '1') return;
+      video.setAttribute('data-cover-bound', '1');
+      video.addEventListener('error', () => {
+        const parent = video.parentNode;
+        if (!parent) return;
+        const img = document.createElement('img');
+        img.src = DEFAULT_COVER;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        img.draggable = false;
+        parent.replaceChild(img, video);
+        const play = parent.querySelector('.album-card__play');
+        if (play) play.remove();
+      });
+    });
+  }
+
+  // 悬停播放用事件委托挂在 wall 上，只需绑定一次，destroy 时由 on() 统一清理。
+  function onWallMouseOver(event) {
+    if (!wall || !event.target || !event.target.closest) return;
+    const card = event.target.closest('.album-card');
+    if (!card || !wall.contains(card)) return;
+    // 鼠标在卡片内部子元素间移动会反复触发 mouseover，relatedTarget 仍在卡片内就忽略。
+    if (event.relatedTarget && card.contains(event.relatedTarget)) return;
+    const video = card.querySelector('.album-card__video');
+    if (!video || prefersReducedMotion()) return;
+    const result = video.play();
+    if (result && typeof result.catch === 'function') result.catch(() => {});
+  }
+
+  function onWallMouseOut(event) {
+    if (!wall || !event.target || !event.target.closest) return;
+    const card = event.target.closest('.album-card');
+    if (!card || !wall.contains(card)) return;
+    if (event.relatedTarget && card.contains(event.relatedTarget)) return;
+    const video = card.querySelector('.album-card__video');
+    if (!video) return;
+    video.pause();
+    try {
+      // 回到首帧，下次悬停重新开始预览。
+      video.currentTime = 0;
+    } catch (err) {
+      void 0;
+    }
+  }
+
   async function retryAlbums(button) {
     if (!wall) return;
     if (button) {
@@ -618,6 +705,7 @@ export default function createAlbums(context) {
       return;
     }
     wall.innerHTML = wallInnerHtml(albums);
+    bindCoverVideos();
   }
 
   function bindViewer() {
@@ -667,6 +755,9 @@ export default function createAlbums(context) {
       if (wall) {
         on(wall, 'click', onWallClick);
         on(wall, 'keydown', onWallKeydown);
+        on(wall, 'mouseover', onWallMouseOver);
+        on(wall, 'mouseout', onWallMouseOut);
+        bindCoverVideos();
       }
       if (viewer) bindViewer();
       on(document, 'keydown', onDocumentKeydown);

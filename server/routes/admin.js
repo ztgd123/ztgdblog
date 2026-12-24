@@ -41,6 +41,7 @@ const memosService = require('../services/memosService');
 const router = express.Router();
 
 router.use(auth.requireAuth);
+router.use('/movies', require('./movies').admin);
 
 // 音乐后台路由：挂在 requireAuth 之后，继承统一 40100 鉴权。
 router.use('/music', require('./admin-music'));
@@ -630,6 +631,10 @@ router.delete('/books/:id', async (req, res, next) => {
   }
 });
 
+function isTmdbCredential(key) {
+  return /tmdb.*(?:token|key)/i.test(key);
+}
+
 function encodeConfigValue(input) {
   if (input === null || input === undefined) return { value: '', type: 'string' };
   if (Array.isArray(input) || typeof input === 'object') {
@@ -648,7 +653,7 @@ router.get('/config', async (req, res, next) => {
       const row = rows[i];
 
       // 音乐私密键完全不返回（Cookie 明文绝不下发前端）。
-      if (musicConstants.isSecretKey(row.cfg_key)) continue;
+      if (isTmdbCredential(row.cfg_key) || musicConstants.isSecretKey(row.cfg_key)) continue;
       if (mailConstants.isStateKey(row.cfg_key)) continue;
       // 为什么不返回摘要缓存：它是服务端内部数据，返回完整摘要会让配置接口随文章数增长而膨胀。
       if (aiConstants.isCacheKey(row.cfg_key)) continue;
@@ -701,7 +706,7 @@ router.put('/config', async (req, res, next) => {
       const key = keys[i];
       if (!/^[A-Za-z0-9_]{1,64}$/.test(key)) throw errors.badRequest(`配置键不合法: ${key}`);
       // 音乐私密键拒绝写入（返回 skipped，不落库）。
-      if (musicConstants.isSecretKey(key)) {
+      if (isTmdbCredential(key) || musicConstants.isSecretKey(key)) {
         skipped.push(key);
         continue;
       }
@@ -851,7 +856,8 @@ router.get('/backup', async (req, res, next) => {
         // 备份脱敏：Cookie、AI Key 与 memos 令牌替换为占位符，保留其它配置行。
         // 为什么连备份也要脱敏：备份文件常被下载到本地或发给他人排查，令牌一旦导出等于泄露。
         for (let i = 0; i < rows.length; i += 1) {
-          if (rows[i] && (rows[i].cfg_key === musicConstants.CONFIG_KEYS.SESSION_COOKIE
+          if (rows[i] && (isTmdbCredential(rows[i].cfg_key)
+            || rows[i].cfg_key === musicConstants.CONFIG_KEYS.SESSION_COOKIE
             || aiConstants.isApiKeyKey(rows[i].cfg_key)
             || memosConstants.isMemosSensitiveKey(rows[i].cfg_key))) {
             rows[i].value = '[REDACTED]';

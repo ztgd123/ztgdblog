@@ -41,6 +41,7 @@ router.use('/links', links);
 router.use('/friends', friends);
 router.use('/footprints', footprints);
 router.use('/albums', albums);
+router.get('/movies', require('./movies').list);
 router.use('/games', games);
 router.use('/books', books);
 router.use('/stories', stories);

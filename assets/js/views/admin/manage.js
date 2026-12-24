@@ -589,6 +589,14 @@ function settingsHtml(data) {
     + '<p class="panel__desc">配置项保存后前台下一次请求即生效（配置读库，不做进程内缓存），'
     + '旧链映射有 5 分钟缓存。'
     + 'JSON 字段必须是合法 JSON，保存前会先校验；灰色示例仅作参考，不会随表单提交。</p>'
+    + '<section class="panel" id="tmdbPanel">'
+    + '<div class="panel__head"><h2 class="panel__title">影视库 · TMDB</h2><span id="tmdbStatus" role="status">读取中…</span></div>'
+    + '<label class="side-field__control" for="tmdbToken"><span>TMDB API Read Access Token</span>'
+    + '<input type="password" id="tmdbToken" autocomplete="new-password" maxlength="4096" spellcheck="false" placeholder="留空保留原令牌"></label>'
+    + '<p class="side-field__hint">仅填令牌，不加 Bearer。此项单独保存，不随「保存全部」提交。</p>'
+    + '<div class="admin-head__actions"><button type="button" class="btn-primary" id="tmdbSave" disabled>保存或替换令牌</button>'
+    + '<button type="button" id="tmdbTest" disabled>测试连接（已保存令牌）</button>'
+    + '<button type="button" id="tmdbClear" disabled>清除令牌</button></div></section>'
     + '<section class="panel music-qr-panel" id="musicQrPanel">'
     + '<div class="panel__head"><h2 class="panel__title">网易云登录</h2></div>'
     + '<div class="music-qr-body"><p class="muted">正在读取登录状态…</p></div>'
@@ -852,9 +860,57 @@ export default async function createManage(context) {
     });
   }
 
+  function bindTmdb() {
+    const input = qs('#tmdbToken');
+    const save = qs('#tmdbSave');
+    const clear = qs('#tmdbClear');
+    const status = qs('#tmdbStatus');
+    const url = '/api/admin/movies/token';
+    const test = qs('#tmdbTest');
+    test.addEventListener('click', async () => {
+      test.disabled = save.disabled = clear.disabled = input.disabled = true;
+      status.textContent = '正在测试已保存的令牌…';
+      try {
+        await api.post(`${url}/test`, {});
+        status.textContent = '服务器连接成功，已保存令牌有效';
+      } catch (err) {
+        status.textContent = err.message || 'TMDB 连接测试失败';
+      } finally {
+        test.disabled = save.disabled = clear.disabled = input.disabled = false;
+      }
+    });
+    async function update(body) {
+      test.disabled = save.disabled = clear.disabled = input.disabled = true;
+      try {
+        const result = body ? await api.put(url, body) : await api.get(url);
+        status.textContent = result.configured ? '已配置' : '未配置';
+        test.disabled = clear.disabled = !result.configured;
+        if (body) toast(body.clear ? '已清除 TMDB 令牌' : '已保存 TMDB 令牌');
+      } catch (err) {
+        status.textContent = '状态未知，请刷新重试';
+        toast(err.message || 'TMDB 设置操作失败', 'error');
+      } finally {
+        save.disabled = input.disabled = false;
+      }
+    }
+    save.addEventListener('click', () => {
+      const token = input.value.trim();
+      input.value = '';
+      if (!token || token === '******') return toast('已保留原设置');
+      return update({ token });
+    });
+    clear.addEventListener('click', () => {
+      if (!window.confirm('清除后将无法搜索或获取 TMDB 详情，确定清除？')) return;
+      input.value = '';
+      return update({ clear: true });
+    });
+    return update();
+  }
+
   function bindSettings() {
     const button = qs('#settingsSave');
     if (!button) return;
+    bindTmdb();
     button.addEventListener('click', async () => {
       const items = {};
       const invalid = [];
