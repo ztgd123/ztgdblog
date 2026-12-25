@@ -25,12 +25,37 @@
   color: #fffaf2;
   background: var(--ink);
 }
-#filmDetail { scroll-margin-top: 80px; }
+.film-detail-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  scroll-margin-top: 84px;
+  transition: grid-template-rows 380ms var(--ease-out-quint),
+              opacity 260ms var(--ease-standard);
+}
+.film-detail-row.is-open { grid-template-rows: 1fr; opacity: 1; }
+.film-detail-row.is-closing { grid-template-rows: 0fr; opacity: 0; }
+.film-detail-clip { min-height: 0; overflow: hidden; }
+.film-detail-inner {
+  padding: 4px 0;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 300ms var(--ease-out-quint) 60ms,
+              transform 340ms var(--ease-out-quint) 60ms;
+}
+.film-detail-row.is-open .film-detail-inner { opacity: 1; transform: translateY(0); }
+.film-detail-row.is-closing .film-detail-inner,
+.film-detail-row.is-swapping .film-detail-inner {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition-delay: 0ms;
+}
 .film-ticket, .film-empty {
   background: linear-gradient(120deg, #fffcf5dc, var(--paper-a70));
   border: 3px double var(--gold-a45);
   padding: clamp(14px, 3vw, 32px);
-  margin: 12px 0 30px;
+  margin: 0;
   box-shadow: 0 8px 18px var(--ink-a06);
 }
 .film-ticket {
@@ -47,9 +72,53 @@
 .film-synopsis { grid-column: 1 / -1; border-top: 1px dashed var(--gold); padding-top: 12px; }
 .film-synopsis:empty { display: none; }
 .film-synopsis p { line-height: 1.9; white-space: pre-line; max-height: 14em; overflow: auto; margin: 0 0 10px; }
-.film-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(136px, 46%), 1fr)); gap: 24px 4%; row-gap: 24px; column-gap: 14px; }
-.film-grid button { min-width: 0; background: none; color: inherit; font: inherit; padding: 4px; border: 0; cursor: pointer; text-align: left; align-self: start; }
-.film-grid b { display: block; margin: 12px 0 4px; font-family: var(--font-zh-title); }
+.film-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(136px, 46%), 1fr));
+  gap: 24px 4%;
+  row-gap: 24px;
+  column-gap: 14px;
+  align-items: start;
+}
+.film-grid > [data-film] {
+  min-width: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 4px;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  align-self: start;
+  opacity: 1;
+  transition: opacity 320ms var(--ease-standard);
+}
+.film-grid.is-focused > [data-film] { opacity: .8; }
+.film-grid.is-focused > [data-film][aria-pressed=true],
+.film-grid > [data-film]:hover { opacity: 1; }
+.film-grid > [data-film] small { display: block; margin: 10px 0 4px; }
+.film-card-cover { display: block; position: relative; }
+.film-card-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 8px 10px;
+  background: linear-gradient(transparent, rgba(48, 35, 28, .86));
+  color: #fffaf2;
+  font: 15px/1.4 var(--font-zh-title);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 240ms var(--ease-standard),
+              transform 280ms var(--ease-out-quint);
+}
+.film-grid > [data-film]:hover .film-card-name,
+.film-grid > [data-film]:focus-visible .film-card-name,
+.film-grid > [data-film][aria-pressed=true] .film-card-name { opacity: 1; transform: translateY(0); }
+.film-grid > [data-film][aria-pressed=true] .film-card-name { color: #ffe9d8; }
 .film-print {
   display: grid;
   place-items: center;
@@ -62,8 +131,8 @@
   box-shadow: 0 5px 12px var(--ink-a12);
 }
 .film-print img { position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover; }
-.film-grid button:hover .film-print, .film-grid [aria-pressed=true] .film-print { outline: 2px solid var(--gold); outline-offset: 3px; }
-.film-grid [aria-pressed=true] b { color: var(--accent); }
+.film-grid > [data-film]:hover .film-print,
+.film-grid > [data-film][aria-pressed=true] .film-print { outline: 2px solid var(--gold); outline-offset: 3px; }
 .film-admin [role=status] { position: sticky; top: 64px; background: var(--paper-deep); z-index: 2; padding: 10px; }
 .film-admin [role=status]:empty { display: none; }
 .film-admin summary { cursor: pointer; margin: 16px 0; }
