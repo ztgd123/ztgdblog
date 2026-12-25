@@ -673,6 +673,12 @@ body[data-layout="login"] .view {
   gap: 4px 20px;
 }
 
+/* SPECIAL 菜单链接可视化编辑：整块横跨网格，行内按「名称 / 路径 / 操作」三列排布。 */
+.special-field { grid-column: 1 / -1; }
+.special-link-list { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 10px; }
+.special-link-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 8px; align-items: center; }
+.special-link-ops { display: flex; gap: 6px; align-items: center; flex: none; }
+
 
 .media-grid {
   display: grid;
@@ -887,6 +893,11 @@ body[data-layout="login"] .view {
   .admin-body { padding: 20px 16px 56px; }
   .admin-top { padding: 0 16px; }
   .admin-top__hint { display: none; }
+}
+
+@media (max-width: 640px) {
+  /* 窄屏下名称和路径上下堆叠，操作按钮横向排在最后一行。 */
+  .special-link-row { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 560px) {

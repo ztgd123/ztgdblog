@@ -219,7 +219,7 @@ export default async function createMovies() {
 
   return {
     render: () => `<section class="film-journal"><h2 class="page-title">CINEMA</h2>
-      <p class="page-sub">影视库 · 我看过的 ${items.length} 部作品</p>
+      <p class="page-sub">影视库 · 我喜欢的 ${items.length} 部作品</p>
       <div class="film-tabs" role="group" aria-label="按分类筛选"></div>
       <div class="film-grid"></div>${credit}</section>`,
     mount() {

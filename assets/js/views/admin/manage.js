@@ -322,11 +322,6 @@ const SETTINGS_FIELDS = [
     example: '{"title":"等待新的一本书","author":"——","cover":""}'
   },
   {
-    key: 'specialLinks', label: '特别链接（JSON 数组）', type: 'json',
-    hint: '全屏菜单 SPECIAL 栏的额外链接。数组元素用 name（或 label）配 url：站内路径以 / 开头走站内跳转，完整网址新窗口打开。',
-    example: '[{"name":"前端手记","url":"/category/frontend"},{"label":"我的 GitHub","url":"https://github.com/"}]'
-  },
-  {
     key: 'notice', label: '公告', type: 'text',
     hint: '站点公告。显示在公告页 /notice（全屏菜单 HOME 栏「站点公告」入口指向它），支持换行；留空时公告页显示占位文案。',
     example: '本周末不更新，周一见。'
@@ -541,6 +536,48 @@ function exampleHtml(field) {
   return `<span class="side-field__example-inline">示例：<code>${safe}</code></span>`;
 }
 
+// SPECIAL 栏改为可视化逐项编辑：旧数据里可能用 label 而不是 name，这里统一归一化，
+// 避免历史配置在表单里显示为空而被误保存丢失。
+function parseSpecialLinks(row) {
+  const raw = row ? row.value : '';
+  let list = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch (err) {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list.map((item) => ({
+    name: String((item && (item.name || item.label)) || '').trim(),
+    url: String((item && item.url) || '').trim()
+  })).filter((item) => item.name || item.url);
+}
+
+function specialRowHtml(item) {
+  const data = item || {};
+  return '<div class="special-link-row" data-special-row>'
+    + `<input type="text" data-special-name maxlength="40" placeholder="名称（如：影音）" value="${escapeHtml(data.name || '')}" aria-label="SPECIAL 名称">`
+    + `<input type="text" data-special-url maxlength="500" placeholder="路径或链接（如：/topics/movie）" value="${escapeHtml(data.url || '')}" aria-label="SPECIAL 路径">`
+    + '<span class="special-link-ops">'
+    + '<button class="op" type="button" data-move-special="up" aria-label="上移">↑</button>'
+    + '<button class="op" type="button" data-move-special="down" aria-label="下移">↓</button>'
+    + '<button class="op op--danger" type="button" data-remove-special>删除</button>'
+    + '</span>'
+    + '</div>';
+}
+
+function specialFieldHtml(items) {
+  const rows = (items || []).map((item) => specialRowHtml(item)).join('');
+  return '<div class="side-field special-field">'
+    + '<span>SPECIAL 菜单链接<i class="side-key">specialLinks</i></span>'
+    + '<p class="side-field__hint">全屏菜单 SPECIAL 栏的入口，按下面从上到下的顺序显示。站内路径以 / 开头走站内跳转，完整 http(s) 网址新窗口打开。修改后点右上角「保存全部」生效。</p>'
+    + `<div class="special-link-list" id="specialLinksList">${rows}</div>`
+    + '<div><button class="btn-ghost" type="button" id="specialAddRow">+ 添加一项</button></div>'
+    + '</div>';
+}
+
 async function loadSettings() {
   return api.get('/api/admin/config');
 }
@@ -548,6 +585,8 @@ async function loadSettings() {
 function settingsHtml(data) {
   const map = {};
   (data.list || []).forEach((row) => { map[row.key] = row; });
+  // SPECIAL 单独做成可视化列表，放在表单最前面方便一眼看到入口顺序。
+  const specials = parseSpecialLinks(map.specialLinks);
 
   const fields = SETTINGS_FIELDS.map((field) => {
     const value = displayValue(map[field.key], field);
@@ -601,7 +640,7 @@ function settingsHtml(data) {
     + '<div class="panel__head"><h2 class="panel__title">网易云登录</h2></div>'
     + '<div class="music-qr-body"><p class="muted">正在读取登录状态…</p></div>'
     + '</section>'
-    + `<form class="settings-grid" id="settingsForm">${fields}</form>`;
+    + `<form class="settings-grid" id="settingsForm">${specialFieldHtml(specials)}${fields}</form>`;
 }
 
 
@@ -911,6 +950,42 @@ export default async function createManage(context) {
     const button = qs('#settingsSave');
     if (!button) return;
     bindTmdb();
+
+    // SPECIAL 行的增删改排都只在本地 DOM 完成，等「保存全部」再一次性校验提交，
+    // 避免每改一行就发一次请求导致顺序/失败状态难以处理。
+    const specialList = qs('#specialLinksList');
+    const addRow = qs('#specialAddRow');
+    if (addRow && specialList) {
+      addRow.addEventListener('click', () => {
+        specialList.insertAdjacentHTML('beforeend', specialRowHtml({}));
+        const rows = qsa('[data-special-row]', specialList);
+        const last = rows[rows.length - 1];
+        const input = last ? qs('[data-special-name]', last) : null;
+        if (input) input.focus();
+      });
+    }
+    if (specialList) {
+      specialList.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!target || !target.closest) return;
+        const row = target.closest('[data-special-row]');
+        if (!row || !specialList.contains(row)) return;
+        if (target.closest('[data-remove-special]')) {
+          row.remove();
+          return;
+        }
+        const move = target.closest('[data-move-special]');
+        if (!move) return;
+        if (move.getAttribute('data-move-special') === 'up') {
+          const prev = row.previousElementSibling;
+          if (prev) specialList.insertBefore(row, prev);
+        } else if (move.getAttribute('data-move-special') === 'down') {
+          const next = row.nextElementSibling;
+          if (next) specialList.insertBefore(next, row);
+        }
+      });
+    }
+
     button.addEventListener('click', async () => {
       const items = {};
       const invalid = [];
@@ -939,10 +1014,37 @@ export default async function createManage(context) {
         items[field.key] = raw;
       });
 
-      if (invalid.length) {
-        toast(`以下字段不是合法 JSON：${invalid.join('、')}`, 'error');
+      const specialLinks = [];
+      const specialErrors = [];
+      if (specialList) {
+        qsa('[data-special-row]', specialList).forEach((row) => {
+          const name = String((qs('[data-special-name]', row) || {}).value || '').trim();
+          const url = String((qs('[data-special-url]', row) || {}).value || '').trim();
+          // 允许保留空行，避免误点「添加一项」后必须填完才能保存其他设置。
+          if (!name && !url) return;
+          if (!name || !url) {
+            specialErrors.push('SPECIAL 菜单的名称和路径都要填写');
+            return;
+          }
+          if (!url.startsWith('/') && !url.startsWith('http://') && !url.startsWith('https://')) {
+            specialErrors.push('SPECIAL 路径必须以 / 开头，或填写完整 http(s) 链接');
+            return;
+          }
+          specialLinks.push({ name, url });
+        });
+      }
+
+      if (invalid.length || specialErrors.length) {
+        const messages = [];
+        if (invalid.length) messages.push(`以下字段不是合法 JSON：${invalid.join('、')}`);
+        if (specialErrors.length) {
+          messages.push(Array.from(new Set(specialErrors)).join('；'));
+        }
+        toast(messages.join('；'), 'error');
         return;
       }
+
+      items.specialLinks = specialLinks;
 
       button.disabled = true;
       try {
