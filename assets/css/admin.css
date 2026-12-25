@@ -848,6 +848,41 @@ body[data-layout="login"] .view {
 }
 .game-cover-preview img { max-width: 100%; max-height: 150px; object-fit: contain; }
 .game-admin-cover { width: 44px; height: 58px; object-fit: cover; border: 1px solid var(--line); }
+.translation-admin-cover {
+  width: 44px; height: 64px; object-fit: cover;
+  border: 1px solid var(--line); border-radius: 2px;
+  background: var(--paper-deep); display: block;
+}
+.translation-chapter-list {
+  display: flex; flex-direction: column; gap: 6px;
+  margin-top: 8px; min-height: 24px;
+}
+.translation-chapter-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  font-size: 11px; line-height: 1.6;
+}
+.translation-chapter-item__no {
+  flex: none;
+  font-family: var(--font-en); font-size: 10px;
+  color: var(--rose-deep);
+}
+.translation-chapter-item__title {
+  flex: 1; min-width: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.translation-chapter-item__ops { flex: none; display: flex; gap: 4px; }
+.translation-chapter-item__ops button {
+  padding: 0 5px; font-size: 12px; line-height: 1.4;
+  color: var(--ink-soft); background: transparent;
+  border: 1px solid transparent; cursor: pointer;
+}
+.translation-chapter-item__ops button:hover {
+  color: var(--rose-deep); border-color: var(--rose-pale);
+}
 .game-platform {
   display: inline-block;
   padding: 2px 5px; margin: 0 3px 3px 0;

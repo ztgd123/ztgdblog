@@ -25,6 +25,7 @@ const commentService = require('../services/commentService');
 const linkService = require('../services/linkService');
 const gameService = require('../services/gameService');
 const bookService = require('../services/bookService');
+const translationService = require('../services/translationService');
 const footprintService = require('../services/footprintService');
 const albumService = require('../services/albumService');
 const mailService = require('../services/mailService');
@@ -631,6 +632,46 @@ router.delete('/books/:id', async (req, res, next) => {
   }
 });
 
+router.get('/translations', async (req, res, next) => {
+  try {
+    response.sendOk(res, await translationService.adminList());
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/translations/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, { item: await translationService.getById(req.params.id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/translations', async (req, res, next) => {
+  try {
+    response.sendOk(res, await translationService.create(req.body || {}), 201);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/translations/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await translationService.update(req.params.id, req.body || {}));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/translations/:id', async (req, res, next) => {
+  try {
+    response.sendOk(res, await translationService.remove(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+});
+
 function isTmdbCredential(key) {
   return /tmdb.*(?:token|key)/i.test(key);
 }
@@ -843,7 +884,7 @@ router.get('/media', (req, res, next) => {
 
 
 
-const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint', 'album', 'album_item', 'book', 'story_book'];
+const BACKUP_TABLES = ['article', 'category', 'tag', 'article_tag', 'note', 'comment', 'link', 'config', 'footprint', 'album', 'album_item', 'book', 'story_book', 'translation_book'];
 
 router.get('/backup', async (req, res, next) => {
   try {

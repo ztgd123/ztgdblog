@@ -25,6 +25,7 @@ function sectionOf(path) {
   if (path.indexOf('/admin/links') === 0) return 'links';
   if (path.indexOf('/admin/games') === 0) return 'games';
   if (path.indexOf('/admin/books') === 0) return 'books';
+  if (path.indexOf('/admin/translations') === 0) return 'translations';
   if (path.indexOf('/admin/footprints') === 0) return 'footprints';
   if (path.indexOf('/admin/albums') === 0) return 'albums';
   if (path.indexOf('/admin/settings') === 0) return 'settings';
@@ -691,6 +692,7 @@ function mediaHtml(data) {
 const collections = {
   links: () => import('./links.js'),
   books: () => import('./books.js'),
+  translations: () => import('./translations.js'),
   games: () => import('./games.js'),
   footprints: () => import('./footprints.js')
 };
@@ -724,7 +726,8 @@ export default async function createManage(context) {
 
   const titles = {
     posts: '文章管理', notes: '说说管理', comments: '评论管理', taxonomy: '分类与标签',
-    links: '友链管理', games: '游戏管理', books: '书籍管理', footprints: '足迹管理',
+    links: '友链管理', games: '游戏管理', books: '书籍管理', translations: '翻译管理',
+    footprints: '足迹管理',
     albums: '相册管理',
     settings: '站点设置', media: '媒体与备份'
   };

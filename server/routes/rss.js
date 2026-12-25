@@ -146,7 +146,7 @@ function renderFeed(baseUrl, itemsXml, options) {
   ].join('\n');
 }
 
-async function renderRss(req, res, includeNotes) {
+async function renderRss(req, res, includeNotes, feedOptions) {
   const baseUrl = requestBaseUrl(req);
   const withNotes = includeNotes === true;
   const [articleResult, noteResult] = await Promise.all([
@@ -154,9 +154,14 @@ async function renderRss(req, res, includeNotes) {
     withNotes ? noteService.list({ page: 1, pageSize: 20 }) : Promise.resolve({ list: [] })
   ]);
   const itemsXml = buildItems(articleResult.list, noteResult.list, baseUrl);
-  const options = withNotes
+  const defaults = withNotes
     ? { title: 'ZTGD 的小窝', description: '关于生活、读书、前端与偶尔的胡思乱想。' }
     : { title: 'ZTGD 的小窝 · 文章', description: '仅文章更新。' };
+  const overrides = feedOptions || {};
+  const options = {
+    title: overrides.title || defaults.title,
+    description: overrides.description || defaults.description
+  };
   const body = renderFeed(baseUrl, itemsXml, options);
   res.status(200);
   res.type('application/rss+xml; charset=utf-8');
@@ -165,7 +170,12 @@ async function renderRss(req, res, includeNotes) {
 
 async function rss(req, res, next) {
   try {
-    return await renderRss(req, res, true);
+    // 暂时只输出文章，碎碎念太多会淹没文章更新；恢复时把 false 改回 true 即可。
+    // 同时保留主 feed 原有的标题和描述，避免 RSS 阅读器里订阅源标题突然变化。
+    return await renderRss(req, res, false, {
+      title: 'ZTGD 的小窝',
+      description: '关于生活、读书、前端与偶尔的胡思乱想。'
+    });
   } catch (err) {
     return next(err);
   }

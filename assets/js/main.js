@@ -23,6 +23,7 @@ const createTopics = lazy(() => import('./views/topics.js'));
 const createGameTopics = lazy(() => import('./views/gameTopics.js'));
 const createReadingTopics = lazy(() => import('./views/readingTopics.js'));
 const createStoryTopics = lazy(() => import('./views/storyTopics.js'));
+const createTranslationTopics = lazy(() => import('./views/translationTopics.js'));
 const createEncryptedTopics = lazy(() => import('./views/encryptedTopics.js'));
 const createArticleDetail = lazy(() => import('./views/articleDetail.js'));
 const createArchive = lazy(() => import('./views/archive.js'));
@@ -61,6 +62,8 @@ function registerViews(home) {
   router.register('/topics/game', createGameTopics, 'site');
   router.register('/topics/reading', createReadingTopics, 'site');
   router.register('/topics/story', createStoryTopics, 'site');
+  router.register('/topics/translation', createTranslationTopics, 'site');
+  router.register(/^\/topics\/translation\/(?<id>\d+)$/, createTranslationTopics, 'site');
   router.register('/topics/encrypted', createEncryptedTopics, 'site');
   router.register('/category', createCategories, 'site');
   router.register(/^\/category\/(?<slug>[^/]+)$/, createArticles, 'site');

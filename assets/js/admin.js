@@ -22,6 +22,7 @@ const MENU = Object.freeze([
   { key: 'movies', label: '影视库管理', en: 'MOVIES', href: '/admin/movies' },
   { key: 'games', label: '游戏管理', en: 'GAMES', href: '/admin/games' },
   { key: 'books', label: '书籍管理', en: 'BOOKS', href: '/admin/books' },
+  { key: 'translations', label: '翻译管理', en: 'TRANSLATION', href: '/admin/translations' },
   { key: 'footprints', label: '足迹管理', en: 'FOOTPRINTS', href: '/admin/footprints' },
   { key: 'albums', label: '相册管理', en: 'ALBUMS', href: '/admin/albums' },
   { key: 'settings', label: '站点设置', en: 'SETTINGS', href: '/admin/settings' },
@@ -168,6 +169,7 @@ function registerAdminRoutes() {
   adminRouter.register('/admin/movies', guarded(async () => (await import('./views/admin/movies.js')).default(), 'movies'), 'admin');
   adminRouter.register('/admin/games', guarded(createManage, 'games'), 'admin');
   adminRouter.register('/admin/books', guarded(createManage, 'books'), 'admin');
+  adminRouter.register('/admin/translations', guarded(createManage, 'translations'), 'admin');
   adminRouter.register('/admin/footprints', guarded(createManage, 'footprints'), 'admin');
   adminRouter.register('/admin/albums', guarded(createManage, 'albums'), 'admin');
   adminRouter.register('/admin/settings', guarded(createManage, 'settings'), 'admin');
