@@ -186,8 +186,8 @@ function commentsHtml(data, query) {
     + '<div><div class="en-label">COMMENTS</div><h1 class="admin-h1">评论管理</h1></div>'
     + '</div>'
     + `<div class="filters">${tabs}<span class="filters__count">共 ${data.total} 条</span></div>`
-    + '<p class="panel__desc">前台提交的评论一律 pending，审核通过后才会出现在文章页，'
-    + '同时把该文章的评论数 +1。</p>'
+    + '<p class="panel__desc">评论审核开关在「站点设置」：关闭时新评论直接展示；'
+    + '打开时前台顶层评论进入待审核，审核通过后才会出现在文章页并计入评论数。</p>'
     + '<div class="table-wrap"><table class="admin-table">'
     + '<thead><tr><th>评论</th><th>目标</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>'
     + `<tbody>${rows || emptyRow(5, '没有评论')}</tbody>`
@@ -452,6 +452,11 @@ const SETTINGS_FIELDS = [
     key: 'mail_notify_to', label: '博主收件邮箱', type: 'string',
     hint: '新评论汇总的收件邮箱，留空则默认使用 SMTP 账号。只影响每日两次的评论汇总，不影响回复通知。',
     example: 'hello@qq.com'
+  },
+  {
+    key: 'comment_moderation_enabled', label: '评论审核开关', type: 'boolean',
+    hint: '打开后，前台新提交的顶层评论需要后台审核通过才会显示；关闭后新评论直接展示。关闭并保存时，现有待审核评论会自动全部通过。未保存时默认关闭。',
+    example: '1'
   },
   {
     key: 'mail_comment_notify_enabled', label: '新评论汇总开关', type: 'boolean', defaultOn: true,
@@ -1052,7 +1057,11 @@ export default async function createManage(context) {
       button.disabled = true;
       try {
         const result = await api.put('/api/admin/config', { items });
-        toast(`已保存 ${result.saved.length} 项配置`);
+        let message = `已保存 ${result.saved.length} 项配置`;
+        if (result.autoApproved > 0) {
+          message += `，已自动通过 ${result.autoApproved} 条待审核评论`;
+        }
+        toast(message);
       } catch (err) {
         toast(err.message || '保存失败', 'error');
       } finally {

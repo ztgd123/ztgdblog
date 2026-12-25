@@ -211,9 +211,14 @@ export function mount(options) {
         replyTo = null;
         updateReplyBanner();
         
-        tip.textContent = result && result.isReply
-          ? '回复已发布。'
-          : '已提交，审核通过后显示。';
+        const approved = Boolean(result && result.status === 'approved');
+        if (approved && payload.parentId) {
+          tip.textContent = '回复已发布。';
+        } else if (approved) {
+          tip.textContent = '评论已发布。';
+        } else {
+          tip.textContent = '已提交，审核通过后显示。';
+        }
         return load(currentPage);
       })
       .catch((err) => {

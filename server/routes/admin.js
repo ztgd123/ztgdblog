@@ -743,6 +743,7 @@ router.put('/config', async (req, res, next) => {
 
     const saved = [];
     const skipped = [];
+    let commentModerationOff = false;
     for (let i = 0; i < keys.length; i += 1) {
       const key = keys[i];
       if (!/^[A-Za-z0-9_]{1,64}$/.test(key)) throw errors.badRequest(`配置键不合法: ${key}`);
@@ -780,6 +781,9 @@ router.put('/config', async (req, res, next) => {
         }
       }
       const encoded = encodeConfigValue(items[key]);
+      if (key === 'comment_moderation_enabled' && encoded.value === '0') {
+        commentModerationOff = true;
+      }
       
       
       const [rows] = await db.query('SELECT id FROM config WHERE cfg_key = ? LIMIT 1', [key]);
@@ -790,7 +794,12 @@ router.put('/config', async (req, res, next) => {
       }
       saved.push(key);
     }
-    response.sendOk(res, { saved, skipped });
+    const payload = { saved, skipped };
+    if (commentModerationOff) {
+      const syncResult = await commentService.approveAllPending();
+      payload.autoApproved = Number(syncResult.approved) || 0;
+    }
+    response.sendOk(res, payload);
   } catch (err) {
     next(err);
   }

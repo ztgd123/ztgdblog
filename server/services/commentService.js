@@ -15,6 +15,16 @@ const mailService = require('./mailService');
 
 
 const VALID_TYPES = ['article', 'note'];
+const MODERATION_KEY = 'comment_moderation_enabled';
+
+async function isModerationEnabled() {
+  const [rows] = await db.query('SELECT value FROM config WHERE cfg_key = ? LIMIT 1', [MODERATION_KEY]);
+  if (!rows.length) return false;
+  const raw = String(rows[0].value === null || rows[0].value === undefined ? '' : rows[0].value)
+    .trim()
+    .toLowerCase();
+  return raw === '1' || raw === 'true';
+}
 
 function tableOf(targetType) {
   if (targetType === 'article') return 'article';
@@ -129,9 +139,11 @@ async function create(payload, ipHash, context) {
 
 
 
+  const moderationEnabled = await isModerationEnabled();
   const parentId = data.parentId ? Number(data.parentId) : 0;
   let parent = null;
   let status = 'pending';
+  if (!moderationEnabled) status = 'approved';
   if (parentId) {
     // content / created_at 必须一并 SELECT：邮件模板要用它们渲染「你留下的话」正文与「评论于 X月X日」。
     // 早期版本只查身份字段，导致回复邮件只剩空标签——那是上游数据缺失，不是模板 HTML 结构问题，勿删这两列。
@@ -394,6 +406,34 @@ async function recount(targetType, targetId) {
   return total;
 }
 
+async function approveAllPending() {
+  const [targets] = await db.query(
+    "SELECT DISTINCT target_type, target_id FROM comment WHERE status = 'pending'"
+  );
+  if (!targets.length) return { approved: 0 };
+
+  const [result] = await db.query(
+    "UPDATE comment SET status = 'approved', updated_at = ? WHERE status = 'pending'",
+    [db.utcNow()]
+  );
+
+  for (let i = 0; i < targets.length; i += 1) {
+    const row = targets[i];
+    try {
+      await recount(row.target_type, Number(row.target_id));
+    } catch (err) {
+      logger.warn(`自动通过待审核评论后回写评论数失败 (${row.target_type}#${row.target_id})`, err);
+    }
+  }
+
+  return { approved: Number(result.affectedRows) || 0 };
+}
+
+async function syncPendingIfModerationOff() {
+  if (await isModerationEnabled()) return { approved: 0, skipped: true };
+  return approveAllPending();
+}
+
 module.exports = {
   list,
   create,
@@ -406,5 +446,8 @@ module.exports = {
   adminList,
   moderate,
   remove,
-  recount
+  recount,
+  isModerationEnabled,
+  approveAllPending,
+  syncPendingIfModerationOff
 };
